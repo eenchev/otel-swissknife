@@ -142,6 +142,64 @@ func TestUnmarshalOdd(t *testing.T) {
 	}
 }
 
+// Borrow uses its memory again: nothing of a request may show in a later
+// one, and a request can need more memory than all before it.
+func TestBorrow(t *testing.T) {
+	for round := range 6 {
+		for sig, want := range fullRequests() {
+			for range round * round * 10 {
+				Merge(want, fullRequests()[sig])
+			}
+			raw, err := proto.Marshal(want)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if round%2 == 1 { // the fast decoder gives up in the middle
+				raw = protowire.AppendVarint(protowire.AppendTag(raw, 999, protowire.VarintType), 1)
+				if err := proto.Unmarshal(raw, want); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, release, err := Borrow(sig, raw)
+			if err != nil || !proto.Equal(got, want) {
+				t.Errorf("%s, round %d: %v", sig, round, err)
+			}
+			release()
+		}
+	}
+	if _, release, err := Borrow(Traces, []byte{0xff}); err == nil {
+		t.Error("bad data is no error")
+	} else {
+		release()
+	}
+}
+
+func TestSlab(t *testing.T) {
+	s := slab[int]{reuse: true}
+	for range 3 {
+		seen := map[*int]bool{}
+		for i := range 40 {
+			r := s.run(i * 40)
+			for j := range append(r, *s.one()) {
+				if j < len(r) && (r[j] != 0 || seen[&r[j]]) {
+					t.Fatal("a value is not zero, or has two owners")
+				}
+				if j < len(r) {
+					r[j], seen[&r[j]] = 1, true
+				}
+			}
+		}
+		s.reset()
+	}
+	for range 2 * maxBlocks {
+		s.run(blockLen)
+	}
+	s.reset()
+	if len(s.blocks) != maxBlocks {
+		t.Errorf("%d blocks kept", len(s.blocks))
+	}
+}
+
 func FuzzFastUnmarshal(f *testing.F) {
 	for sig, msg := range fullRequests() {
 		b, _ := proto.Marshal(msg)
@@ -166,6 +224,14 @@ func FuzzFastUnmarshal(f *testing.F) {
 		// Not proto.Equal: a NaN is not equal to itself.
 		if w, _ := (proto.MarshalOptions{Deterministic: true}).Marshal(want); !bytes.Equal(g, w) {
 			t.Fatalf("got\n%v, want\n%v", got, want)
+		}
+		lent, release, err := Borrow(sig, b)
+		defer release()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l, _ := (proto.MarshalOptions{Deterministic: true}).Marshal(lent); !bytes.Equal(g, l) {
+			t.Fatalf("borrowed\n%v, want\n%v", lent, want)
 		}
 	})
 }

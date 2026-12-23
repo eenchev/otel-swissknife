@@ -58,7 +58,7 @@ func TestProfileFunctionsOfLoadedRecords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := newRecord(1, profileView(t), nil)
+	r := newRecord(1, profileView(t), nil, true)
 	m, err := r.OTLP()
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestProfileFlame(t *testing.T) {
 	var n uint64
 	add := func(sampleType string, stacks ...testutil.Stack) *Record {
 		var r *Record
-		model.Walk(testutil.Profiles("api", sampleType, 1, stacks...), func(v *model.View) { n++; r = newRecord(n, v, nil) })
+		model.Walk(testutil.Profiles("api", sampleType, 1, stacks...), func(v *model.View) { n++; r = newRecord(n, v, nil, true) })
 		s.add(r)
 		return r
 	}

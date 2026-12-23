@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/findings"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/numutil"
 )
@@ -41,7 +42,7 @@ type sampler struct {
 	mu        sync.Mutex
 	tokens    float64
 	last      time.Time
-	keyCounts map[string]int
+	keyCounts findings.Counts
 	keyStart  time.Time
 	reqCounts map[uint64]int
 }
@@ -55,7 +56,7 @@ func newSampler(sig model.Signal, s *Sampling) (*sampler, error) {
 	if err := s.validate(sig); err != nil {
 		return nil, err
 	}
-	sm := &sampler{cfg: *s, keyCounts: map[string]int{}, reqCounts: map[uint64]int{}}
+	sm := &sampler{cfg: *s, reqCounts: map[uint64]int{}}
 	if s.PerSecond > 0 && s.Burst == 0 {
 		sm.cfg.Burst = int(s.PerSecond) + 1
 	}
@@ -164,19 +165,17 @@ func (s *sampler) keepKey(v *model.View, now time.Time) bool {
 		return true
 	}
 	if now.Sub(s.keyStart) >= s.window {
-		s.keyCounts = map[string]int{}
+		s.keyCounts = findings.Counts{}
 		s.keyStart = now
 	}
 	k := ""
 	if vals := s.keyGet(v); len(vals) > 0 {
 		k = str(vals[0])
 	}
-	if s.keyCounts[k] >= s.cfg.MaxPerKey {
+	if s.keyCounts.Get(k) >= numutil.U64(int64(s.cfg.MaxPerKey)) {
 		return false
 	}
-	if len(s.keyCounts) < maxSampleKeys || s.keyCounts[k] > 0 {
-		s.keyCounts[k]++
-	}
+	s.keyCounts.Add(k, 1, maxSampleKeys)
 	return true
 }
 

@@ -6,6 +6,7 @@ package duplicates
 
 import (
 	"cmp"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -163,30 +164,40 @@ func (s *Session) Done() {
 	window := int64(set.Window.D())
 	before := now - window
 	d.forgotten += d.win.expire(before, set.MaxItems)
-	first := map[uint64]bool{} // keys that this request added
+	d.win.requests++
+	in := d.win.requests
+	var src *Source
 	for _, it := range s.items {
 		k := Key{Key: it.key, At: now, Partition: d.partition}
 		if d.win.ex.copied(k, window) {
-			d.count(it, true, false, s.recv)
+			src = d.count(it, src, true, false, s.recv)
 			continue
 		}
-		_, dup := d.win.keys[it.key]
-		src := d.count(it, dup, dup && first[it.key], s.recv)
+		old, dup := d.win.keys[it.key]
+		src = d.count(it, src, dup, dup && old.in == in, s.recv)
 		if !dup {
 			if len(d.win.keys) >= set.MaxItems {
 				d.forgotten += d.win.expire(before, set.MaxItems) // a large request stays in the cap
 			}
-			d.win.add(it.key, stamp{at: now, by: d})
+			d.win.add(it.key, stamp{at: now, by: d, in: in})
 			d.win.ex.add(k, d, src, it)
-			first[it.key] = true
 		}
 	}
 }
 
-// count counts an item and returns its row; nil when the table is full.
-func (d *Detector) count(it item, dup, same bool, recv time.Time) *Source {
+// source returns the row of an item; nil when the table is full.
+func (d *Detector) source(it item) *Source {
 	key := string(it.signal) + "\x00" + it.service
-	src := d.sources.Row(key, 1, func() *Source { return &Source{Signal: it.signal, Service: it.service} })
+	return d.sources.Row(key, 1, func() *Source { return &Source{Signal: it.signal, Service: strings.Clone(it.service)} })
+}
+
+// count counts an item and returns its row. last is the row of the item
+// before it in the request, or nil: most often the row is the same.
+func (d *Detector) count(it item, last *Source, dup, same bool, recv time.Time) *Source {
+	src := last
+	if src == nil || src.Service != it.service {
+		src = d.source(it)
+	}
 	if src == nil {
 		if dup {
 			d.totals[it.signal]++
@@ -199,7 +210,7 @@ func (d *Detector) count(it item, dup, same bool, recv time.Time) *Source {
 		return src
 	}
 	src.Duplicates++
-	src.Example = it.name
+	findings.Keep(&src.Example, it.name)
 	d.totals[it.signal]++
 	if same {
 		src.SameRequest++

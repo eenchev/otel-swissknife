@@ -5,6 +5,7 @@ import (
 	"hash/maphash"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -123,7 +124,7 @@ func (w *window) add(name string, resource, point []attrHash, lim config.Limits,
 			return nil
 		}
 		m = &metricWindow{series: map[uint64]struct{}{}, values: map[attrID]map[uint64]struct{}{}}
-		w.metrics[name] = m
+		w.metrics[strings.Clone(name)] = m
 	}
 	series := seriesHash(resource, point)
 	// The values of a known series are known too.
@@ -151,7 +152,7 @@ func (m *metricWindow) addValues(attrs []attrHash) {
 				continue
 			}
 			set = map[uint64]struct{}{}
-			m.values[a.attrID] = set
+			m.values[attrID{strings.Clone(a.key), a.resource}] = set
 		}
 		put(set, a.hash, config.MaxAttributeValues)
 	}

@@ -163,9 +163,10 @@ func (s *Session) Item(v *model.View) {
 	if !s.rSet || s.res != v.Resource {
 		k := s.base
 		attrs := v.Resource.GetAttributes()
-		k.service = v.Service()
-		k.namespace = attr(attrs, "service.namespace")
-		k.sdk = attr(attrs, "telemetry.sdk.language")
+		// Copies: the map keeps the key.
+		k.service = strings.Clone(v.Service())
+		k.namespace = strings.Clone(attr(attrs, "service.namespace"))
+		k.sdk = strings.Clone(attr(attrs, "telemetry.sdk.language"))
 		s.res, s.rSet, s.rKey = v.Resource, true, k
 	}
 	s.count[s.rKey]++

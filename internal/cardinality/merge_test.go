@@ -8,6 +8,7 @@ import (
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 
+	"github.com/eenchev/otel-swissknife/internal/findings"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
@@ -18,10 +19,12 @@ func TestMergeTrackers(t *testing.T) {
 	all, parts := New(), []*Tracker{New(), New()}
 	for i := range 30 {
 		item := func(tr *Tracker) {
-			tr.Begin().Item(&model.View{
+			s := tr.Begin()
+			s.Item(&model.View{
 				Signal: model.Metrics, Name: []string{"requests", "queue"}[i%2], Type: "gauge",
 				Resource: testutil.Resource("shop"), Attrs: []*commonpb.KeyValue{testutil.Int("pod", int64(i%20))},
 			})
+			s.Done()
 		}
 		item(all)
 		item(parts[i/2%2])
@@ -52,9 +55,9 @@ func TestMergeTrackersLimits(t *testing.T) {
 			}
 		}
 		for i := range maxKeys * 2 / 3 {
-			m.keys[keyID{name: strconv.Itoa(from + i)}] = &keyStat{values: map[string]uint64{}}
+			m.keys[keyID{name: strconv.Itoa(from + i)}] = &keyStat{}
 		}
-		m.keys[keyID{name: "pod"}] = &keyStat{values: vals}
+		m.keys[keyID{name: "pod"}] = &keyStat{values: findings.CountsOf(vals)}
 		tr := New()
 		for i := range maxMetrics * 2 / 3 {
 			tr.metrics[strconv.Itoa(from+i)] = &metric{points: 2}
@@ -67,8 +70,8 @@ func TestMergeTrackersLimits(t *testing.T) {
 	if len(m.series) != maxSeries || !m.seriesCapped || len(m.keys) != maxKeys {
 		t.Errorf("%d series (capped %v), %d keys", len(m.series), m.seriesCapped, len(m.keys))
 	}
-	if k := m.keys[keyID{name: "pod"}]; len(k.values) != maxValues || !k.capped {
-		t.Errorf("%d values, capped %v", len(k.values), k.capped)
+	if k := m.keys[keyID{name: "pod"}]; k.values.Len() != maxValues || !k.capped {
+		t.Errorf("%d values, capped %v", k.values.Len(), k.capped)
 	}
 	if len(got.metrics) != maxMetrics || got.dropped == 0 {
 		t.Errorf("%d metrics, %d points dropped", len(got.metrics), got.dropped)

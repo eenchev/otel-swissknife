@@ -56,7 +56,7 @@ func (d *metric) addAll(m *metric) {
 			if len(d.keys) >= maxKeys {
 				continue
 			}
-			dk = &keyStat{values: make(map[string]uint64, len(k.values))}
+			dk = &keyStat{}
 			d.keys[id] = dk
 		}
 		dk.addAll(k)
@@ -65,12 +65,10 @@ func (d *metric) addAll(m *metric) {
 
 func (d *keyStat) addAll(k *keyStat) {
 	d.capped = d.capped || k.capped
-	for v, n := range k.values {
-		if _, ok := d.values[v]; !ok && len(d.values) >= maxValues {
+	for v, n := range k.values.Map() {
+		if !d.values.Add(v, n, maxValues) {
 			d.capped = true
-			continue
 		}
-		d.values[v] += n
 	}
 }
 

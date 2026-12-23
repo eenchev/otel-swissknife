@@ -5,6 +5,7 @@ package clockskew
 
 import (
 	"cmp"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -113,7 +114,7 @@ func (t *Tracker) Observe(v *model.View, recv time.Time) {
 	svc := v.Service()
 	key := string(v.Signal) + "\x00" + svc
 	src := t.sources.Row(key, 1, func() *Source {
-		return &Source{Signal: v.Signal, Service: svc, MinOffsetMs: offMs, MaxOffsetMs: offMs}
+		return &Source{Signal: v.Signal, Service: strings.Clone(svc), MinOffsetMs: offMs, MaxOffsetMs: offMs}
 	})
 	if src == nil {
 		return
@@ -126,11 +127,11 @@ func (t *Tracker) Observe(v *model.View, recv time.Time) {
 	switch {
 	case -offMs > set.FutureTolerance.D().Milliseconds():
 		src.Ahead++
-		src.Example = v.Name
+		findings.Keep(&src.Example, v.Name)
 		t.totals[v.Signal][0]++
 	case offMs > set.MaxDelay.D().Milliseconds():
 		src.Late++
-		src.Example = v.Name
+		findings.Keep(&src.Example, v.Name)
 		t.totals[v.Signal][1]++
 	}
 }

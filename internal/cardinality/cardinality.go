@@ -7,6 +7,7 @@ package cardinality
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
 	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/findings"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
@@ -32,7 +34,7 @@ type keyID struct {
 }
 
 type keyStat struct {
-	values map[string]uint64
+	values findings.Counts
 	capped bool
 }
 
@@ -68,8 +70,15 @@ func NewSized(rows int) *Tracker {
 type Session struct {
 	t       *Tracker
 	lastRes *resourcepb.Resource
+	resVals []string
 	resHash uint64
 	started bool
+	vals    []string // memory for the values of one point
+	// same is the metric of the last point, and more are the next points
+	// with the same metric and resource: their resource attributes are
+	// counted together.
+	same *metric
+	more uint64
 }
 
 // Begin starts a request.
@@ -100,27 +109,29 @@ func setHash(kvs []*commonpb.KeyValue, vals []string) uint64 {
 	return sum ^ (xor << 1)
 }
 
-func values(kvs []*commonpb.KeyValue) []string {
-	out := make([]string, len(kvs))
-	for i, kv := range kvs {
-		out[i] = model.AnyToString(kv.GetValue())
+// appendValues adds the values of kvs to out.
+func appendValues(out []string, kvs []*commonpb.KeyValue) []string {
+	for _, kv := range kvs {
+		out = append(out, model.AnyToString(kv.GetValue()))
 	}
 	return out
 }
 
-// Item tracks one metric data point; other items are ignored.
+// Item tracks one metric data point; other items are ignored. Call Done
+// after the last one.
 func (s *Session) Item(v *model.View) {
 	if v.Signal != model.Metrics {
 		return
 	}
 	resAttrs := v.Resource.GetAttributes()
-	resVals := values(resAttrs)
 	if !s.started || v.Resource != s.lastRes {
+		s.Done()
 		s.started, s.lastRes = true, v.Resource
-		s.resHash = setHash(resAttrs, resVals)
+		s.resVals = appendValues(s.resVals[:0], resAttrs)
+		s.resHash = setHash(resAttrs, s.resVals)
 	}
-	vals := values(v.Attrs)
-	series := s.resHash*31 + setHash(v.Attrs, vals)
+	s.vals = appendValues(s.vals[:0], v.Attrs)
+	series := s.resHash*31 + setHash(v.Attrs, s.vals)
 
 	t := s.t
 	t.mu.Lock()
@@ -132,7 +143,7 @@ func (s *Session) Item(v *model.View) {
 			return
 		}
 		m = &metric{series: map[uint64]struct{}{}, keys: map[keyID]*keyStat{}}
-		t.metrics[v.Name] = m
+		t.metrics[strings.Clone(v.Name)] = m
 	}
 	m.typ, m.lastSeen = v.Type, time.Now()
 	m.points++
@@ -143,11 +154,32 @@ func (s *Session) Item(v *model.View) {
 			m.seriesCapped = true
 		}
 	}
-	m.count(v.Attrs, vals, false)
-	m.count(resAttrs, resVals, true)
+	m.count(v.Attrs, s.vals, false, 1)
+	if m == s.same {
+		s.more++
+		return
+	}
+	s.countMore()
+	s.same = m
+	m.count(resAttrs, s.resVals, true, 1)
 }
 
-func (m *metric) count(kvs []*commonpb.KeyValue, vals []string, resource bool) {
+// Done counts what is left of the request.
+func (s *Session) Done() {
+	s.t.mu.Lock()
+	defer s.t.mu.Unlock()
+	s.countMore()
+}
+
+func (s *Session) countMore() {
+	if s.more > 0 {
+		s.same.count(s.lastRes.GetAttributes(), s.resVals, true, s.more)
+	}
+	s.same, s.more = nil, 0
+}
+
+// count adds n points with the attributes kvs.
+func (m *metric) count(kvs []*commonpb.KeyValue, vals []string, resource bool, n uint64) {
 	for i, kv := range kvs {
 		id := keyID{kv.GetKey(), resource}
 		k := m.keys[id]
@@ -155,12 +187,11 @@ func (m *metric) count(kvs []*commonpb.KeyValue, vals []string, resource bool) {
 			if len(m.keys) >= maxKeys {
 				continue
 			}
-			k = &keyStat{values: map[string]uint64{}}
+			k = &keyStat{}
+			id.name = strings.Clone(id.name)
 			m.keys[id] = k
 		}
-		if _, ok := k.values[vals[i]]; ok || len(k.values) < maxValues {
-			k.values[vals[i]]++
-		} else {
+		if !k.values.Add(vals[i], n, maxValues) {
 			k.capped = true
 		}
 	}
@@ -242,7 +273,7 @@ func (t *Tracker) Detail(name string) (Detail, bool) {
 	d := Detail{Metric: m.summary(name), Keys: make([]Attribute, 0, len(m.keys))}
 	for id, k := range m.keys {
 		d.Keys = append(d.Keys, Attribute{
-			Key: id.name, Resource: id.resource, Distinct: len(k.values), Capped: k.capped, Top: top(k.values),
+			Key: id.name, Resource: id.resource, Distinct: k.values.Len(), Capped: k.capped, Top: top(k.values.Map()),
 		})
 	}
 	slices.SortFunc(d.Keys, func(a, b Attribute) int {

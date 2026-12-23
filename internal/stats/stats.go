@@ -6,9 +6,11 @@ package stats
 import (
 	"maps"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/findings"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/numutil"
 )
@@ -68,9 +70,9 @@ type Signal struct {
 	byTrans   map[string]uint64
 	lastSeen  time.Time
 	history   [ringSeconds]bucket
-	names     map[string]uint64
-	services  map[string]uint64
-	types     map[string]uint64
+	names     findings.Counts
+	services  findings.Counts
+	types     findings.Counts
 	resAttrs  map[string]*attrStat
 	itemAttrs map[string]*attrStat
 	events    []Event
@@ -79,7 +81,7 @@ type Signal struct {
 
 type attrStat struct {
 	count  uint64
-	values map[string]uint64
+	values findings.Counts
 }
 
 func newSignal(s model.Signal) *Signal {
@@ -94,9 +96,7 @@ func (s *Signal) resetLocked() {
 	s.byReason = map[string]uint64{}
 	s.lastSeen = time.Time{}
 	s.history = [ringSeconds]bucket{}
-	s.names = map[string]uint64{}
-	s.services = map[string]uint64{}
-	s.types = map[string]uint64{}
+	s.names, s.services, s.types = findings.Counts{}, findings.Counts{}, findings.Counts{}
 	s.resAttrs = map[string]*attrStat{}
 	s.itemAttrs = map[string]*attrStat{}
 	s.events = nil
@@ -171,13 +171,13 @@ func (r *Request) Item(v *model.View) {
 	if v.Error {
 		r.errs++
 	}
-	bump(s.names, v.Label())
-	bump(s.types, v.Type)
+	bump(&s.names, v.Label())
+	bump(&s.types, v.Type)
 	svc := v.Service()
 	if svc == "" {
 		svc = "(no service)"
 	}
-	bump(s.services, svc)
+	bump(&s.services, svc)
 	if !r.seenRes[v.Resource] {
 		r.seenRes[v.Resource] = true
 		for _, kv := range v.Resource.GetAttributes() {
@@ -219,11 +219,10 @@ func (r *Request) Done() {
 	s.mu.Unlock()
 }
 
-func bump(m map[string]uint64, k string) {
-	if _, ok := m[k]; !ok && len(m) >= maxTopKeys {
-		k = otherKey
+func bump(c *findings.Counts, k string) {
+	if !c.Add(k, 1, maxTopKeys) {
+		c.Add(otherKey, 1, maxTopKeys+1)
 	}
-	m[k]++
 }
 
 func catalog(m map[string]*attrStat, key, val string) {
@@ -232,16 +231,14 @@ func catalog(m map[string]*attrStat, key, val string) {
 		if len(m) >= maxAttrKeys {
 			return
 		}
-		a = &attrStat{values: map[string]uint64{}}
-		m[key] = a
+		a = &attrStat{}
+		m[strings.Clone(key)] = a
 	}
 	a.count++
 	if len(val) > 200 {
 		val = val[:200] + "…"
 	}
-	if _, ok := a.values[val]; ok || len(a.values) < maxAttrValues {
-		a.values[val]++
-	}
+	a.values.Add(val, 1, maxAttrValues)
 }
 
 // Point is one second of history.
@@ -386,9 +383,9 @@ func (s *Signal) Detail(top int) Detail {
 		d.History = append(d.History, p)
 	}
 	s.timelineLocked(&d, now-historySeconds+1)
-	d.Names = topN(s.names, top)
-	d.Services = topN(s.services, top)
-	d.Types = topN(s.types, 0)
+	d.Names = topN(s.names.Map(), top)
+	d.Services = topN(s.services.Map(), top)
+	d.Types = topN(s.types.Map(), 0)
 	return d
 }
 
@@ -402,7 +399,7 @@ func (s *Signal) Attributes() Attributes {
 func attrList(m map[string]*attrStat) []AttrKey {
 	out := make([]AttrKey, 0, len(m))
 	for k, a := range m {
-		out = append(out, AttrKey{Key: k, Count: a.count, Values: topN(a.values, 0)})
+		out = append(out, AttrKey{Key: k, Count: a.count, Values: topN(a.values.Map(), 0)})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Count != out[j].Count {

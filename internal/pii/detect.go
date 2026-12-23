@@ -32,8 +32,53 @@ type detector struct {
 	// it as it is.
 	pattern string
 	re      *regexp.Regexp
+	need    class             // the value has bytes of all these classes
 	pre     func(string) bool // a cheap test before the expression
 	valid   func(string) bool // an optional check of each match
+}
+
+// class is a set of kinds of bytes. One look at each byte of a value gives
+// the detectors that the value can have a match for: most have none.
+type class uint8
+
+const (
+	hasAt     class = 1 << iota // @
+	hasDigit                    // 0-9
+	hasDash                     // -
+	hasDot                      // .
+	hasUpper                    // A-Z
+	hasJ                        // J, of eyJ
+	hasB                        // b and B, of bearer
+	hasPrefix                   // a byte of each of keyPrefixes
+)
+
+var classes = func() (t [256]class) {
+	for c := range 256 {
+		if isDigit(byte(c)) {
+			t[c] |= hasDigit
+		}
+		if isUpper(byte(c)) {
+			t[c] |= hasUpper
+		}
+	}
+	t['@'] |= hasAt
+	t['.'] |= hasDot
+	t['-'] |= hasDash | hasPrefix // glpat-
+	t['J'] |= hasJ
+	t['b'] |= hasB
+	t['B'] |= hasB
+	t['_'] |= hasPrefix // ghp_, github_pat_, sk_live_
+	t['x'] |= hasPrefix // xox
+	t['K'] |= hasPrefix // AKIA
+	return t
+}()
+
+// classesOf returns the classes of all bytes of s.
+func classesOf(s string) (c class) {
+	for i := range len(s) {
+		c |= classes[s[i]]
+	}
+	return c
 }
 
 // cardDigits finds 13 digits with at most one space or dash between them.
@@ -96,13 +141,22 @@ func ipDots(s string) bool {
 func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 func isUpper(c byte) bool { return c >= 'A' && c <= 'Z' }
 
-// keyPrefixes are the starts of the API keys that the expression finds.
+// keyPrefixes are the starts of the API keys that the expression finds;
+// apiKeyPrefix knows their first two letters.
 var keyPrefixes = []string{
 	"ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "glpat-", "xox", "sk_live_", "AKIA",
 }
 
 func apiKeyPrefix(s string) bool {
-	return len(s) >= 15 && slices.ContainsFunc(keyPrefixes, func(p string) bool { return strings.Contains(s, p) })
+	for i := 0; i+15 <= len(s); i++ {
+		switch s[i : i+2] {
+		case "gh", "gi", "gl", "xo", "sk", "AK":
+			if slices.ContainsFunc(keyPrefixes, func(p string) bool { return strings.HasPrefix(s[i:], p) }) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func has(sub string) func(string) bool {
@@ -111,25 +165,31 @@ func has(sub string) func(string) bool {
 
 var detectors = []*detector{
 	{
-		kind: Email, level: Medium, pre: has("@"),
+		kind: Email, level: Medium, need: hasAt, pre: has("@"),
 		pattern: `[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`,
 	},
-	{kind: CreditCard, level: High, pattern: `\b(?:\d[ -]?){12,18}\d\b`, pre: cardDigits, valid: luhn},
-	{kind: SSN, level: High, pattern: `\b\d{3}-\d{2}-\d{4}\b`, pre: ssnDashes},
-	{kind: IBAN, level: High, pattern: `\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b`, pre: ibanStart, valid: ibanOK},
-	{kind: JWT, level: High, pattern: `\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]+`, pre: has("eyJ")},
+	{kind: CreditCard, level: High, need: hasDigit, pattern: `\b(?:\d[ -]?){12,18}\d\b`, pre: cardDigits, valid: luhn},
+	{kind: SSN, level: High, need: hasDigit | hasDash, pattern: `\b\d{3}-\d{2}-\d{4}\b`, pre: ssnDashes},
 	{
-		kind: Bearer, level: High, pattern: `(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{16,}`,
+		kind: IBAN, level: High, need: hasUpper | hasDigit, pattern: `\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b`,
+		pre: ibanStart, valid: ibanOK,
+	},
+	{
+		kind: JWT, level: High, need: hasJ, pattern: `\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]+`,
+		pre: has("eyJ"),
+	},
+	{
+		kind: Bearer, level: High, need: hasB, pattern: `(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{16,}`,
 		pre: func(s string) bool { return strings.Contains(strings.ToLower(s), "bearer") },
 	},
 	{
-		kind: APIKey, level: High,
+		kind: APIKey, level: High, need: hasPrefix,
 		pattern: `\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,}|glpat-[A-Za-z0-9_-]{20,}|` +
 			`xox[abprs]-[A-Za-z0-9-]{10,}|sk_live_[A-Za-z0-9]{16,}|AKIA[0-9A-Z]{16})\b`,
 		pre: apiKeyPrefix,
 	},
 	{
-		kind: IPAddress, level: Low,
+		kind: IPAddress, level: Low, need: hasDigit | hasDot,
 		pattern: `\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b`,
 		pre:     ipDots,
 	},

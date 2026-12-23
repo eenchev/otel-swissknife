@@ -160,5 +160,5 @@ func (w *Window) Point(t int64) Point {
 func (s *Signal) Tops() map[string]map[string]uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return map[string]map[string]uint64{"service": maps.Clone(s.services), "name": maps.Clone(s.names)}
+	return map[string]map[string]uint64{"service": s.services.Map(), "name": s.names.Map()}
 }
