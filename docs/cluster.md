@@ -124,6 +124,15 @@ Each analyzer saves the items of all captures in its own partitions of the captu
 
 **Clear** of a capture on Main sets the time `cleared` in its definition. Main hides the items from before that time immediately. The analyzers get the time with the next revision of the catalog and remove the items. A capture that you import on Main stays only in the memory of Main, and goes away at a restart of Main. When you resume it, the analyzers also capture new items for it, and the capture stays in the catalog without the items of the bundle.
 
+### Limit of a capture
+
+`limits.max_items` is the limit of a capture in the cluster: Main shows at most this number of items, from all analyzers together.
+
+- Main shows the newest items. With `stop_when_full: true`, it shows the first items.
+- An analyzer does not know the items of the others. Thus each analyzer can keep and store up to `max_items` items of the capture. Plan the memory of an analyzer and the storage for this.
+- Main reads only the newest segments, and decodes only the items that it shows. Thus the work of Main grows little when you add analyzers. With `stop_when_full: true`, Main reads all stored items of the capture one time.
+- The counters (matched, stored) are the sums of all analyzers. They can be higher than `max_items`.
+
 ## Cluster stats history
 
 In a distributed role, each process writes its own stats history to `stats/v1/<tenant>/<role>/<instance_id>/` in `shared_storage`. Main writes no history. Its history ranges (1 hour and more, `GET /api/v1/stats/{signal}/history`, the MCP tool `get_stats_history`) show the history of the ingestors:

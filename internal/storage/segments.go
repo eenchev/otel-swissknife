@@ -112,16 +112,18 @@ type Segments struct {
 	known   map[pkey]*capState
 	// given is what LoadNew gave to its caller of each partition.
 	given map[pkey]*given
-	// loaded are the blobs of the last LoadNew without an error.
+	// loaded and want are the blobs and the want of the last LoadNew
+	// without an error.
 	loaded []blob
+	want   map[string]int
 }
 
 // given is a partition that LoadNew gave to its caller.
 type given struct {
 	blobs []blob // its blobs in the list
-	c     Capture
-	// segs are the items of each segment, by name. They and the items of c
-	// have no data.
+	m     manifest
+	// segs are the items, without data, of each segment that the result had,
+	// by name.
 	segs map[string][]Item
 }
 
@@ -372,6 +374,12 @@ func (s *Segments) writeSegment(k pkey, items []Item) (segment, error) {
 		Name: segmentKey(k.id, k.p, first.Seq, last.Seq), First: first.Seq, Last: last.Seq,
 		From: first.Time, To: last.Time, Items: len(items), Bytes: int64(len(data)),
 	}
+	for _, it := range items { // parallel requests can swap the order a little
+		if it.Time.Before(g.From) {
+			g.From = it.Time
+		}
+		g.To = maxTime(g.To, it.Time)
+	}
 	return g, s.putSealed(g.Name, compression.Pack(data))
 }
 
@@ -460,55 +468,58 @@ func (s *Segments) reseal(list []blob) {
 }
 
 // LoadNew is Load for a caller that keeps the items: the items of a segment
-// that an earlier LoadNew returned come without their data. A segment does
+// that the last LoadNew returned come without their data. A segment does
 // not change, thus Main reads each one only once. After an error in a
 // partition, the next LoadNew gives all its items with data again. When no
-// blob changed since the last LoadNew, the result is ErrUnchanged.
-func (s *Segments) LoadNew() ([]Capture, error) {
+// blob changed since the last LoadNew with the same want, the result is
+// ErrUnchanged.
+//
+// want is the count of items that the caller needs of each capture (0: all).
+// The result then has at least that many of the newest items of all
+// partitions together, and More tells that the store has older ones: Main
+// does not read the items of all analyzers to keep the newest ones.
+func (s *Segments) LoadNew(want map[string]int) ([]Capture, error) {
 	list, err := s.b.list("")
 	if err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.loaded != nil && slices.Equal(list, s.loaded) {
+	if s.loaded != nil && slices.Equal(list, s.loaded) && maps.Equal(want, s.want) {
 		return nil, ErrUnchanged
 	}
-	old := s.given
-	s.given = map[pkey]*given{}
-	var todo []*partFolder
+	var todo []*partLoad
 	for _, f := range folders(list) {
 		if f.hasManifest {
-			todo = append(todo, f)
+			todo = append(todo, &partLoad{f: f, had: s.given[f.k]})
 		}
 	}
 	// Each analyzer that runs or ran has a partition of each capture. Only the
-	// changed ones are read, at the same time.
-	caps, errs := make([]Capture, len(todo)), make([]error, len(todo))
-	news := make([]*given, len(todo))
+	// changed ones are read, at the same time: first the manifests, then the
+	// segments with the newest items.
+	par.Each(len(todo), loadParallel, func(i int) { todo[i].err = s.loadManifest(todo[i]) })
+	from := newestFrom(todo, want)
 	par.Each(len(todo), loadParallel, func(i int) {
-		f, had := todo[i], old[todo[i].k]
-		if had != nil && slices.Equal(had.blobs, f.blobs) {
-			caps[i], news[i] = had.c, had
-			caps[i].Items = slices.Clone(had.c.Items)
-			return
+		if l := todo[i]; l.err == nil {
+			l.err = s.loadSegments(l, from[l.f.k.id])
 		}
-		caps[i], news[i], errs[i] = s.loadChanged(f, had)
 	})
+	s.given = map[pkey]*given{}
 	var out []Capture
-	for i, f := range todo {
-		if errs[i] != nil {
-			errs[i] = fmt.Errorf("capture %s partition %s: %w", f.k.id, f.k.p, errs[i])
+	var errs []error
+	for _, l := range todo {
+		if l.err != nil {
+			errs = append(errs, fmt.Errorf("capture %s partition %s: %w", l.f.k.id, l.f.k.p, l.err))
 			continue
 		}
-		s.given[f.k] = news[i]
-		out = append(out, caps[i])
+		s.given[l.f.k] = l.now
+		out = append(out, l.c)
 	}
 	err = errors.Join(errs...)
 	// The list is older than the reads: a later change shows in the next
 	// list.
 	if s.loaded = nil; err == nil {
-		s.loaded = list
+		s.loaded, s.want = list, maps.Clone(want)
 	}
 	return out, err
 }
@@ -516,26 +527,92 @@ func (s *Segments) LoadNew() ([]Capture, error) {
 // loadParallel is the most partitions that LoadNew reads at the same time.
 const loadParallel = 32
 
-// loadChanged reads the manifest of a partition, and the segments that had
-// does not have.
-func (s *Segments) loadChanged(f *partFolder, had *given) (Capture, *given, error) {
-	g := &given{blobs: f.blobs, segs: map[string][]Item{}}
-	c, err := s.readTry(f.k, time.Time{}, time.Time{}, func(sg segment) ([]Item, error) {
-		if had != nil {
-			if items, ok := had.segs[sg.Name]; ok {
-				g.segs[sg.Name] = items
-				return slices.Clone(items), nil
+// partLoad is one partition in a LoadNew.
+type partLoad struct {
+	f        *partFolder
+	had, now *given // of the last LoadNew (or nil), and of this one
+	c        Capture
+	err      error
+}
+
+// loadManifest sets l.now with the manifest of the partition. It reads it
+// only when the partition changed.
+func (s *Segments) loadManifest(l *partLoad) error {
+	if l.had != nil && slices.Equal(l.had.blobs, l.f.blobs) {
+		l.now = &given{blobs: l.f.blobs, m: l.had.m}
+		return nil
+	}
+	st, err := s.fresh(l.f.k)
+	if err != nil {
+		return err
+	}
+	l.now = &given{blobs: l.f.blobs, m: st.m}
+	return nil
+}
+
+// loadSegments sets l.c with the items of the segments that have items
+// captured at from or later. It reads the segments that l.had does not have.
+func (s *Segments) loadSegments(l *partLoad, from time.Time) error {
+	for try := 1; ; try++ {
+		segs := map[string][]Item{}
+		m := &l.now.m
+		need := overlapping(m.Segments, from, time.Time{})
+		c, err := s.collect(l.f.k, m, need, func(g segment) ([]Item, error) {
+			if l.had != nil {
+				if items, ok := l.had.segs[g.Name]; ok {
+					segs[g.Name] = items
+					return slices.Clone(items), nil
+				}
+			}
+			items, err := s.readSegment(g)
+			if err == nil {
+				segs[g.Name] = withoutData(items)
+			}
+			return items, err
+		})
+		if err == nil {
+			l.c, l.now.segs = c, segs
+			l.c.More = len(need) < len(m.Segments)
+			return nil
+		}
+		if l.f.k.p == s.w.Part || try == readTries || !errors.Is(err, errNoBlob) {
+			return err
+		}
+		// The writer replaced its manifest and deleted the segment.
+		st, err := s.fresh(l.f.k)
+		if err != nil {
+			return err
+		}
+		l.now.m = st.m
+	}
+}
+
+// newestFrom gives, for each capture with a want, a time such that the
+// segments with only items from that time or later have at least want items.
+// A capture that has fewer items is not in the result.
+func newestFrom(parts []*partLoad, want map[string]int) map[string]time.Time {
+	segs := map[string][]segment{}
+	for _, l := range parts {
+		if id := l.f.k.id; l.err == nil && want[id] > 0 {
+			for _, g := range l.now.m.Segments {
+				if g.First >= l.now.m.MinSeq { // no expired items
+					segs[id] = append(segs[id], g)
+				}
 			}
 		}
-		items, err := s.readSegment(sg)
-		if err == nil {
-			g.segs[sg.Name] = withoutData(items)
+	}
+	out := map[string]time.Time{}
+	for id, list := range segs {
+		slices.SortFunc(list, func(a, b segment) int { return b.From.Compare(a.From) })
+		n := 0
+		for _, g := range list {
+			if n += g.Items; n >= want[id] {
+				out[id] = g.From
+				break
+			}
 		}
-		return items, err
-	})
-	g.c = c
-	g.c.Items = withoutData(c.Items)
-	return c, g, err
+	}
+	return out
 }
 
 // Forget makes the next LoadNew give all items of a capture with data.
@@ -606,38 +683,50 @@ const readTries = 3
 func (s *Segments) read(k pkey, from, to time.Time) (Capture, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.readTry(k, from, to, s.readSegment)
+	return s.readTry(k, from, to)
 }
 
-// readTry reads a partition, its segments with get; the caller holds s.mu.
-func (s *Segments) readTry(k pkey, from, to time.Time, get readSeg) (Capture, error) {
+// readTry reads a partition; the caller holds s.mu.
+func (s *Segments) readTry(k pkey, from, to time.Time) (Capture, error) {
 	for try := 1; ; try++ {
-		c, err := s.readOnce(k, from, to, get)
+		c, err := s.readOnce(k, from, to)
 		if k.p == s.w.Part || try == readTries || !errors.Is(err, errNoBlob) {
 			return c, err
 		}
 	}
 }
 
-// readSeg reads the items of a segment.
-type readSeg func(g segment) ([]Item, error)
-
 // readOnce reads a partition; the caller holds s.mu.
-func (s *Segments) readOnce(k pkey, from, to time.Time, get readSeg) (Capture, error) {
+func (s *Segments) readOnce(k pkey, from, to time.Time) (Capture, error) {
+	st, err := s.fresh(k)
+	if err != nil {
+		return Capture{}, err
+	}
+	c, err := s.collect(k, &st.m, overlapping(st.m.Segments, from, to), s.readSegment)
+	c.Items = slices.DeleteFunc(c.Items, func(it Item) bool {
+		return (!from.IsZero() && it.Time.Before(from)) || (!to.IsZero() && !it.Time.Before(to))
+	})
+	return c, err
+}
+
+// fresh is the state of a stored partition; the caller holds s.mu. Another
+// writer changes its manifest, so it is read again.
+func (s *Segments) fresh(k pkey) (*capState, error) {
 	if k.p != s.w.Part {
-		// Another writer changes its manifest: read it again.
 		s.knownMu.Lock()
 		delete(s.known, k)
 		s.knownMu.Unlock()
 	}
 	st, err := s.state(k)
-	if err != nil {
-		return Capture{}, err
+	if err == nil && !st.found {
+		return nil, ErrNotFound
 	}
-	if !st.found {
-		return Capture{}, ErrNotFound
-	}
-	segs := overlapping(st.m.Segments, from, to)
+	return st, err
+}
+
+// collect gives the unexpired items of segs, segments of m, each read with
+// get.
+func (s *Segments) collect(k pkey, m *manifest, segs []segment, get func(segment) ([]Item, error)) (Capture, error) {
 	var total int64
 	for _, g := range segs {
 		total += g.Bytes
@@ -645,13 +734,13 @@ func (s *Segments) readOnce(k pkey, from, to time.Time, get readSeg) (Capture, e
 	if total > s.max {
 		return Capture{}, fmt.Errorf("%w: %d bytes, cap %d (storage.raw.max_size + 16 MiB)", ErrTooLarge, total, s.max)
 	}
-	c := Capture{ID: k.id, Origin: originOf(k.p, st.m.Tenant), Meta: st.m.Meta, Items: []Item{}}
+	c := Capture{ID: k.id, Origin: originOf(k.p, m.Tenant), Meta: m.Meta, Items: []Item{}}
 	for _, g := range segs {
 		items, err := get(g)
 		if err != nil {
 			return Capture{}, err
 		}
-		c.Items = append(c.Items, inRange(items, st.m.MinSeq, from, to)...)
+		c.Items = append(c.Items, slices.DeleteFunc(items, func(it Item) bool { return it.Seq < m.MinSeq })...)
 	}
 	slices.Reverse(c.Items) // newest first
 	return c, nil
@@ -673,17 +762,6 @@ func overlapping(segs []segment, from, to time.Time) []segment {
 			continue
 		}
 		out = append(out, g)
-	}
-	return out
-}
-
-// inRange keeps the items with seq >= minSeq captured in [from, to).
-func inRange(items []Item, minSeq uint64, from, to time.Time) []Item {
-	out := items[:0]
-	for _, it := range items {
-		if it.Seq >= minSeq && (from.IsZero() || !it.Time.Before(from)) && (to.IsZero() || it.Time.Before(to)) {
-			out = append(out, it)
-		}
 	}
 	return out
 }

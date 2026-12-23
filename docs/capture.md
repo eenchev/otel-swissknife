@@ -72,7 +72,7 @@ A filter can match too much data, for example all spans of a busy service. Thus 
 
 ## Buffers
 
-- The proxy keeps the captured items in memory. Each capture has a ring buffer with a maximum item count (`limits.max_items`, default 1000, at most 1000000). When the buffer is full, the proxy removes the oldest items. When `stop_when_full` is true, the capture stops and keeps the first items.
+- The proxy keeps the captured items in memory. Each capture has a ring buffer with a maximum item count (`limits.max_items`, default 1000, at most 1000000). When the buffer is full, the proxy removes the oldest items. When `stop_when_full` is true, the capture stops and keeps the first items. In a distributed setup, the maximum is for the capture on Main, not for each analyzer ([limit of a capture](cluster.md#limit-of-a-capture)).
 - A captured item is one span, data point or log record, with its resource, its scope and a link to its request record. Thus the item shows what each destination answered.
 - A capture with `persist: true` stays after a restart. See [capture storage](storage.md) and [retention](retention.md). In the form, the switch **keep in the capture store after a restart** is disabled when no store is set. `GET /api/v1/meta/{signal}` then answers `persist: false`.
 - The item list of logs has a **Trace** column. In the log detail, the `trace_id` and `span_id` fields are links to the trace view.

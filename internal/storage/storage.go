@@ -62,6 +62,9 @@ type Capture struct {
 	Meta json.RawMessage
 	// Items are newest first.
 	Items []Item
+	// More is set by LoadNew when the partition has older items that are not
+	// in Items.
+	More bool
 }
 
 // Store keeps captures, in one partition for each writer.

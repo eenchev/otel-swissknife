@@ -150,17 +150,6 @@ func (v *View) Marshal() ([]byte, error) {
 	return proto.Marshal(BuildRequest(v.Signal, []*View{v}))
 }
 
-// Bytes returns the encoding of the item alone, as it came in the request;
-// nil when the view does not have it.
-func (v *View) Bytes() []byte {
-	if v.raw != nil {
-		if it, ok := v.raw.item(v.Signal, v.index); ok {
-			return it.b
-		}
-	}
-	return nil
-}
-
 // Copy returns a copy of the view that does not keep the encoding of the
 // whole request in memory.
 func (v *View) Copy() *View {

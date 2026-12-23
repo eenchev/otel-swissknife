@@ -44,12 +44,12 @@ func sharedStores(t *testing.T) map[string]func(storage.Identity) storage.Store 
 }
 
 // ingestor is a manager with a store of the instance.
-func ingestor(t *testing.T, open func(storage.Identity) storage.Store, instance string) *Manager {
-	t.Helper()
+func ingestor(tb testing.TB, open func(storage.Identity) storage.Store, instance string) *Manager {
+	tb.Helper()
 	m := NewManager(100, "")
-	m.SetStore(open(testID(t, instance)))
+	m.SetStore(open(testID(tb, instance)))
 	if err := m.Load(); err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	return m
 }
@@ -63,10 +63,10 @@ func sortedNames(recs []*Record) []string {
 	return out
 }
 
-func mustSave(t *testing.T, m *Manager) {
-	t.Helper()
+func mustSave(tb testing.TB, m *Manager) {
+	tb.Helper()
 	if err := m.Save(); err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 }
 

@@ -162,13 +162,14 @@ One run differs from the next by up to 20%, and more in short runs. With shared 
 What changed:
 
 - **Binary captures.** An analyzer made JSON from each captured item, at each save. Now a capture keeps an item as OTLP protobuf, and the store has the same bytes ([segments](storage.md#segments)).
-- **No second encoding.** The analyzer copies the bytes of an item from the request. It does not encode the decoded item again. The [duplicate detector](duplicates.md) makes its hash from the same bytes.
+- **No second encoding.** The analyzer copies the bytes of an item from the request. It does not encode the decoded item again. The [duplicate detector](duplicates.md) makes its hash from the values of the decoded item, without an encoding.
 - **Less work for the garbage collector.** A captured item is one block of memory, not a tree of objects.
 - **A faster decoder.** The proxy decodes traces, metrics and logs with its own code. The protobuf library decodes the requests that this code does not know, for example with new fields.
 - **All cores.** An analyzer decoded the events one after the other. Now it decodes and inspects one event for each CPU core at the same time.
 
 ## What limits it now
 
+- **Captures on Main.** Main reads the newest items of all analyzers together ([limit of a capture](cluster.md#limit-of-a-capture)). One refresh of a capture of 20,000 items, after each analyzer saved 5,000 new items (`BenchmarkRefresh` in `internal/capture`), took 30 ms with 2 analyzers, 57 ms with 8 and 142 ms with 24. When Main decoded the items of all analyzers, it took 38, 129 and 421 ms.
 - **The analyzers.** Ingestion is still faster than the processing: the ingestors took 145,000 to 190,000 spans, data points or log records each second with one core, and Main and two analyzers processed 95,000 to 110,000 with one core. The backlog is safe in the storage, but it must be empty before the end of `retention.max_age`. An analyzer uses 6 to 8 µs of CPU for each item, or 2.5 µs for each profile sample. Give the analyzers more cores than the ingestors, watch the backlog on the Cluster page, and add analyzers.
 - **The storage latency.** A commit is two calls, one after the other: the data, then the manifest. With 15 ms for each call, no answer is faster than about 30 ms. This order is the durability guarantee.
 - **The CPU of the ingestor.** With batches of 500 spans, it uses about 2 µs for each span. Most of it decodes the protobuf data.

@@ -46,6 +46,11 @@ type Manager struct {
 	refreshing sync.Mutex
 	// viewed are the sessions at the last Refresh.
 	viewed map[string]viewed
+	// reach is how many times limits.max_items stored items a Refresh loads
+	// of a capture (reachOf), when it is more than 1.
+	reach map[string]int
+	// whole are the captures whose items all come with data in this Refresh.
+	whole map[string]bool
 
 	mu       sync.RWMutex
 	sessions map[string]*Session
@@ -75,7 +80,10 @@ func isTailID(id string) bool {
 // signal. dataDir, when set, keeps captures with persist: true in files
 // there (see SetStore for other stores).
 func NewManager(tailSize int, dataDir string) *Manager {
-	m := &Manager{defs: NewCatalog(), sessions: map[string]*Session{}, tails: map[model.Signal]*Session{}}
+	m := &Manager{
+		defs: NewCatalog(), sessions: map[string]*Session{}, tails: map[model.Signal]*Session{},
+		reach: map[string]int{}, whole: map[string]bool{},
+	}
 	m.persist.saved, m.persist.base = map[string]savedState{}, map[string]base{}
 	m.persist.kept = map[string]bool{}
 	id, _ := storage.NewIdentity("", "") // never fails without a data directory
