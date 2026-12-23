@@ -39,9 +39,11 @@ These differences are necessary. They add information. They do not remove a func
 
 ### Add a scenario
 
-1. Write a function in `scenarios_test.go` that uses the deployment and returns the result. Do not return times, ports or ids that change.
-2. Add it to `scenarios`.
+1. Write a function that uses the deployment and returns the result. Do not return times, ports or ids that change.
+2. Add it to `scenarios` in `scenarios_test.go`. Set `analyzers: 2` when the result must be correct over more than one analyzer.
 3. Wait for a condition with `wait`. Use `poll` for an effect that a deployment possibly does not have. Do not use a fixed delay as the only wait.
+4. Return full answers with `value`, not only status codes. `value` removes the fields that change (times, durations, ids) and the fields that name a process. If the order of items of different requests is in the answer, use `inOrder`: a cluster puts the requests in different partitions.
+5. Include wrong input (an unknown id, a bad body). The error text must be the same.
 
 Each new feature that a user sees in the two deployments needs a scenario, or a step in one.
 

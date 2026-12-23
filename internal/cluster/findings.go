@@ -2,6 +2,7 @@ package cluster
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/arrow"
@@ -190,12 +191,14 @@ func (v *LiveView) ClockSkew(ctx context.Context, sig model.Signal) clockskew.Re
 
 // Cardinality is the merged cardinality overview.
 func (v *LiveView) Cardinality(ctx context.Context) cardinality.Overview {
-	fs := v.findings(ctx)
-	os := make([]cardinality.Overview, len(fs))
-	for i, f := range fs {
-		os[i] = f.Cardinality
+	var o cardinality.Overview
+	if v.Durable != nil {
+		o = v.series(ctx).Overview()
+	} else {
+		o = cardinality.MergeOverviews(reportsOf(v.liveFindings(ctx), func(f *Findings) cardinality.Overview {
+			return f.Cardinality
+		}))
 	}
-	o := cardinality.MergeOverviews(os)
 	res := v.findingResets(ctx)
 	o.Metrics = since(o.Metrics, res, detCardinality, func(m *cardinality.Metric) (model.Signal, time.Time) {
 		return "", m.LastSeen
@@ -204,21 +207,34 @@ func (v *LiveView) Cardinality(ctx context.Context) cardinality.Overview {
 	return o
 }
 
+// series is the series of all partitions. The metrics of a client go to all
+// partitions: a series can be in more than one.
+func (v *LiveView) series(ctx context.Context) *cardinality.Tracker {
+	_, sets := v.Durable.Read(ctx, time.Now())
+	ts := make([]*cardinality.Tracker, len(sets))
+	for i, d := range sets {
+		ts[i] = d.Cardinality
+	}
+	if len(ts) == 1 {
+		return ts[0]
+	}
+	v.seriesMu.Lock()
+	defer v.seriesMu.Unlock()
+	if v.merged == nil || !slices.Equal(ts, v.mergedOf) {
+		v.merged, v.mergedOf = cardinality.MergeTrackers(ts), ts
+	}
+	return v.merged
+}
+
 // Metric is the merged detail of one metric; ok is false when no
 // partition (or, without Durable, no analyzer record) has its detail. An
 // analyzer record has only the LiveMetrics metrics with the most series.
 func (v *LiveView) Metric(ctx context.Context, name string) (cardinality.Detail, bool) {
-	var ds []cardinality.Detail
 	if v.Durable != nil {
-		_, sets := v.Durable.Read(ctx, time.Now())
-		for _, d := range sets {
-			if dt, ok := d.Cardinality.Detail(name); ok {
-				ds = append(ds, dt)
-			}
-		}
-		return cardinality.MergeDetails(ds)
+		return v.series(ctx).Detail(name)
 	}
-	for _, f := range v.findings(ctx) {
+	var ds []cardinality.Detail
+	for _, f := range v.liveFindings(ctx) {
 		if d, ok := f.Metrics[name]; ok {
 			ds = append(ds, d)
 		}

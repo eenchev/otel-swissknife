@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
 	"github.com/eenchev/otel-swissknife/internal/flow"
@@ -183,6 +185,37 @@ func TestPersistence(t *testing.T) {
 	msg, err := BuildRequest(model.Traces, items)
 	if err != nil || model.CountItems(msg) != 1 {
 		t.Fatalf("BuildRequest after restore: %v, %d items", err, model.CountItems(msg))
+	}
+}
+
+// Items in memory and items from the storage give the same request, also
+// when both are in it.
+func TestBuildRequestLiveAndStored(t *testing.T) {
+	dir := t.TempDir()
+	m := NewManager(10, dir)
+	info, _ := m.Create(Definition{ID: "keep", Signal: model.Traces, Persist: true})
+	for i, name := range []string{"one", "two", "three"} {
+		offerTraces(m, flow.NewRequest(model.Traces, "grpc", "", "", 0, 1), testutil.Span(byte(i+1), 1, 0, name, 0, 1, false))
+	}
+	s, _ := m.Session(info.ID)
+	live := s.Find(Query{}).Items
+	if err := m.Save(); err != nil {
+		t.Fatal(err)
+	}
+	m2 := NewManager(10, dir)
+	if err := m2.Load(); err != nil {
+		t.Fatal(err)
+	}
+	s2, _ := m2.Session(info.ID)
+	stored := s2.Find(Query{}).Items
+	want, err := BuildRequest(model.Traces, live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, recs := range map[string][]*Record{"stored": stored, "mixed": {live[0], stored[1], live[2]}} {
+		if got, err := BuildRequest(model.Traces, recs); err != nil || !proto.Equal(got, want) {
+			t.Errorf("%s: %v, got %v, want %v", name, err, got, want)
+		}
 	}
 }
 

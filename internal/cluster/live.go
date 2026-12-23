@@ -15,6 +15,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/arrow"
 	"github.com/eenchev/otel-swissknife/internal/cached"
 	"github.com/eenchev/otel-swissknife/internal/capture"
+	"github.com/eenchev/otel-swissknife/internal/cardinality"
 	"github.com/eenchev/otel-swissknife/internal/findstore"
 
 	"github.com/eenchev/otel-swissknife/internal/flow"
@@ -229,6 +230,12 @@ type LiveView struct {
 	last       cached.Value[[]Live]
 	lastResets cached.Value[Resets]
 	pruned     time.Time // only the reads of last use it, one at a time
+
+	// merged is the series of the partitions mergedOf: a snapshot does not
+	// change, so the same partitions have the same series.
+	seriesMu sync.Mutex
+	merged   *cardinality.Tracker
+	mergedOf []*cardinality.Tracker
 }
 
 // NewLiveView makes the view. A record older than maxAge is from an

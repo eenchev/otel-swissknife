@@ -20,6 +20,7 @@ type agent struct {
 	mu       sync.Mutex
 	config   string
 	restarts int
+	once     sync.Once
 }
 
 func (a *agent) effective(context.Context) (*protobufs.EffectiveConfig, error) {
@@ -57,6 +58,9 @@ func (a *agent) restarted() int {
 	return a.restarts
 }
 
+// stop ends the connection. The client can stop only one time.
+func (a *agent) stop() { a.once.Do(func() { _ = a.c.Stop(context.Background()) }) }
+
 // connect starts an agent that connects to the deployment, and connects
 // again after a restart of it.
 func connect(d *deployment) *agent {
@@ -85,7 +89,7 @@ func connect(d *deployment) *agent {
 	}); err != nil {
 		d.t.Fatal(err)
 	}
-	d.t.Cleanup(func() { _ = a.c.Stop(context.Background()) })
+	d.t.Cleanup(a.stop)
 	return a
 }
 
@@ -132,5 +136,19 @@ func opampStory(d *deployment) any {
 	_, out["after a restart"] = seen("nop")
 	out["config after it"] = put(collectorConfig("debug"))
 	_, out["last"] = seen("debug")
+	for name, call := range map[string][2]string{
+		"agent": {http.MethodGet, ""}, "config": {http.MethodPut, "/config"}, "restart": {http.MethodPost, "/restart"},
+	} {
+		out["unknown "+name] = d.value(call[0], "/opamp/agents/nope"+call[1], m{"config": collectorConfig("nop")})
+	}
+	// The agent goes away: it stays in the list, and takes no config.
+	a.stop()
+	d.wait("the end of the agent", func() bool {
+		one := opamp.Agent{Connected: true}
+		d.get("/opamp/agents/"+id, &one)
+		return !one.Connected
+	})
+	out["config of a stopped agent"] = d.value(http.MethodPut, "/opamp/agents/"+id+"/config", m{"config": collectorConfig("nop")}, "connected_at", "remote_address")
+	out["restart of a stopped agent"] = d.value(http.MethodPost, "/opamp/agents/"+id+"/restart", nil, "connected_at", "remote_address")
 	return out
 }

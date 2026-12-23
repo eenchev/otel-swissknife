@@ -118,6 +118,8 @@ Main shows only committed findings: the Insights pages (checks, PII, duplicates,
 
 ### Duplicate window
 
+All partitions of one analyzer use one window: the detector finds a duplicate also when its two items are in different partitions. Two analyzers do not share a window: the detector does not find a duplicate pair when each item is in the partition of a different analyzer.
+
 A snapshot keeps the duplicate counts of each source, not the window of recent item keys. After each claim (restart, takeover, new analyzer), the window of the partition starts empty. Thus the detector does not find a duplicate pair that spans a claim: the first item arrived before the claim and the second one after it. The counts of the snapshot never go back or up because of a claim. The counter `otel_swissknife_analyzer_duplicate_window_resets_total` counts the claims.
 
 ### Cost

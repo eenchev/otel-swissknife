@@ -24,6 +24,7 @@ func (s *Server) collectorConfig(r *http.Request) (colgen.Result, error) {
 		if cfg, err = s.ingestorConfig(r); err != nil {
 			return colgen.Result{}, err
 		}
+		cfg.Captures = s.LiveConfig().Captures // Main has them
 	}
 	return colgen.Generate(cfg), nil
 }

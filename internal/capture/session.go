@@ -174,10 +174,12 @@ func (r *Record) OTLP() (proto.Message, error) {
 	return m, otlpjson.Unmarshal(r.otlpJSON(), m)
 }
 
-// BuildRequest groups records (of one signal) into one export request.
+// BuildRequest groups records (of one signal) into one export request, in
+// their order. Items with equal resources and scopes share one group, so
+// the answer is the same for items in memory and for items from the
+// storage.
 func BuildRequest(sig model.Signal, recs []*Record) (proto.Message, error) {
-	var views []*model.View
-	out := model.NewRequest(sig)
+	views := make([]*model.View, 0, len(recs))
 	for _, r := range recs {
 		if r.Signal != sig {
 			return nil, fmt.Errorf("item %d is %s, not %s", r.Seq, r.Signal, sig)
@@ -190,10 +192,9 @@ func BuildRequest(sig model.Signal, recs []*Record) (proto.Message, error) {
 		if err != nil {
 			return nil, err
 		}
-		model.Merge(out, m)
+		model.Walk(m, func(v *model.View) { views = append(views, v) })
 	}
-	model.Merge(out, model.BuildRequest(sig, views))
-	return out, nil
+	return model.BuildRequest(sig, model.Unify(views)), nil
 }
 
 // MarshalJSON adds the request (live or as saved) and the origin.
