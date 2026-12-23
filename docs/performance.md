@@ -87,7 +87,7 @@ These are the results of one computer with 4 CPU cores (2026-12-23, 15 s for eac
 
 ## Ingestion: before and after
 
-An ingestor answers a client only after the [durable commit](ingest.md#durable-acknowledgement). This section compares version 0.4.0 with the next version. The commit protocol, the delivery guarantee and the limits of the memory are the same in both.
+An ingestor answers a client only after the [durable commit](ingest.md#durable-acknowledgement). This section compares version 0.4.0 with version 0.5.0. The commit protocol, the delivery guarantee and the limits of the memory are the same in both.
 
 The runs used `PERF_SPLIT=1`: one core for the clients, one for the storage, one for the two ingestors, and one for Main and the two analyzers. Each call to the storage takes 10 to 20 ms.
 

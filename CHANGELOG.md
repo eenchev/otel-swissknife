@@ -8,6 +8,75 @@ that are not released yet are in [changes/](changes/README.md).
 The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md), and the
 releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
+## chart 0.5.0
+
+### What changed for you
+
+- The chart deploys OTEL SwissKnife 0.5.0 and the MCP server 0.5.0.
+- **This release does not read the captures that an older release stored.** To
+  keep a capture, export it as a bundle before you upgrade. See the notes of
+  [app 0.5.0](https://github.com/eenchev/otel-swissknife/releases/tag/v0.5.0).
+
+## app 0.5.0
+
+### What changed for you
+
+- **This release does not read the captures that an older release stored.** The
+  `file`, `s3` and `sqlite` stores and the cluster keep the captured items in a
+  new binary format. The proxy logs a warning and leaves the old data in place.
+  To keep a capture, export it as a bundle before you upgrade, and import it
+  after. To free the space, delete the old `captures/` folder or prefix, or the
+  SQLite file, which also has the stats history
+  ([docs/storage.md](docs/storage.md#move-data-to-another-store-or-version)).
+- Distributed setup: update Main, the ingestors and the analyzers together. The
+  events and the stored captures have a new format.
+- The default of `ingest.segment.max_age` is now `50ms`, not `200ms`. The
+  ingestors answer faster and write more objects, which can increase the cost of
+  the bucket. To write fewer objects, set a larger value
+  ([docs/performance.md](docs/performance.md#latency-and-cost)).
+
+### New
+
+- The proxy decodes OTLP protobuf requests faster, in all roles.
+- Stored captures load more than 2 times faster.
+
+Distributed setup:
+
+- Ingestors answer about 3 times faster and take 2 to 4 times more requests in
+  our load test. The durability is the same: a request gets its answer only
+  after the commit
+  ([docs/performance.md](docs/performance.md#ingestion-before-and-after)).
+- Analyzers process 1.4 to 1.9 times more items on the same CPU in our load
+  test, for all four signals. They use all their CPU cores
+  ([docs/performance.md](docs/performance.md#analyzers-before-and-after)).
+- In addition, analyzers inspect the received bytes without copies. This takes
+  about 25% to 35% less CPU for each span, data point and log record
+  ([docs/performance.md](docs/performance.md#inspection-without-copies)).
+- `limits.max_items` is now the limit of a capture in the whole cluster: Main
+  shows the newest items of all analyzers together, not up to that number from
+  each analyzer. A refresh of Main is about 3 times faster with 24 analyzers
+  ([docs/cluster.md](docs/cluster.md#limit-of-a-capture)).
+- Main uses about a third less memory for stored captures.
+- Events and payload objects with OTLP protobuf data are smaller.
+- The metric `otel_swissknife_ingest_archive_stage_duration_seconds` and a panel
+  in the ingestor dashboard show where the time of a segment write goes
+  ([docs/ingest.md](docs/ingest.md#status-and-metrics)).
+
+### Fixed
+
+- The duplicate detector also finds log and metric duplicates whose attributes
+  or fields are in a different order
+  ([docs/duplicates.md](docs/duplicates.md#how-it-works)).
+
+Distributed setup:
+
+- A burst of large requests no longer gets `503` answers when the storage is
+  fast. Full segments of an ingestor now go to all partitions, not to one.
+- A full capture with `stop_when_full: true` shows its first items, as in the
+  standalone role. Before, it showed the newest items of all analyzers.
+- Ingestors no longer look for problems in the requests. The analyzers already
+  do this, and only their results were shown.
+
 ## chart 0.4.0
 
 ### What changed for you
