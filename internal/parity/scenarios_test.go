@@ -41,6 +41,7 @@ var scenarios = []scenario{
 	{name: "composer-proxy", run: composerProxy},
 	{name: "destinations", run: destinationStory},
 	{name: "detector-settings", run: detectorSettings},
+	{name: "duplicates", run: duplicateStory, analyzers: 2},
 	{name: "errors", run: errorAnswers},
 	{name: "histograms", run: histogramStory},
 	{name: "history", run: historyStory},

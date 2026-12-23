@@ -118,13 +118,29 @@ Main shows only committed findings: the Insights pages (checks, PII, duplicates,
 
 ### Duplicate window
 
-All partitions of one analyzer use one window: the detector finds a duplicate also when its two items are in different partitions. Two analyzers do not share a window: the detector does not find a duplicate pair when each item is in the partition of a different analyzer.
+All partitions of one analyzer use one window: the detector finds a duplicate also when its two items are in different partitions.
 
-A snapshot keeps the duplicate counts of each source, not the window of recent item keys. After each claim (restart, takeover, new analyzer), the window of the partition starts empty. Thus the detector does not find a duplicate pair that spans a claim: the first item arrived before the claim and the second one after it. The counts of the snapshot never go back or up because of a claim. The counter `otel_swissknife_analyzer_duplicate_window_resets_total` counts the claims.
+The copies of an item can also go to different analyzers, or arrive before and after a restart or a takeover. For this, the analyzers exchange the hashes of their recent items through the shared storage:
+
+1. In each sixth part of the [window](duplicates.md) (10 seconds for the default window of 1 minute, at most 30 seconds), each analyzer writes the hashes of its new items to one file, with the receive time and the partition of each item. It writes no file when it has no new items. The files are in `findings/v1/<tenant>/window/`.
+2. It reads the new files of the other analyzers. An item that arrived after a copy in another analyzer now counts as a duplicate, and the analyzer commits the changed findings. The first copy never counts.
+3. It removes the files that are 2 minutes older than the window.
+
+Thus such a duplicate shows after approximately two exchanges. All copies after the first one count one time, also when an analyzer processes events again.
+
+The detector does not find a duplicate pair in these conditions:
+
+- An analyzer processed the second item more than one window before the other analyzer wrote the first one, for example because the other analyzer has a backlog.
+- More than `max_items` items arrive between two exchanges. The hashes that the detector forgot early show in **Duplicates**. Increase `max_items`.
+- An analyzer stops with a crash. The items since its last exchange that nobody processes again are not known to the others.
+
+A snapshot keeps the duplicate counts of each source, not the hashes. The counts never go back or up because of a claim. The counter `otel_swissknife_analyzer_duplicate_window_resets_total` counts the claims.
 
 ### Cost
 
 A snapshot holds all rows of a set. Its size grows mostly with the metric series: 8 bytes for each series. The benchmark `BenchmarkCommit` (internal/findstore) commits a set with 500 metrics of 2000 series each (1 million series): about 0.25 s of CPU and a 5.4 MiB snapshot on one core. Small sets take a few milliseconds. Increase `checkpoint_interval` to write fewer snapshots.
+
+In each exchange of the [duplicate window](#duplicate-window), an analyzer makes one list call, at most one write, and one read for each other analyzer. With 3 analyzers and the default window, this is approximately 1 request each second. A file with 200000 hashes has a size of approximately 2 MiB.
 
 ## Many analyzers
 
@@ -164,4 +180,4 @@ The `analyzer` [self-metrics group](self-metrics.md) has these metrics, and the 
 ## Limits
 
 - The findings on Main are as old as the last commit of each partition: at most `checkpoint_interval` plus the read time (5 s) when the analyzers keep up.
-- After a claim, the duplicate window of the partition is empty ([Duplicate window](#duplicate-window)).
+- A duplicate whose copies are in different analyzers shows later, and some are not found ([Duplicate window](#duplicate-window)).

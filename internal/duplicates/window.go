@@ -21,6 +21,8 @@ type window struct {
 	head  int
 	// held counts the keys of each detector.
 	held map[*Detector]int
+	// ex has the keys of other processes; nil without an exchange.
+	ex *exchange
 }
 
 func newWindow() *window { return &window{keys: map[uint64]stamp{}, held: map[*Detector]int{}} }
@@ -44,6 +46,17 @@ func (d *Detector) ShareWindow(o *Detector) {
 func (d *Detector) Forget() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if x := d.win.ex; x != nil {
+		// The partition stays: the items of the others can be copies of them.
+		window := int64(d.Settings().Window.D())
+		d.win.mu.Lock()
+		for _, e := range d.win.queue[d.win.head:] {
+			if e.by == d {
+				x.addOther(Key{Key: e.key, At: e.at, Partition: d.partition}, window)
+			}
+		}
+		d.win.mu.Unlock()
+	}
 	d.win.forget(d)
 }
 
@@ -67,6 +80,7 @@ func (w *window) expire(before int64, maxItems int) (early uint64) {
 			early++
 		}
 		delete(w.keys, e.key)
+		w.ex.closeItem(e.key)
 		w.held[e.by]--
 		w.head++
 	}
@@ -85,6 +99,7 @@ func (w *window) forget(d *Detector) {
 	for _, e := range w.queue[w.head:] {
 		if e.by == d {
 			delete(w.keys, e.key)
+			w.ex.closeItem(e.key)
 		} else {
 			kept = append(kept, e)
 		}

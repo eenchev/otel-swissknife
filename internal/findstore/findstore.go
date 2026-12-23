@@ -10,6 +10,7 @@
 //
 //	p<NNN>/commit.json                  the commit record (Replace)
 //	p<NNN>/snap/<epoch>-<time>.json.gz  the snapshots (Create)
+//	window/<time>-<random>.json.gz      the keys of recent items (Create)
 package findstore
 
 import (
@@ -157,7 +158,11 @@ type Store struct {
 	// tried is the Claimed time of a claim whose write failed: the storage
 	// can have it. Only the goroutine of the analyzer uses it.
 	tried map[int]time.Time
-	Stats Stats
+	// shared is the last exchange of the recent items, and read the files of
+	// it that this store wrote or read.
+	shared time.Time
+	read   map[string]bool
+	Stats  Stats
 }
 
 type part struct {
@@ -182,9 +187,10 @@ func New(st objstore.Store, tenant string, p *pipeline.Pipeline, partitions int)
 	if err := objstore.CheckPart("tenant", tenant); err != nil {
 		return nil, err
 	}
+	p.Dups.Exchange()
 	return &Store{
 		st: st, prefix: "findings/v1/" + tenant + "/", p: p, share: max(partitions, 1), parts: map[int]*part{},
-		tried: map[int]time.Time{},
+		tried: map[int]time.Time{}, read: map[string]bool{},
 	}, nil
 }
 
@@ -296,6 +302,7 @@ func (s *Store) Claim(ctx context.Context, l *archive.Lease) (marks map[archive.
 			"partition", p, "snapshot", c.Snapshot, "reason", reason)
 	}
 	s.cleanup(ctx, c, now)
+	det.Dups.SetPartition(p)
 	s.p.AddDetectors(det)
 	s.mu.Lock()
 	if old := s.parts[p]; old != nil {
