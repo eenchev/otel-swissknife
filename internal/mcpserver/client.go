@@ -39,9 +39,17 @@ func newClient(p Proxy) (*client, error) {
 type apiError struct {
 	Status int
 	Msg    string
+	// Ingestor is where the error comes from (Main only).
+	Ingestor string
 }
 
-func (e *apiError) Error() string { return fmt.Sprintf("the proxy answered %d: %s", e.Status, e.Msg) }
+func (e *apiError) Error() string {
+	s := fmt.Sprintf("the proxy answered %d: %s", e.Status, e.Msg)
+	if e.Ingestor != "" {
+		s += " (ingestor " + e.Ingestor + ")"
+	}
+	return s
+}
 
 // do calls the API at path (below /api/v1) and returns the JSON answer.
 func (c *client) do(ctx context.Context, method, path string, body any) (json.RawMessage, error) {
@@ -104,12 +112,13 @@ func (c *client) send(
 	}
 	if res.StatusCode >= http.StatusBadRequest && (!anyStatus || !json.Valid(raw)) {
 		var e struct {
-			Error string `json:"error"`
+			Error    string `json:"error"`
+			Ingestor string `json:"ingestor"`
 		}
 		if json.Unmarshal(raw, &e) != nil || e.Error == "" {
 			e.Error = http.StatusText(res.StatusCode)
 		}
-		return nil, &apiError{res.StatusCode, e.Error}
+		return nil, &apiError{res.StatusCode, e.Error, e.Ingestor}
 	}
 	if len(raw) == 0 || !json.Valid(raw) {
 		return json.Marshal(map[string]string{"answer": string(raw)})

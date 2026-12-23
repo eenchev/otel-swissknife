@@ -1,13 +1,8 @@
-# The known differences between the standalone role and the distributed
-# setup (docs/parity-tests.md). gap is the number of the gap in the parity
-# plan, or by-design. TestParity fails on a difference that is not here, and
-# on an entry with no difference left: remove the entry when you close a gap.
+# The accepted differences between the standalone role and the distributed
+# setup (docs/parity-tests.md#accepted-differences). gap is the number of the
+# gap in the parity plan, or by-design. TestParity fails on a difference that
+# is not here, and on an entry with no difference left: remove the entry when
+# you close a gap.
 
-- {scenario: pages, field: captures/all/export/fields, gap: by-design, reason: an item of the archive also has the id of its event}
-- {scenario: pages, field: stats/traces/history/fields, gap: by-design, reason: Main names the ingestors whose histories it adds}
-- {scenario: mcp, field: answers/compare_destinations, gap: by-design, reason: the error names the ingestor}
-- {scenario: mcp, field: answers/delete_stats_history, gap: by-design, reason: each ingestor keeps its own history and Main only adds them}
-- {scenario: mcp, field: answers/get_load unknown, gap: by-design, reason: the error tells that a new run needs some seconds}
-- {scenario: mcp, field: answers/get_replay unknown, gap: by-design, reason: the error tells that a new run needs some seconds}
-- {scenario: mcp, field: answers/set_sampling, gap: by-design, reason: the counters are of the ingestors; get_sampling shows them}
-- {scenario: mcp, field: answers/update_destination, gap: by-design, reason: an ingestor always keeps the histograms, because Main switches their export}
+- {scenario: pages, field: captures/all/export/fields, gap: by-design, reason: "Main adds event_id, the id of the archive event of the item. It finds the copies that two analyzers saved after a takeover. A standalone process has no archive"}
+- {scenario: pages, field: stats/traces/history/fields, gap: by-design, reason: "Main adds instances, the ingestors in the sums. All fields of the standalone role are there"}

@@ -67,6 +67,10 @@ type distributed struct {
 	// its own, liveView is Main's view of them.
 	live     *cluster.LiveStore
 	liveView *cluster.LiveView
+	// history is Main's view of the stats histories; cleaner removes the
+	// history of an ingestor or an analyzer when Main tells it.
+	history *cluster.History
+	cleaner *cluster.HistoryCleaner
 	// recent keeps the newest items of the analyzers, for the live tails
 	// of Main.
 	recent *cluster.RecentStore

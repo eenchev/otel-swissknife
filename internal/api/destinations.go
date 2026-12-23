@@ -42,9 +42,20 @@ func (s *Server) destinationRoutes(h route) {
 
 func (s *Server) listDestinations(r *http.Request) (app.DestinationList, error) {
 	if a, ok, err := fromIngestor[app.DestinationList](s, r, app.PartDestinations); ok {
+		for i := range a.Destinations {
+			s.hideHistograms(&a.Destinations[i])
+		}
 		return a, err
 	}
 	return s.DestinationList(), nil
+}
+
+// hideHistograms removes the histograms of an ingestor, which always keeps
+// them, while the group destination_histograms is off on Main.
+func (s *Server) hideHistograms(st *forwarder.Status) {
+	if !s.HistogramsOn() {
+		st.Histograms = nil
+	}
 }
 
 func (s *Server) destinationBatches(r *http.Request) (batchesAnswer, error) {
@@ -66,7 +77,7 @@ func (s *Server) remoteDestination(r *http.Request, kind string, out any) (strin
 		return ing, err
 	}
 	if err != nil {
-		return ing, badRequest(err)
+		return ing, remoteFailed(err)
 	}
 	if err := json.Unmarshal(rep, out); err != nil {
 		return ing, fmt.Errorf("the answer of ingestor %s: %w", ing, err)

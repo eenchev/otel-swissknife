@@ -124,7 +124,7 @@ func TestStatsHistoryOff(t *testing.T) {
 }
 
 // Main answers the summed history of the ingestors, one ingestor with
-// ?instance=, and refuses a delete: each ingestor keeps its own history.
+// ?instance=. After a delete, the old steps of the ingestors do not show.
 func TestClusterStatsHistory(t *testing.T) {
 	st := objstoretest.Backends(t)["file"]()
 	at := time.Now().Add(-5 * time.Minute).Truncate(time.Minute)
@@ -165,7 +165,11 @@ func TestClusterStatsHistory(t *testing.T) {
 	if code, body := sendJSON(t, http.MethodGet, base+"/traces/history?instance=nope", nil); code != http.StatusBadRequest {
 		t.Errorf("unknown instance: %d %s", code, body)
 	}
-	if code, body := deleteReq(t, base+"/history"); code != http.StatusBadRequest || !strings.Contains(string(body), "read-only") {
+	if code, body := deleteReq(t, base+"/history"); code != http.StatusOK {
 		t.Errorf("delete on main: %d %s", code, body)
+	}
+	getJSON(t, base+"/traces/history?range=1h", &h)
+	if h.Totals.Items != 0 {
+		t.Errorf("after the delete: %+v", h.Totals)
 	}
 }

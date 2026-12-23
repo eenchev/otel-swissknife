@@ -16,7 +16,7 @@ A scenario does what a user does, for example: export a span, select **Redact**,
 The file `internal/parity/testdata/parity-allowed.yaml` has the known differences:
 
 ```yaml
-- {scenario: mcp, field: answers/compare_destinations, gap: by-design, reason: the error names the ingestor}
+- {scenario: pages, field: stats/traces/history/fields, gap: by-design, reason: Main tells which ingestors are in the sums}
 ```
 
 `field` is the path of the value. `*` agrees with one part of the path. `gap` is the number of the gap in the parity plan, or `by-design`.
@@ -27,6 +27,15 @@ The test fails in these two conditions:
 - An entry has no difference left. Remove the entry.
 
 `go test -short` and the race detector do not run the scenarios.
+
+### Accepted differences
+
+These differences are necessary. They add information. They do not remove a function.
+
+| Difference | Reason |
+|---|---|
+| The items of a capture in a cluster have `event_id` | The ingestor gives each request a unique id in the archive. The analyzer uses it to keep each item one time. In the standalone role there is no archive and no second reader. |
+| `GET /api/v1/stats/{signal}/history` on Main has `instances` | Main adds the histories of the ingestors. The list tells which ingestors are in the sums. |
 
 ### Add a scenario
 

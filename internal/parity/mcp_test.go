@@ -108,7 +108,8 @@ func (a *aiAgent) use(tool, note string, args m) {
 	key := strings.TrimSpace(tool + " " + note)
 	switch {
 	case ans.IsError:
-		a.out[key] = "error: " + text
+		// Main also tells where the error comes from.
+		a.out[key] = "error: " + strings.TrimSuffix(text, " (ingestor ing-1)")
 	case a.last == nil:
 		a.out[key] = "text"
 	default:

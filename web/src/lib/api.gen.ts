@@ -1769,6 +1769,8 @@ export interface components {
     schemas: {
         Error: {
             error: string;
+            /** @description The ingestor that gave the error (Main only). */
+            ingestor?: string;
         };
         "analyzer.BadEvent": {
             event_id: string;

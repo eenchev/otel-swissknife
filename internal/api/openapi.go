@@ -185,7 +185,10 @@ func newSpecBuilder(roots []reflect.Type) (*specBuilder, error) {
 	}
 	b.schemas["Error"] = &jsonschema.Schema{
 		Type: "object", Required: []string{"error"},
-		Properties: map[string]*jsonschema.Schema{"error": {Type: typeString}},
+		Properties: map[string]*jsonschema.Schema{
+			"error":    {Type: typeString},
+			"ingestor": {Type: typeString, Description: "The ingestor that gave the error (Main only)."},
+		},
 	}
 	return b, nil
 }

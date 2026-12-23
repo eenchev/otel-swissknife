@@ -9,6 +9,8 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
+	"github.com/eenchev/otel-swissknife/internal/compose"
+	"github.com/eenchev/otel-swissknife/internal/forwarder"
 )
 
 // On Main, replay, the load generator and the backend compare run on one
@@ -27,6 +29,8 @@ type mainRuns struct {
 	s    *Server
 	run  string // cluster.RunLoads or cluster.RunReplays
 	kind string // the start kind
+	// unknown is the error of the standalone role for an unknown run.
+	unknown error
 }
 
 // runSpec are the fields of a run or compare spec that Main reads.
@@ -67,71 +71,92 @@ func specOf(spec any) (json.RawMessage, runSpec, error) {
 
 // start runs the start command on the ingestor of ?instance=, or on a
 // running ingestor that has the destination.
-func (m mainRuns) start(r *http.Request, typed any) (report json.RawMessage, ingestor string, err error) {
+func (m mainRuns) start(r *http.Request, typed any) (liveRun, error) {
 	if m.s.Remote == nil {
-		return nil, "", errNoCommands
+		return liveRun{}, errNoCommands
 	}
 	spec, rs, err := specOf(typed)
 	if err != nil {
-		return nil, "", err
+		return liveRun{}, err
 	}
 	cmd := cluster.Command{Kind: m.kind, Spec: spec}
 	if m.kind == cluster.KindReplayStart {
-		if cmd.Items, err = m.s.itemSet(rs, 0); err != nil {
-			return nil, "", err
+		if cmd.Items, _, err = m.s.itemSet(rs, 0); err != nil {
+			return liveRun{}, err
 		}
 	}
-	return m.s.remoteRun(r, cmd, rs.dest())
+	out, err := m.s.remoteRun(r, cmd, rs.dest())
+	if err != nil {
+		return liveRun{}, err
+	}
+	return m.remember(out), nil
 }
 
-// remoteRun writes cmd for the target ingestor and returns its report.
-func (s *Server) remoteRun(r *http.Request, cmd cluster.Command, dest string) (
-	rep json.RawMessage, id string, err error,
-) {
-	if s.Remote == nil {
-		return nil, "", errNoCommands
+// remember keeps the answer of an ingestor about a run until its live
+// record shows it.
+func (m mainRuns) remember(out cluster.CommandResult) liveRun {
+	x := liveRun{out.Ingestor, out.Report}
+	m.s.newRuns.add(m.run, x, out.Done)
+	return x
+}
+
+// sendTo is the error of a send to dest on Main, with the text of the
+// standalone role when no ingestor has dest.
+func sendTo(dest string, err error) error {
+	switch {
+	case !errors.Is(err, forwarder.ErrNotFound):
+		return err
+	case dest == "":
+		return compose.ErrNoTarget
 	}
+	return compose.ErrUnknownTarget(dest)
+}
+
+// remoteRun writes cmd for the target ingestor and returns its result.
+func (s *Server) remoteRun(r *http.Request, cmd cluster.Command, dest string) (cluster.CommandResult, error) {
 	ing, err := s.Remote.Target(r.Context(), r.URL.Query().Get("instance"), dest)
 	if err != nil {
-		return nil, "", badRequest(err)
+		return cluster.CommandResult{}, badRequest(sendTo(dest, err))
 	}
 	out, err := s.Remote.Do(r.Context(), ing, cmd)
 	if err != nil {
-		return nil, ing, badRequest(err)
+		return out, remoteFailed(err)
 	}
-	return out.Report, ing, nil
+	return out, nil
 }
 
 // itemSet reads the items of a spec from the captures of Main, oldest
-// first, the newest limit when limit > 0.
-func (s *Server) itemSet(rs runSpec, limit int) (*cluster.ItemSet, error) {
+// first, the newest limit when limit > 0. skipped is the number of the items
+// over the limit.
+func (s *Server) itemSet(rs runSpec, limit int) (set *cluster.ItemSet, skipped int, err error) {
 	sig, recs, err := s.P.Captures.Items(rs.Capture, rs.Source, rs.From, rs.To)
 	if errors.Is(err, capture.ErrNotFound) {
-		return nil, httpError{http.StatusNotFound, err.Error()}
+		return nil, 0, httpError{http.StatusNotFound, err.Error()}
 	}
 	if err != nil {
-		return nil, badRequest(err)
+		return nil, 0, badRequest(err)
 	}
 	if len(recs) == 0 {
-		return nil, badRequest(errors.New("the capture has no items in this range"))
+		return nil, 0, badRequest(errors.New("the capture has no items in this range"))
 	}
 	if limit > 0 && len(recs) > limit {
-		recs = recs[len(recs)-limit:]
+		skipped = len(recs) - limit
+		recs = recs[skipped:]
 	}
-	set := &cluster.ItemSet{Signal: string(sig), Records: make([]json.RawMessage, 0, len(recs))}
+	set = &cluster.ItemSet{Signal: string(sig), Records: make([]json.RawMessage, 0, len(recs))}
 	size := 0
 	for _, rec := range recs {
 		b, err := rec.Saved()
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if size += len(b); size > maxItemBytes {
-			return nil, badRequest(fmt.Errorf("the items are more than %d MiB: use a shorter range or a limit",
+			return nil, 0, badRequest(fmt.Errorf("the items are more than %d MiB: use a shorter range or a limit",
 				maxItemBytes>>20))
 		}
 		set.Records = append(set.Records, b)
 	}
-	return set, nil
+	return set, skipped, nil
 }
 
 // liveRun is one run in the live record of an ingestor.
@@ -140,7 +165,7 @@ type liveRun struct {
 	raw      json.RawMessage
 }
 
-// list reads the runs from the live records of the ingestors.
+// list reads the runs from the live records of the ingestors, newest first.
 func (m mainRuns) list(r *http.Request) ([]liveRun, error) {
 	lives, err := m.s.Live.Get(r.Context(), time.Now())
 	if err != nil {
@@ -156,7 +181,7 @@ func (m mainRuns) list(r *http.Request) ([]liveRun, error) {
 			out = append(out, liveRun{l.Instance, x})
 		}
 	}
-	return out, nil
+	return m.s.newRuns.merge(m.run, out, lives), nil
 }
 
 // find is the run with the id (on ?instance= when it is set). Each
@@ -169,16 +194,13 @@ func (m mainRuns) find(r *http.Request, id string) (liveRun, error) {
 	only := r.URL.Query().Get("instance")
 	var found []liveRun
 	for _, x := range runs {
-		var v struct {
-			ID string `json:"id"`
-		}
-		if json.Unmarshal(x.raw, &v) == nil && v.ID == id && (only == "" || only == x.ingestor) {
+		if x.fields().ID == id && (only == "" || only == x.ingestor) {
 			found = append(found, x)
 		}
 	}
 	switch len(found) {
 	case 0:
-		return liveRun{}, httpError{http.StatusNotFound, "no ingestor shows the run " + id + " (yet)"}
+		return liveRun{}, httpError{http.StatusNotFound, m.unknown.Error()}
 	case 1:
 		return found[0], nil
 	}
@@ -187,7 +209,7 @@ func (m mainRuns) find(r *http.Request, id string) (liveRun, error) {
 }
 
 // stop runs the stop command on the ingestor of the run. With ?instance=
-// it also stops a run that is too new for the live records.
+// it also stops a run that another Main started just now.
 func (m mainRuns) stop(r *http.Request, id string) (liveRun, error) {
 	if m.s.Remote == nil {
 		return liveRun{}, errNoCommands
@@ -206,9 +228,9 @@ func (m mainRuns) stop(r *http.Request, id string) (liveRun, error) {
 	}
 	out, err := m.s.Remote.Do(r.Context(), ing, cluster.Command{Kind: cluster.KindRunStop, Run: m.run, RunID: id})
 	if err != nil {
-		return liveRun{ingestor: ing}, badRequest(err)
+		return liveRun{ingestor: ing}, remoteFailed(err)
 	}
-	return liveRun{ing, out.Report}, nil
+	return m.remember(out), nil
 }
 
 // withIngestor decodes a run of an ingestor, with the ingestor set.

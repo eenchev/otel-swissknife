@@ -113,7 +113,7 @@ func (s *Server) send(r *http.Request) (*compose.Result, error) {
 	}
 	res, err := send(r.Context(), req)
 	if err != nil {
-		return nil, badRequest(err)
+		return nil, remoteFailed(sendTo(req.Target.Destination, err))
 	}
 	return res, nil
 }

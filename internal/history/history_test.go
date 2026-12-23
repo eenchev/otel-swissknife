@@ -124,7 +124,7 @@ func TestEngine(t *testing.T) {
 	if rows, _ := store.Read(time.Minute, time.Time{}, time.Time{}); len(rows) != 0 {
 		t.Errorf("minute rows after a day: %d", len(rows))
 	}
-	if err := e.Clear(); err != nil {
+	if err := e.Clear(time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if rows, _ := store.Read(time.Hour, time.Time{}, time.Time{}); len(rows) != 0 {
@@ -274,6 +274,43 @@ func TestEventsInOrder(t *testing.T) {
 	}
 }
 
+// A removal also takes the seconds since the last step, and keeps the ones
+// after its time.
+func TestClearInProgress(t *testing.T) {
+	reg, names := stats.NewRegistry(), map[string]uint64{"a": 1}
+	e, err := New(reg, storage.NewMemHistory(), []Level{{time.Minute, time.Hour}, {time.Hour, 24 * time.Hour}}, 5, counter(names))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	e.Start(now)
+	names["a"] = 5
+	r := reg.Get(model.Traces).Begin("grpc", 10)
+	r.AddItems(3)
+	r.Done()
+	items := func() uint64 {
+		res, err := e.Query(Query{Signal: model.Traces, From: now.Add(-time.Hour)}, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Totals.Items == 0 && len(res.Top["service"]) > 0 {
+			t.Errorf("no items, but the top lists %v", res.Top)
+		}
+		return res.Totals.Items
+	}
+	for _, c := range []struct {
+		at   time.Time
+		want uint64
+	}{{now.Add(-time.Minute), 3}, {time.Now(), 0}, {now.Add(time.Hour), 0}} {
+		if err := e.Clear(c.at); err != nil {
+			t.Fatal(err)
+		}
+		if n := items(); n != c.want {
+			t.Errorf("removed up to %v: %d items, want %d", c.at.Sub(now), n, c.want)
+		}
+	}
+}
+
 // A clear during a query must not race with it.
 func TestClearDuringQuery(t *testing.T) {
 	reg := stats.NewRegistry()
@@ -288,7 +325,7 @@ func TestClearDuringQuery(t *testing.T) {
 	go func() {
 		defer close(done)
 		for range 100 {
-			_ = e.Clear()
+			_ = e.Clear(time.Now())
 		}
 	}()
 	for range 100 {

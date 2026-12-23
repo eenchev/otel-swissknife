@@ -30,6 +30,17 @@ type Stats struct {
 	TailBuffered int `json:"tail_buffered"`
 }
 
+// Add adds the counts of another sampler.
+func (s *Stats) Add(o Stats) {
+	s.HeadKeptSpans += o.HeadKeptSpans
+	s.HeadDroppedSpans += o.HeadDroppedSpans
+	s.TailKeptTraces += o.TailKeptTraces
+	s.TailDroppedTrace += o.TailDroppedTrace
+	s.TailKeptSpans += o.TailKeptSpans
+	s.TailDroppedSpans += o.TailDroppedSpans
+	s.TailBuffered += o.TailBuffered
+}
+
 // Sampler is the live head and tail sampler of the forwarded traces.
 type Sampler struct {
 	cfg  config.Sampling

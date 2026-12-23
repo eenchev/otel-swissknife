@@ -193,8 +193,9 @@ func TestClient(t *testing.T) {
 				t.Errorf("kept state %+v", next.State)
 			}
 			c = run(t, next)
-			if st := c.Status(); st.Config != StatusApplied || st.ConfigHash != next.State.Hash {
-				t.Errorf("status after a restart %+v", st)
+			eventually(t, "refused again", func() bool { return c.Status().Config == StatusFailed })
+			if p.applies() != 1 {
+				t.Errorf("%d applies after a restart", p.applies())
 			}
 			send("response_mode: async\n")
 			eventually(t, "applied again", func() bool {

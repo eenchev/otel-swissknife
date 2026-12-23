@@ -111,6 +111,7 @@ func (s *Server) editDestination(r *http.Request, change tuningChange) (forwarde
 		if st.Config, err = t.Apply(st.Config); err != nil {
 			return badRequest(err)
 		}
+		s.hideHistograms(&st)
 		putTuning(d, added, name, t)
 		return nil
 	})

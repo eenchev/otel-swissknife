@@ -67,7 +67,7 @@ Scrape all processes: Main for the pipeline, and each ingestor and analyzer for 
 
 | Metric | Labels | Function |
 |---|---|---|
-| `otel_swissknife_control_tasks_total` | `task`, `result` | Runs of the periodic tasks, for example `status`, `settings`, `commands`, `capture_catalog` and `live_record`. |
+| `otel_swissknife_control_tasks_total` | `task`, `result` | Runs of the periodic tasks, for example `status`, `settings`, `commands`, `capture_catalog`, `stats_history` and `live_record`. |
 | `otel_swissknife_control_task_duration_seconds` | `task` | A histogram of the duration of the tasks. |
 | `otel_swissknife_control_task_last_success_timestamp_seconds` | `task` | The time of the last good run. An alert on its age finds a process that does not get new settings or captures. |
 | `otel_swissknife_control_commands_total` | `kind`, `status` | The [commands of Main](cluster.md#commands-from-main): sent on Main, run on the other processes. |

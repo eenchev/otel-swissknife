@@ -14,6 +14,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/auth"
 	"github.com/eenchev/otel-swissknife/internal/compose"
+	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/objstore/objstoretest"
 	"github.com/eenchev/otel-swissknife/internal/registry"
@@ -28,6 +29,8 @@ type fakeSender struct {
 	// its stop.
 	endless bool
 	why     string
+	// slow holds a compare until it closes.
+	slow chan struct{}
 }
 
 func (f *fakeSender) Send(_ context.Context, req compose.SendRequest) (*compose.Result, error) {
@@ -62,9 +65,17 @@ func (f *fakeSender) Endless() bool { return f.endless }
 
 func (f *fakeSender) StopEndless(why string) { f.endless, f.why = false, why }
 
-func (f *fakeSender) StopRun(run, id string) (any, error) { return f.called("stop", run+"/"+id) }
+func (f *fakeSender) StopRun(run, id string) (any, error) {
+	if id == "none" {
+		return nil, WithReason(errors.New("load run not found"), ReasonNotFound)
+	}
+	return f.called("stop", run+"/"+id)
+}
 
 func (f *fakeSender) Compare(_ context.Context, b json.RawMessage, _ ItemSet) (any, error) {
+	if f.slow != nil {
+		<-f.slow
+	}
 	return f.called("compare", b)
 }
 
@@ -133,7 +144,7 @@ func TestRunnerRunsEachCommandOnce(t *testing.T) {
 	if _, err := st.Head(t.Context(), "cmd/v1/default/ing-a/"+id+".json"); !errors.Is(err, objstore.ErrNotFound) {
 		t.Errorf("command kept: %v", err)
 	}
-	if err := r.Step(t.Context(), now.Add(3*CommandTTL)); err != nil {
+	if err := r.Step(t.Context(), now.Add(resultKeep+time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.Head(t.Context(), "res/v1/default/ing-a/"+id+".json"); !errors.Is(err, objstore.ErrNotFound) {
@@ -234,7 +245,7 @@ func TestRemoteSend(t *testing.T) {
 		t.Errorf("results %+v", got)
 	}
 	if _, err := m.Send(t.Context(), compose.SendRequest{Target: compose.Target{Destination: "nope"}}); err == nil ||
-		!strings.Contains(err.Error(), `"nope"`) {
+		!errors.Is(err, forwarder.ErrNotFound) {
 		t.Errorf("unknown destination: %v", err)
 	}
 	if _, err := m.Send(t.Context(), compose.SendRequest{Route: "proxy"}); err != nil {
@@ -470,6 +481,44 @@ func TestRemoteDestination(t *testing.T) {
 	if _, _, err := m.Destination(t.Context(), KindDestinationTest, "", "nope"); err == nil {
 		t.Error("no ingestor has nope")
 	}
+	// The error of the ingestor keeps its text, and tells why and where.
+	_, err = m.Do(t.Context(), "ing-a", Command{Kind: KindRunStop, Run: RunLoads, RunID: "none"})
+	ce, ok := errors.AsType[*CommandError](err)
+	if !ok || *ce != (CommandError{Instance: "ing-a", Status: StatusFailed, Reason: ReasonNotFound, Msg: "load run not found"}) ||
+		err.Error() != "load run not found" {
+		t.Errorf("error %#v", err)
+	}
+}
+
+// A slow compare does not hold up the other commands.
+func TestCompareRunsBeside(t *testing.T) {
+	c, _ := NewCommands(store(t), "default")
+	f := &fakeSender{slow: make(chan struct{})}
+	r := &Runner{C: c, Ingestor: "ing-a", Exec: f}
+	now := time.Now()
+	slow, err := c.Submit(t.Context(), "ing-a", Command{
+		Kind: KindCompare, Spec: json.RawMessage(`{}`), Items: &ItemSet{Records: []json.RawMessage{json.RawMessage(`{}`)}},
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	quick, err := c.Submit(t.Context(), "ing-a", sendCmd("a"), now.Add(time.Millisecond))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Step(t.Context(), now); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{slow: StatusRunning, quick: StatusOK} {
+		if res, err := c.Result(t.Context(), "ing-a", id); err != nil || res.Status != want {
+			t.Errorf("%s: %+v %v, want %s", res.Kind, res, err, want)
+		}
+	}
+	close(f.slow)
+	if res, err := c.Wait(t.Context(), "ing-a", slow, time.Millisecond); err != nil || res.Status != StatusOK {
+		t.Errorf("the compare: %+v %v", res, err)
+	}
+	r.beside.Wait()
 }
 
 // Each run kind calls its own function of the ingestor, with the spec of
@@ -506,6 +555,7 @@ func TestRunKinds(t *testing.T) {
 	if err := r.Step(t.Context(), now); err != nil {
 		t.Fatal(err)
 	}
+	r.beside.Wait()
 	for kind, want := range map[string]string{
 		KindLoadStart:   `"call":"load"`,
 		KindReplayStart: `"body":{"capture":"c","from":"2026-01-01T00:00:00Z"},"call":"replay"`,

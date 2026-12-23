@@ -31,6 +31,9 @@ func TestList(t *testing.T) {
 	if !l.Stop("1") {
 		t.Fatal("stop failed")
 	}
+	if l.Running() != 0 {
+		t.Error("the run did not end with the answer of Stop")
+	}
 	l.Close()
 	if l.Running() != 0 {
 		t.Errorf("running %d after close", l.Running())

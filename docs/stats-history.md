@@ -96,7 +96,7 @@ The rate chart of each signal page has a **time range** control: **Last 5 minute
   - `top`: the length of each top list (default 20).
 
   The answer has `points` (one for each step; the counts are the totals of the step), `totals` (the sums, the p95 latency, the span duration percentiles, the destinations and the events), `top`, `step_seconds`, `history_from` and `raw_horizon` (the oldest capture time that has raw items).
-- `DELETE /api/v1/stats/history`: removes the history.
+- `DELETE /api/v1/stats/history`: removes the history. On Main, it removes the history of all ingestors and analyzers ([Remove the stats history](cluster.md#remove-the-stats-history)).
 - `GET /api/v1/storage`: also gives `raw` (`max_age`, `max_size`, `horizon`) and `history` (for each step: `step`, `keep`, `rows`, `bytes` and `from`). The file and S3 stores give `rows: -1`, because they do not read the files to count the rows. Their `from` is the start of the oldest file.
 
 ## MCP

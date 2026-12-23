@@ -89,6 +89,8 @@ type Engine struct {
 	last int64    // the end of the last base step summed (Unix seconds)
 	acc  []*accum // the levels after the first
 	prev tops     // the counters at the last tick
+	// cleared is the first second after the last removal.
+	cleared int64
 	// unsaved are the rows of each step whose write failed: the next write
 	// of the step has them too.
 	unsaved map[time.Duration][]storage.HistoryRow
@@ -253,7 +255,7 @@ func (e *Engine) Tick(now time.Time) {
 func (e *Engine) window(from, to int64) map[model.Signal]*SignalRow {
 	out := map[model.Signal]*SignalRow{}
 	for _, sig := range model.AllSignals {
-		w := e.reg.Get(sig).Window(from, to)
+		w := e.reg.Get(sig).Window(max(from, e.cleared), to)
 		if !w.Empty() {
 			out[sig] = &SignalRow{Window: w}
 		}
@@ -426,10 +428,13 @@ func topN(m map[string]uint64, n int) []stats.Count {
 	return out
 }
 
-// Clear removes the stored history and the steps in progress.
-func (e *Engine) Clear() error {
+// Clear removes the stored history, and what the steps in progress have
+// from at (not after now) and before.
+func (e *Engine) Clear(at time.Time) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	e.cleared = min(at.Unix(), time.Now().Unix()) + 1
+	e.prev = e.readTops()
 	for i, a := range e.acc {
 		start := a.start
 		e.acc[i] = newAccum(a.level)

@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -21,7 +20,7 @@ type Run[S any] struct {
 	mu     sync.Mutex
 	st     S
 	cancel context.CancelFunc
-	done   atomic.Bool
+	ended  chan struct{} // closed when the run ended
 }
 
 // NewRun makes a run that is not in a list; cancel may be nil.
@@ -29,7 +28,16 @@ func NewRun[S any](id string, st S, cancel context.CancelFunc) *Run[S] {
 	if cancel == nil {
 		cancel = func() {}
 	}
-	return &Run[S]{ID: id, st: st, cancel: cancel}
+	return &Run[S]{ID: id, st: st, cancel: cancel, ended: make(chan struct{})}
+}
+
+func (r *Run[S]) done() bool {
+	select {
+	case <-r.ended:
+		return true
+	default:
+		return false
+	}
 }
 
 // Status returns a copy of the status.
@@ -60,7 +68,7 @@ func (l *List[S]) Running() int {
 	defer l.mu.Unlock()
 	n := 0
 	for _, r := range l.runs {
-		if !r.done.Load() {
+		if !r.done() {
 			n++
 		}
 	}
@@ -76,13 +84,13 @@ func (l *List[S]) Start(cancel context.CancelFunc, first func(id string) S, body
 	r := NewRun(id, first(id), cancel)
 	l.runs = append(l.runs, r)
 	if len(l.runs) > keep {
-		if i := slices.IndexFunc(l.runs, func(r *Run[S]) bool { return r.done.Load() }); i >= 0 {
+		if i := slices.IndexFunc(l.runs, func(r *Run[S]) bool { return r.done() }); i >= 0 {
 			l.runs = slices.Delete(l.runs, i, i+1)
 		}
 	}
 	l.mu.Unlock()
 	l.wg.Go(func() {
-		defer r.done.Store(true)
+		defer close(r.ended)
 		defer cancel()
 		body(r)
 	})
@@ -127,13 +135,23 @@ func (l *List[S]) Update(id string, fn func(*S)) {
 	}
 }
 
-// Stop cancels one run; false for an unknown id.
+// stopWait is how long Stop waits for the end of the run: the requests in
+// flight can take longer.
+const stopWait = time.Second
+
+// Stop cancels one run and waits a short time for its end, so that its next
+// status tells it; false for an unknown id.
 func (l *List[S]) Stop(id string) bool {
 	r := l.find(id)
-	if r != nil {
-		r.cancel()
+	if r == nil {
+		return false
 	}
-	return r != nil
+	r.cancel()
+	select {
+	case <-r.ended:
+	case <-time.After(stopWait):
+	}
+	return true
 }
 
 // Close cancels every run and waits until all of them end.

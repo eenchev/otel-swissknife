@@ -188,8 +188,12 @@ func (c *Core) applyRuntime(cfg *config.Config) error {
 	if err := c.P.SetLimits(cfg.Limits); err != nil {
 		return err
 	}
-	if err := c.P.SetSampling(cfg.Sampling); err != nil {
-		return err
+	// The same sampling goes on: its counters stay, and its traces wait for
+	// their decision.
+	if smp := c.P.Sampler(); smp == nil || !config.Same(smp.Config(), cfg.Sampling) {
+		if err := c.P.SetSampling(cfg.Sampling); err != nil {
+			return err
+		}
 	}
 	if err := errors.Join(c.Registry.Set(cfg.Contracts.Registry),
 		c.P.SetClockSkew(cfg.ClockSkew), c.P.SetDuplicates(cfg.Duplicates)); err != nil {
@@ -247,14 +251,17 @@ func (c *Core) syncDestinations(want []config.Destination) error {
 
 // SyncHistograms keeps the destination histograms on while the group
 // destination_histograms is on, so a change of the group in the UI takes
-// effect at once. An ingestor always keeps them: Main has the group, and
-// exports the histograms of the ingestors.
+// effect at once. An ingestor always keeps them: Main has the group, which
+// tells whether Main shows and exports the histograms of the ingestors.
 func (c *Core) SyncHistograms() {
 	if c.P == nil || c.P.Forward == nil {
 		return
 	}
-	c.P.Forward.SetHistograms(c.Role() == config.RoleIngestor || c.SelfMetrics.Get().Resolved()[groupHistograms])
+	c.P.Forward.SetHistograms(c.Role() == config.RoleIngestor || c.HistogramsOn())
 }
+
+// HistogramsOn tells whether the group destination_histograms is on.
+func (c *Core) HistogramsOn() bool { return c.SelfMetrics.Get().Resolved()[groupHistograms] }
 
 const groupHistograms = "destination_histograms"
 

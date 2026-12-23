@@ -62,6 +62,8 @@ type Server struct {
 	raw       []rawRoute
 	// streams are the open item streams.
 	streams streams
+	// newRuns are the last answers of the ingestors about runs (Main only).
+	newRuns runMemory
 }
 
 type namedEndpoint struct {
@@ -223,6 +225,7 @@ func writeErr(w http.ResponseWriter, err error) {
 	var he httpError
 	var pe preflightError
 	var me app.ManagedError
+	var ce *cluster.CommandError
 	switch {
 	case errors.As(err, &me):
 		code = http.StatusForbidden
@@ -231,10 +234,39 @@ func writeErr(w http.ResponseWriter, err error) {
 	case errors.As(err, &pe):
 		writeJSON(w, http.StatusUnprocessableEntity, preflightAnswer{Error: pe.msg, Preflight: pe.pf})
 		return
+	case errors.As(err, &ce):
+		writeJSON(w, commandStatus(ce), remoteErrorAnswer{Error: ce.Error(), Ingestor: ce.Instance})
+		return
 	case errors.Is(err, capture.ErrNotFound), errors.Is(err, forwarder.ErrNotFound):
 		code = http.StatusNotFound
 	}
 	writeJSON(w, code, map[string]string{"error": err.Error()})
+}
+
+// remoteErrorAnswer is the error of an action that ran on an ingestor: the
+// text of the standalone role, and where it ran.
+type remoteErrorAnswer struct {
+	Error    string `json:"error"`
+	Ingestor string `json:"ingestor"`
+}
+
+// commandStatus is the status that the standalone role has for the error.
+func commandStatus(e *cluster.CommandError) int {
+	switch e.Reason {
+	case cluster.ReasonNotFound:
+		return http.StatusNotFound
+	case cluster.ReasonBusy:
+		return http.StatusConflict
+	}
+	return http.StatusBadRequest
+}
+
+// remoteFailed is the error of a command that Main sent or wanted to send.
+func remoteFailed(err error) error {
+	if _, ok := errors.AsType[*cluster.CommandError](err); ok {
+		return err
+	}
+	return badRequest(err)
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -320,6 +352,9 @@ func (s *Server) mainPipeline(r *http.Request, out *overviewAnswer) error {
 		states[i], out.Mode = l.Destinations, l.Mode
 	}
 	out.Destinations = forwarder.Merge(states...)
+	for i := range out.Destinations {
+		s.hideHistograms(&out.Destinations[i])
+	}
 	return nil
 }
 

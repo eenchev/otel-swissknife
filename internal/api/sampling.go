@@ -53,10 +53,25 @@ func (s *Server) simulateSampling(r *http.Request) (*sampling.Report, error) {
 }
 
 func (s *Server) getSampling(r *http.Request) (app.Sampling, error) {
-	if a, ok, err := fromIngestor[app.Sampling](s, r, app.PartSampling); ok {
+	a, ok, err := fromIngestor[app.Sampling](s, r, app.PartSampling)
+	if !ok {
+		return s.Sampling()
+	}
+	if err != nil || r.URL.Query().Get("instance") != "" {
 		return a, err
 	}
-	return s.Sampling()
+	// The spans that all ingestors sampled.
+	all, err := liveParts[app.Sampling](s, r, app.PartSampling)
+	if err != nil {
+		return a, err
+	}
+	a.Stats = &sampling.Stats{}
+	for _, x := range all {
+		if x.Stats != nil {
+			a.Stats.Add(*x.Stats)
+		}
+	}
+	return a, nil
 }
 
 // samplingOf is the sampling config of a body.

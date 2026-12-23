@@ -104,7 +104,7 @@ func (s *Server) reloadInstance(r *http.Request) (cluster.ReloadReport, error) {
 	}
 	rep, err := s.Remote.Reload(r.Context(), id)
 	if err != nil {
-		return rep, badRequest(err)
+		return rep, remoteFailed(err)
 	}
 	return rep, nil
 }
