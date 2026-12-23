@@ -16,10 +16,10 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
-func mustRefresh(t *testing.T, m *Manager) {
-	t.Helper()
+func mustRefresh(tb testing.TB, m *Manager) {
+	tb.Helper()
 	if err := m.Refresh(); err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 }
 
@@ -401,8 +401,8 @@ func TestRefreshUnchanged(t *testing.T) {
 	mustSync(t, main, catalogDef("c", 1))
 	mustRefresh(t, main)
 	if _, err := st.(interface {
-		LoadNew() ([]storage.Capture, error)
-	}).LoadNew(); !errors.Is(err, storage.ErrUnchanged) {
+		LoadNew(want map[string]int) ([]storage.Capture, error)
+	}).LoadNew(map[string]int{"c": defaultMaxItems}); !errors.Is(err, storage.ErrUnchanged) {
 		t.Errorf("an equal store gives %v", err)
 	}
 	mustRefresh(t, main)

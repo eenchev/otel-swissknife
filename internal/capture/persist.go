@@ -500,6 +500,11 @@ func (mg merged) has(p storage.Part) bool {
 	return slices.ContainsFunc(mg.parts, func(x storedPart) bool { return x.c.Origin.Part == p })
 }
 
+// more reports whether the store has older items that mg does not have.
+func (mg merged) more() bool {
+	return slices.ContainsFunc(mg.parts, func(p storedPart) bool { return p.c.More })
+}
+
 // merge decodes the metadata of the partitions of one capture. The
 // definition with the highest version wins (at the same version, the
 // latest boot); the counters are the sums of the partitions. ok is false

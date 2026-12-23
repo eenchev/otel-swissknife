@@ -24,11 +24,11 @@ func ids(m *Manager) []string {
 	return out
 }
 
-func mustSync(t *testing.T, m *Manager, defs ...Definition) int {
-	t.Helper()
+func mustSync(tb testing.TB, m *Manager, defs ...Definition) int {
+	tb.Helper()
 	n, err := m.Sync(defs)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	return n
 }

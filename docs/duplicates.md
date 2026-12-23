@@ -22,7 +22,7 @@ The proxy examines each item on the inspection workers. The check does not slow 
 | Logs | The resource and the full log record. |
 | Metrics | The resource, the metric name and the full data point. |
 
-For logs and metrics, the detector uses the bytes of the item as the sender encoded them. SDKs and Collectors write the same item as the same bytes. If two senders write its fields in a different order, the detector does not find the duplicate.
+For logs and metrics, the hash is made from the values, not from the bytes of the sender. Thus the detector also finds the duplicate when two senders write the fields or the attributes in a different order, or when one sends JSON and the other protobuf. The order of the keys in a map value also has no meaning. The order in a list value, and of the buckets of a histogram, has a meaning: another order is another item.
 
 The detector remembers the hashes for `window`. An item with a hash that is in memory is a **duplicate**. The detector keeps the first time of a hash: a duplicate does not make the time longer.
 

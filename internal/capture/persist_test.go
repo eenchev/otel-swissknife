@@ -67,11 +67,11 @@ func TestSQLiteStore(t *testing.T) {
 }
 
 // testID is a new identity (a new boot) of instance.
-func testID(t *testing.T, instance string) storage.Identity {
-	t.Helper()
+func testID(tb testing.TB, instance string) storage.Identity {
+	tb.Helper()
 	id, err := storage.NewIdentity(instance, "")
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	return id
 }
