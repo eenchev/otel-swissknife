@@ -89,7 +89,9 @@ type Pipeline struct {
 	closeMu sync.RWMutex
 	closed  bool
 	dropped atomic.Uint64
-	wg      sync.WaitGroup
+	// queued are the bytes of the requests in jobs, as received.
+	queued atomic.Int64
+	wg     sync.WaitGroup
 	// setsMu guards sets, the added detector sets.
 	setsMu sync.Mutex
 	sets   []*Detectors
@@ -104,6 +106,21 @@ type job struct {
 	det       *Detectors
 	noDetect  bool
 	self      bool // own telemetry of an otel-swissknife: not forwarded
+}
+
+// maxQueued is the most bytes in the inspection queue. A decoded request
+// takes some times more memory than its bytes: a count alone does not limit
+// the memory when the requests are large.
+const maxQueued = 64 << 20
+
+// room adds size to the queue, or reports that it is full. An empty queue
+// has room for a request of each size.
+func (p *Pipeline) room(size int64) bool {
+	if n := p.queued.Add(size); n > maxQueued && n > size {
+		p.queued.Add(-size)
+		return false
+	}
+	return true
 }
 
 // New creates a pipeline with `workers` inspection workers. With 0, it
@@ -177,13 +194,22 @@ func (p *Pipeline) Handle(
 		sig: sig, msg: msg, req: req, noCapture: meta.NoCapture, done: meta.Done, det: meta.Detectors,
 		noDetect: meta.NoDetect, self: meta.SelfTelemetry,
 	}
+	size := int64(req.Bytes)
 	if meta.Wait {
+		p.queued.Add(size)
 		p.jobs <- j
 		return req, reply
 	}
-	select {
-	case p.jobs <- j:
-	default:
+	sent := false
+	if p.room(size) {
+		select {
+		case p.jobs <- j:
+			sent = true
+		default:
+			p.queued.Add(-size)
+		}
+	}
+	if !sent {
 		if j.done != nil {
 			j.done.Done()
 		}
@@ -265,6 +291,7 @@ func (p *Pipeline) Rejected(sig model.Signal, transport, reason string) {
 func (p *Pipeline) worker() {
 	defer p.wg.Done()
 	for j := range p.jobs {
+		p.queued.Add(-int64(j.req.Bytes))
 		p.inspect(j)
 		if j.done != nil {
 			j.done.Done()
@@ -273,7 +300,11 @@ func (p *Pipeline) worker() {
 }
 
 func (p *Pipeline) inspect(j job) {
+	// The statistics hold the lock of the signal until Done: the slow
+	// inspectors run after it, so a large request stops no one else.
 	rec := p.Stats.Get(j.sig).Begin(j.req.Transport, j.req.Bytes)
+	model.Scan(j.msg, rec.Item)
+	rec.Done()
 	var det *detecting
 	if !j.noDetect {
 		det = cmp.Or(j.det, p.Detectors).begin(j.req)
@@ -283,7 +314,6 @@ func (p *Pipeline) inspect(j job) {
 		NotForwarded: j.self,
 	})
 	fn := func(v *model.View) {
-		rec.Item(v)
 		det.item(v)
 		flows.Item(v)
 		if !j.noCapture {
@@ -291,7 +321,6 @@ func (p *Pipeline) inspect(j job) {
 		}
 	}
 	model.Scan(j.msg, fn) // the inspectors copy what they keep
-	rec.Done()
 	det.done()
 	flows.Done()
 }

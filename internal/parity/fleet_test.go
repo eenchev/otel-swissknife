@@ -42,6 +42,7 @@ type fleet struct {
 	nodes      map[string]*process
 	otlps      map[string]string // the OTLP receiver of each ingestor
 	ledger     ledger
+	storage    storageCalls
 }
 
 // faults are the problems of one path to the storage.
@@ -53,6 +54,51 @@ type faults struct {
 }
 
 type faultyPath struct{ now atomic.Pointer[faults] }
+
+// storageCalls counts the calls of all paths.
+type storageCalls struct {
+	mu        sync.Mutex
+	n         map[string]int
+	in, out   int64
+	since     time.Time
+	durations samples
+}
+
+func (c *storageCalls) note(method string, in, out int64, took time.Duration) {
+	c.durations.add(took)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.n == nil {
+		c.n = map[string]int{}
+	}
+	c.n[method]++
+	c.in += max(in, 0)
+	c.out += out
+}
+
+// reset starts a new count and returns the old one as text.
+func (c *storageCalls) reset() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	took := time.Since(c.since).Seconds()
+	out := fmt.Sprintf("%.0f PUT/s, %.0f GET/s, %.1f MiB/s written, %.1f MiB/s read, call ms p50/p95/p99 %s",
+		float64(c.n[http.MethodPut])/took, float64(c.n[http.MethodGet])/took,
+		float64(c.in)/took/(1<<20), float64(c.out)/took/(1<<20), &c.durations)
+	c.n, c.in, c.out, c.since = nil, 0, 0, time.Now()
+	c.durations.clear()
+	return out
+}
+
+// counted counts the bytes of an answer.
+type counted struct {
+	http.ResponseWriter
+	n int64
+}
+
+func (c *counted) Write(b []byte) (int, error) {
+	c.n += int64(len(b))
+	return c.ResponseWriter.Write(b)
+}
 
 func (p *faultyPath) set(f faults) { p.now.Store(&f) }
 
@@ -78,7 +124,7 @@ func (f *fleet) path(id string) string {
 		Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(to); r.Out.Host = r.In.Host },
 	}
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		x := *p.now.Load()
+		x, start := *p.now.Load(), time.Now()
 		if x.latency > 0 {
 			time.Sleep(x.latency + rand.N(x.latency))
 		}
@@ -95,7 +141,9 @@ func (f *fleet) path(id string) string {
 			proxy.ServeHTTP(httptest.NewRecorder(), r)
 			panic(http.ErrAbortHandler)
 		default:
-			proxy.ServeHTTP(w, r)
+			c := &counted{ResponseWriter: w}
+			proxy.ServeHTTP(c, r)
+			f.storage.note(r.Method, r.ContentLength, c.n, time.Since(start))
 		}
 	}))
 	srv.Config.ErrorLog = quiet

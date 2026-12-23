@@ -18,7 +18,7 @@ A red dot on the first tab shows that something there needs a look. The UI reads
 
 - **State**: if the process accepts data (the same as `/readyz`), or the reason why not.
 - **Uptime**, **Version** and **Memory** (the resident memory on Linux, and the Go heap). The captures in memory are in the heap.
-- **Not inspected**: the requests that the proxy forwarded but did not inspect, because the inspection queue was full. These requests are not in the statistics, the captures or the insights. The proxy forwards them as usual. The number starts at 0 when the process starts.
+- **Not inspected**: the requests that the proxy forwarded but did not inspect, because the inspection queue was full (4,096 requests or 64 MiB). These requests are not in the statistics, the captures or the insights. The proxy forwards them as usual. The number starts at 0 when the process starts.
 
 **Storage** shows the type of the [capture store](storage.md), the stored items and their size, the size of the [stats history](stats-history.md), and the failed writes.
 
