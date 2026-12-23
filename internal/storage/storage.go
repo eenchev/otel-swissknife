@@ -126,18 +126,12 @@ type Config struct {
 	// <data_dir>/captures.db.
 	SQLitePath string    `yaml:"sqlite_path,omitempty" json:"sqlite_path,omitempty"`
 	S3         *S3Config `yaml:"s3,omitempty" json:"s3,omitempty"`
-	// EncryptionKey (base64, 32 bytes) encrypts the segments and the
-	// manifests of the file and S3 stores with AES-256-GCM.
-	EncryptionKey string `yaml:"encryption_key,omitempty" json:"encryption_key,omitempty"`
-	// PreviousEncryptionKeys only decrypt: the keys before a rotation.
-	PreviousEncryptionKeys []string `yaml:"previous_encryption_keys,omitempty" json:"previous_encryption_keys,omitempty"`
-	// EncryptionAllowPlaintext reads data without encryption while a key
-	// is set, to migrate it. The next save encrypts it.
-	EncryptionAllowPlaintext bool `yaml:"encryption_allow_plaintext,omitempty" json:"encryption_allow_plaintext,omitempty"`
-	// InstanceID identifies this process (the ingestor) in the store.
-	// Empty: the id in <data_dir>/instance-id, which the first start
-	// makes, or a new id at each start without data_dir.
-	InstanceID string `yaml:"instance_id,omitempty" json:"instance_id,omitempty"`
+	// Encryption encrypts the segments and the manifests of the file and
+	// S3 stores with AES-256-GCM.
+	Encryption Encryption `yaml:"encryption,omitempty" json:"encryption,omitzero"`
+	// InstanceID identifies this process (the ingestor) in the store; it
+	// is instance_id of the config file.
+	InstanceID string `yaml:"-" json:"-"`
 	// MaxObject caps the size of one stored capture that a read accepts
 	// (file or S3 object), so that a large or wrong object cannot fill the
 	// memory. The proxy sets it from storage.raw.max_size. Zero:
@@ -149,6 +143,20 @@ type Config struct {
 	// (docs/cluster.md), each has its own stats.
 	InstanceStats bool `yaml:"-" json:"-"`
 }
+
+// Encryption is the client-side encryption of a storage.
+type Encryption struct {
+	// Key (base64, 32 bytes) encrypts all new data.
+	Key string `yaml:"key,omitempty" json:"key,omitempty"`
+	// PreviousKeys only decrypt: the keys before a rotation.
+	PreviousKeys []string `yaml:"previous_keys,omitempty" json:"previous_keys,omitempty"`
+	// AllowPlaintext reads data without encryption while a key is set, to
+	// migrate it. The next save encrypts it.
+	AllowPlaintext bool `yaml:"allow_plaintext,omitempty" json:"allow_plaintext,omitempty"`
+}
+
+// IsSet tells whether a setting of the encryption is set.
+func (e Encryption) IsSet() bool { return e.Key != "" || len(e.PreviousKeys) > 0 || e.AllowPlaintext }
 
 // DefaultMaxObject is the read cap without MaxObject: the default
 // retention size (1 GiB) and room for the metadata.
@@ -200,7 +208,7 @@ func (c *Config) Validate(dataDir string) error {
 			return err
 		}
 	}
-	if c.Type == TypeSQLite && (c.EncryptionKey != "" || len(c.PreviousEncryptionKeys) > 0) {
+	if c.Type == TypeSQLite && (c.Encryption.Key != "" || len(c.Encryption.PreviousKeys) > 0) {
 		return errors.New("storage: sqlite has no encryption; use an encrypted disk, or the file or s3 type")
 	}
 	_, err := newSealer(*c)

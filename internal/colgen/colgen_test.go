@@ -63,7 +63,7 @@ func TestReceiversAndExporters(t *testing.T) {
 	res, m := genFrom(t, `
 receivers:
   grpc: {listen: "0.0.0.0:4317"}
-  http: {disabled: true, listen: "0.0.0.0:4318"}
+  http: {enabled: false, listen: "0.0.0.0:4318"}
   arrow: {listen: "0.0.0.0:4319"}
   jaeger_compact: {listen: "0.0.0.0:6831"}
   jaeger_binary: {listen: "0.0.0.0:6832"}
@@ -153,7 +153,7 @@ processors:
   - {name: tag, type: transform, signal: traces, statements: ['set(span.attributes["a"], "b")']}
   - {type: filter, signal: logs, conditions: ['log.severity_number < 9']}
   - {name: res, type: filter, signal: traces, context: resource, conditions: ['resource.attributes["x"] == "y"']}
-  - {name: off, type: transform, signal: metrics, statements: ['set(metric.name, "x")'], disabled: true}
+  - {name: off, type: transform, signal: metrics, statements: ['set(metric.name, "x")'], enabled: false}
   - {name: dp, type: filter, signal: metrics, context: metric, conditions: ['metric.name == "x"']}
 sampling:
   head: {sampling_percentage: 20}
@@ -245,10 +245,10 @@ destinations:
   - name: lb
     protocol: grpc
     headers: {authorization: real-token}
-    loadbalance: {dns: "collectors:4317", routing: round_robin}
+    load_balance: {dns: "collectors:4317", routing: round_robin}
   - name: lbs
     protocol: http
-    loadbalance: {endpoints: ["a:4318"], routing: service}
+    load_balance: {endpoints: ["a:4318"], routing: service}
 `)
 	if strings.Contains(res.YAML, "real-") {
 		t.Fatalf("a secret is in the config:\n%s", res.YAML)
@@ -286,7 +286,7 @@ receivers:
   grpc: {listen: ":4317"}
   http: {listen: ":4318"}
 destinations:
-  - {name: off, endpoint: "a:4317", disabled: true}
+  - {name: off, endpoint: "a:4317", enabled: false}
 `)
 	if got := at(m, "service", "pipelines", "logs", "exporters"); !equal(got, []any{"debug"}) {
 		t.Errorf("logs %v", got)
@@ -337,7 +337,7 @@ func TestLoadBalancingTraceIDHasNoRoutingKey(t *testing.T) {
 	_, m := genFrom(t, `
 destinations:
   - name: lb
-    loadbalance: {endpoints: ["a:4317", "b:4317"]}
+    load_balance: {endpoints: ["a:4317", "b:4317"]}
 `)
 	if got := at(m, "exporters", "loadbalancing/lb", "routing_key"); got != nil {
 		t.Errorf("routing_key %v", got)
@@ -349,8 +349,8 @@ func TestNotesShareText(t *testing.T) {
 receivers:
   grpc: {listen: ":4317"}
 destinations:
-  - {name: a, endpoint: "a:4317", disabled: true}
-  - {name: b, endpoint: "b:4317", disabled: true}
+  - {name: a, endpoint: "a:4317", enabled: false}
+  - {name: b, endpoint: "b:4317", enabled: false}
 `)
 	if !hasNote(res, `Destinations "a", "b": disabled`) {
 		t.Errorf("notes %v", res.Notes)

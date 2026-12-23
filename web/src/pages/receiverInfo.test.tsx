@@ -7,7 +7,7 @@ function rec(kind: string, listen: string, kafka?: unknown): ReceiverStatus {
   return {
     kind,
     running: false,
-    config: { listen, max_request_mib: 16 },
+    config: { listen, max_request_size: "16MiB" },
     kafka,
   } as unknown as ReceiverStatus;
 }

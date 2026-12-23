@@ -18,10 +18,10 @@ type Destination struct {
 	// always answer OK), "kafka" or "arrow" (OTel Arrow over gRPC).
 	Type string `yaml:"type,omitempty" json:"type,omitempty"`
 	// Disabled destinations get nothing; they can be switched on from the UI.
-	Disabled bool   `yaml:"disabled" json:"disabled"`
-	Endpoint string `yaml:"endpoint" json:"endpoint"`
+	Disabled Disabled `yaml:"enabled" json:"enabled"`
+	Endpoint string   `yaml:"endpoint" json:"endpoint"`
 	// LoadBalance spreads data over several backends instead of Endpoint.
-	LoadBalance *LoadBalance      `yaml:"loadbalance,omitempty" json:"loadbalance,omitempty"`
+	LoadBalance *LoadBalance      `yaml:"load_balance,omitempty" json:"load_balance,omitempty"`
 	Protocol    string            `yaml:"protocol" json:"protocol"` // grpc | http/protobuf | http/json
 	Signals     []model.Signal    `yaml:"signals" json:"signals"`
 	Primary     bool              `yaml:"primary" json:"primary"`
@@ -35,7 +35,7 @@ type Destination struct {
 	Queue          Queue    `yaml:"queue" json:"queue"`
 	Retry          Retry    `yaml:"retry" json:"retry"`
 	// Batch groups requests into bigger ones before they are sent. Nil or
-	// disabled: each request is sent as it came in.
+	// off: each request is sent as it came in.
 	Batch *Batch `yaml:"batch,omitempty" json:"batch,omitempty"`
 	// Faults injects latency, errors, timeouts or partial success, to test
 	// how exporters handle them. Nil or disabled: no faults.
@@ -57,7 +57,7 @@ var FaultCodes = []string{
 // latency, then a timeout or an error (sent nowhere), else the real send,
 // whose success can be turned into a partial success.
 type Faults struct {
-	Disabled bool `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+	Disabled Disabled `yaml:"enabled" json:"enabled"`
 	// Latency is added before each send; Jitter adds up to that much more.
 	Latency Duration `yaml:"latency,omitempty" json:"latency,omitempty"`
 	Jitter  Duration `yaml:"jitter,omitempty" json:"jitter,omitempty"`
@@ -74,7 +74,7 @@ type Faults struct {
 
 // Active reports whether any fault is configured and on.
 func (f *Faults) Active() bool {
-	return f != nil && !f.Disabled &&
+	return f != nil && !bool(f.Disabled) &&
 		(f.Latency > 0 || f.Jitter > 0 || f.ErrorPercent > 0 || f.TimeoutPercent > 0 || f.PartialPercent > 0)
 }
 
@@ -123,10 +123,11 @@ type Queue struct {
 
 // Retry settings of a destination.
 type Retry struct {
-	Enabled    *bool    `yaml:"enabled" json:"enabled"`
-	Initial    Duration `yaml:"initial" json:"initial"`
-	Max        Duration `yaml:"max" json:"max"`
-	MaxElapsed Duration `yaml:"max_elapsed" json:"max_elapsed"`
+	Enabled *bool `yaml:"enabled" json:"enabled"`
+	// The times have the names of the Collector's retry_on_failure.
+	InitialInterval Duration `yaml:"initial_interval" json:"initial_interval"`
+	MaxInterval     Duration `yaml:"max_interval" json:"max_interval"`
+	MaxElapsedTime  Duration `yaml:"max_elapsed_time" json:"max_elapsed_time"`
 }
 
 // On reports whether the proxy retries failed sends. By default the
@@ -201,9 +202,9 @@ func (d *Destination) normalizeSending() error {
 	orDefault(&d.Timeout, Duration(10*time.Second))
 	orDefault(&d.Queue.Size, 1000)
 	orDefault(&d.Queue.Workers, 4)
-	orDefault(&d.Retry.Initial, Duration(500*time.Millisecond))
-	orDefault(&d.Retry.Max, Duration(30*time.Second))
-	orDefault(&d.Retry.MaxElapsed, Duration(2*time.Minute))
+	orDefault(&d.Retry.InitialInterval, Duration(500*time.Millisecond))
+	orDefault(&d.Retry.MaxInterval, Duration(30*time.Second))
+	orDefault(&d.Retry.MaxElapsedTime, Duration(2*time.Minute))
 	if err := d.Batch.normalize(d.Name); err != nil {
 		return err
 	}
@@ -241,14 +242,14 @@ func (d *Destination) normalizeEndpoint() error {
 		return nil
 	}
 	if len(lb.Endpoints) == 0 && lb.DNS == "" {
-		return fmt.Errorf("destination %q: loadbalance needs endpoints or dns", d.Name)
+		return fmt.Errorf("destination %q: load_balance needs endpoints or dns", d.Name)
 	}
 	switch lb.Routing {
 	case "":
 		lb.Routing = "trace_id"
 	case "trace_id", "service", "round_robin":
 	default:
-		return fmt.Errorf("destination %q: loadbalance.routing must be trace_id, service or round_robin", d.Name)
+		return fmt.Errorf("destination %q: load_balance.routing must be trace_id, service or round_robin", d.Name)
 	}
 	orDefault(&lb.DNSInterval, Duration(30*time.Second))
 	switch {

@@ -24,7 +24,7 @@ func (s *Server) selfMetricRoutes(h route) {
 	h("PUT /api/v1/self-metrics", withBody[config.SelfMetrics](
 		do("Turn self-metric groups on or off. On Main: of itself, or of the instance",
 			perInstance(s, s.publishSelfMetrics,
-				autosaved(s, unmanaged(s, "self_metrics", s.updateSelfMetrics)))).withQuery("instance")))
+				autosaved(s, unmanaged(s, "telemetry", s.updateSelfMetrics)))).withQuery("instance")))
 }
 
 func (s *Server) selfMetrics(*http.Request) (selfMetricsBody, error) {

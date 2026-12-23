@@ -288,7 +288,7 @@ func receiverStory(d *deployment) any {
 		Kind    string `json:"kind"`
 		Running bool   `json:"running"`
 		Config  struct {
-			MaxRequestMiB int `json:"max_request_mib"`
+			MaxRequestSize string `json:"max_request_size"`
 		} `json:"config"`
 	}
 	get := func() listener {
@@ -304,8 +304,8 @@ func receiverStory(d *deployment) any {
 		return listener{}
 	}
 	out := m{"change": d.code(http.MethodPut, "/receivers/http"+target,
-		m{"max_request_mib": 5, "cors": m{"allowed_origins": []string{"https://app.example.com"}}})}
-	d.wait("the new limit", func() bool { return get().Config.MaxRequestMiB == 5 })
+		m{"max_request_size": "5MiB", "cors": m{"allowed_origins": []string{"https://app.example.com"}}})}
+	d.wait("the new limit", func() bool { return get().Config.MaxRequestSize == "5MiB" })
 	d.wait("CORS", func() bool { return d.preflight() == "https://app.example.com" })
 	out["other address"] = d.code(http.MethodPut, "/receivers/http"+target, m{"listen": "127.0.0.1:1"})
 	out["unknown kind"] = d.code(http.MethodPost, "/receivers/smoke/disable"+target, nil)
@@ -316,7 +316,7 @@ func receiverStory(d *deployment) any {
 	out["enable"] = d.code(http.MethodPost, "/receivers/http/enable"+target, nil)
 	d.wait("the receiver to start", func() bool { code, _ := request(d.t, http.MethodGet, d.otlp, nil); return code != 0 })
 	out["export"] = d.send(traces(1, "after"))
-	out["max_request_mib"] = get().Config.MaxRequestMiB
+	out["max_request_size"] = get().Config.MaxRequestSize
 	return out
 }
 

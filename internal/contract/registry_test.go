@@ -33,7 +33,7 @@ func TestRegistryOptions(t *testing.T) {
 	if _, err := parse([]byte(withPath)); err == nil || !strings.Contains(err.Error(), "not allowed") {
 		t.Errorf("a path in the API: %v", err)
 	}
-	if _, err := parse([]byte(noPath)); err == nil || !strings.Contains(err.Error(), "contracts.registry") {
+	if _, err := parse([]byte(noPath)); err == nil || !strings.Contains(err.Error(), "contracts.registries") {
 		t.Errorf("no registry: %v", err)
 	}
 	reg, err := semconv.Load("../semconv/testdata/registry")

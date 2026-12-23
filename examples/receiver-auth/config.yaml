@@ -15,7 +15,7 @@ receivers:
     cors:
       allowed_origins: ["https://app.example.com"]
       allowed_headers: [X-Tenant]
-      max_age: 600
+      max_age: 10m
 ui:
   listen: 127.0.0.1:8080
 destinations:

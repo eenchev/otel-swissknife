@@ -14,14 +14,14 @@
 #
 # Each role has its own S3 access key (least privilege) and its own Secret.
 # Each pod makes its own instance id at start, thus do not set persistence
-# or storage.instance_id for the ingestors and the analyzers.
+# or instance_id for the ingestors and the analyzers.
 mode: distributed
 
 # The shared_storage section of all roles. The access key of each role is
 # in its config below.
 sharedStorage:
   type: s3
-  encryption_key: ${OSK_SHARED_KEY}
+  encryption: { key: "${OSK_SHARED_KEY}" }
   partitions: 8
   s3:
     endpoint: minio:9000
@@ -34,10 +34,10 @@ sharedStorage:
 # The config of all roles: the token of the scraper, JSON logs, and the
 # opt-in metrics of the shared storage and the control plane.
 config:
-  self_metrics: { groups: { shared_storage: true, control_plane: true } }
   telemetry:
     logs: { level: info, format: json }
     metrics:
+      groups: { shared_storage: true, control_plane: true }
       prometheus:
         auth: { tokens: ["${OSK_METRICS_TOKEN}"] }
 
@@ -53,12 +53,14 @@ main:
   config:
     shared_storage:
       s3: { access_key: osk-main }
-      # Who can change the desired settings of the ingestors
-      # (docs/cluster.md#settings-from-main).
-      settings_editors: ["basic:admin"]
-      # Who can also change receivers and destinations, inject faults and
-      # reload the config file of a process. Empty: nobody.
-      # traffic_editors: ["basic:admin"]
+    cluster:
+      settings:
+        # Who can change the desired settings of the ingestors
+        # (docs/cluster.md#settings-from-main).
+        editors: ["basic:admin"]
+        # Who can also change receivers and destinations, inject faults and
+        # reload the config file of a process. Empty: nobody.
+        # traffic_editors: ["basic:admin"]
     # Main owns the captures; the analyzers apply them (docs/cluster.md).
     captures:
       - name: errors

@@ -28,7 +28,7 @@ func limitNode(t *testing.T, b *fakeBackend) *node {
 	t.Helper()
 	n := start(t, "primary", backendDest(b, tGRPC, "", false))
 	for _, kind := range []string{receiver.GRPC, receiver.HTTP} {
-		if err := n.recv.Apply(kind, config.Listener{Listen: "127.0.0.1:0", MaxRequestMiB: 1}); err != nil {
+		if err := n.recv.Apply(kind, config.Listener{Listen: "127.0.0.1:0", MaxRequestSize: 1 << 20}); err != nil {
 			t.Fatal(err)
 		}
 	}

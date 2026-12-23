@@ -621,10 +621,10 @@ func sourceOffsets(t *testing.T, sh *shared) []int64 {
 	return out
 }
 
-// With shared_storage.encryption_key, no telemetry is in the clear in
+// With shared_storage.encryption.key, no telemetry is in the clear in
 // the storage, and a reader with the key reads it.
 func TestIngestEncrypted(t *testing.T) {
-	c, err := storage.NewCipher("shared_storage", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=", nil, false)
+	c, err := storage.NewCipher("shared_storage", storage.Encryption{Key: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -94,7 +94,7 @@ type KafkaSASL struct {
 
 // KafkaReceiver consumes OTLP messages from Kafka.
 type KafkaReceiver struct {
-	Disabled bool `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+	Disabled Disabled `yaml:"enabled" json:"enabled"`
 	Kafka    `yaml:",inline"`
 	// GroupID is the consumer group (default otel-swissknife).
 	GroupID string `yaml:"group_id,omitempty" json:"group_id"`

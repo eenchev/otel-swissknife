@@ -90,7 +90,7 @@ func (p *process) settings(t *testing.T, endpoint string, store Store) Settings 
 	}
 	return Settings{
 		OpAMPClient: config.OpAMPClient{
-			Enabled: true, Endpoint: endpoint, Headers: map[string]string{"authorization": "Bearer secret"},
+			Endpoint: endpoint, Headers: map[string]string{"authorization": "Bearer secret"},
 			PollInterval: config.Duration(50 * time.Millisecond),
 		},
 		Version: "1.2.3", Role: "standalone", Instance: "sk-1",

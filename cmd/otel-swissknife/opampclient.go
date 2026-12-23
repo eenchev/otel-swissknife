@@ -27,7 +27,7 @@ type remote struct {
 // returns the config to start with: cfg with the kept config on top, thus
 // no request passes without, for example, a redaction step of the server.
 func loadRemote(cfg *config.Config, id storage.Identity, shared objstore.Store) (*remote, *config.Config, error) {
-	if !cfg.OpAMP.Client.Enabled {
+	if !cfg.OpAMP.Client.On() {
 		return nil, cfg, nil
 	}
 	r := &remote{store: opampclient.NewFileStore(cfg.Storage.DataDir)}
@@ -43,8 +43,8 @@ func loadRemote(cfg *config.Config, id storage.Identity, shared objstore.Store) 
 		return nil, nil, err
 	}
 	run := cfg
-	if r.set, err = r.state.Settings(); err == nil && !cfg.Runtime.Distributed() {
-		run, err = config.ApplyDesired(cfg, cfg.Runtime.Role, r.set, config.DesiredSettings{})
+	if r.set, err = r.state.Settings(); err == nil && !cfg.Distributed() {
+		run, err = config.ApplyDesired(cfg, cfg.Role, r.set, config.DesiredSettings{})
 	}
 	if err != nil {
 		slog.Error("opamp client: the last remote config does not work any more; the config file applies until the "+

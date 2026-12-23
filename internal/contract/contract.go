@@ -88,7 +88,7 @@ type Rule struct {
 // of the metrics and events of the registry.
 type RegistryRule struct {
 	// Path and Paths are registry directories or files, relative to the
-	// contract file. Empty: the registry of the proxy (contracts.registry
+	// contract file. Empty: the registry of the proxy (contracts.registries
 	// in its config).
 	Path  string   `json:"path,omitempty" yaml:"path,omitempty"`
 	Paths []string `json:"paths,omitempty" yaml:"paths,omitempty"`
@@ -201,14 +201,14 @@ func (c *Contract) load(o Options) error {
 		}
 		if len(paths) == 0 {
 			if o.Registry == nil {
-				return fmt.Errorf("rule %q: no registry: give registry.path, or set contracts.registry in the "+
+				return fmt.Errorf("rule %q: no registry: give registry.path, or set contracts.registries in the "+
 					"config of the proxy", r.Name)
 			}
 			r.reg = o.Registry
 			continue
 		}
 		if o.Dir == "" {
-			return fmt.Errorf("rule %q: registry paths are not allowed here; set contracts.registry in the "+
+			return fmt.Errorf("rule %q: registry paths are not allowed here; set contracts.registries in the "+
 				"config of the proxy and leave registry.path empty", r.Name)
 		}
 		key := strings.Join(paths, "\x00")

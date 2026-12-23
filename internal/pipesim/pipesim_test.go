@@ -176,7 +176,7 @@ func TestRunRoundRobin(t *testing.T) {
 
 func TestRunBatchingAndLimits(t *testing.T) {
 	d := grpcDest("main", model.Traces, model.Logs)
-	d.Batch = &config.Batch{Enabled: true, MaxItems: 3, Timeout: config.Duration(250 * time.Millisecond)}
+	d.Batch = &config.Batch{MaxItems: 3, Timeout: config.Duration(250 * time.Millisecond)}
 	p := Pipeline{Destinations: []config.Destination{d}, Limits: config.Limits{MaxAttributes: 0, MaxAttributeValueLength: 4}}
 	rep, err := Run(p, inputs())
 	if err != nil {
@@ -269,7 +269,7 @@ func TestRunBatchingByHeaders(t *testing.T) {
 		in[i].Headers = map[string]string{"x-tenant": tenant, "x-other": "ignored"}
 	}
 	d := grpcDest("main", model.Traces)
-	d.Batch = &config.Batch{Enabled: true, MaxItems: 100, Timeout: config.Duration(time.Minute)}
+	d.Batch = &config.Batch{MaxItems: 100, Timeout: config.Duration(time.Minute)}
 	p := Pipeline{Destinations: []config.Destination{d}}
 	rep, err := Run(p, in)
 	if err != nil {
@@ -303,7 +303,7 @@ func TestStagesKeepAnswers(t *testing.T) {
 		in[i].Results = map[string]flow.Result{"a": {State: flow.StateError, Code: "Unavailable", Attempts: 2}}
 	}
 	d := grpcDest("a", model.Traces)
-	d.Batch, d.ForwardHeaders = &config.Batch{Enabled: true, MaxItems: 100, Timeout: config.Duration(time.Minute)}, []string{"tenant"}
+	d.Batch, d.ForwardHeaders = &config.Batch{MaxItems: 100, Timeout: config.Duration(time.Minute)}, []string{"tenant"}
 	rep, err := Run(Pipeline{
 		Processors:   []config.Processor{{Name: "tag", Type: "transform", Signal: "traces", Statements: []string{`set(span.attributes["env"], "dev")`}}},
 		Sampling:     config.Sampling{Head: &config.HeadSampling{SamplingPercentage: 100}},

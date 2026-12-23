@@ -22,7 +22,7 @@ func TestRefs(t *testing.T) {
 	src := `receivers:
   grpc:
     listen: 127.0.0.1:0
-    max_request_mib: ${env:OSK_MIB}
+    max_request_size: ${env:OSK_MIB}MiB
 destinations:
   - name: b
     endpoint: http://b:4318
@@ -35,8 +35,8 @@ destinations:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Receivers.GRPC.MaxRequestMiB != 7 {
-		t.Errorf("max %d", cfg.Receivers.GRPC.MaxRequestMiB)
+	if cfg.Receivers.GRPC.MaxRequestSize != 7<<20 {
+		t.Errorf("max %d", cfg.Receivers.GRPC.MaxRequestSize)
 	}
 	h := cfg.Destinations[0].Headers
 	if h["authorization"] != "Bearer "+strings.TrimSuffix(pem, "\n") {

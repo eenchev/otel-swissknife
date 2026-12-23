@@ -318,7 +318,7 @@ func (d *Destination) process(j *job) {
 func (d *Destination) sendWithRetry(p *Payload) Outcome {
 	retry := d.cfg.Retry.On(d.primary.Load())
 	start := time.Now()
-	backoff := d.cfg.Retry.Initial.D()
+	backoff := d.cfg.Retry.InitialInterval.D()
 	cur := p          // what the next attempt sends
 	var carried int64 // rejected items of the parts that went through
 	for attempts := 1; ; attempts++ {
@@ -337,7 +337,7 @@ func (d *Destination) sendWithRetry(p *Payload) Outcome {
 		}
 		wait := max(backoff, out.RetryAfter)
 		wait += time.Duration(numutil.IntN(int(wait/5) + 1)) // jitter
-		if time.Since(start)+wait > d.cfg.Retry.MaxElapsed.D() {
+		if time.Since(start)+wait > d.cfg.Retry.MaxElapsedTime.D() {
 			return out
 		}
 		d.st.retries.Add(1)
@@ -350,7 +350,7 @@ func (d *Destination) sendWithRetry(p *Payload) Outcome {
 		case <-d.ctx.Done():
 			return out
 		}
-		backoff = min(backoff*2, d.cfg.Retry.Max.D())
+		backoff = min(backoff*2, d.cfg.Retry.MaxInterval.D())
 	}
 }
 
@@ -481,7 +481,7 @@ func (d *Destination) status() Status {
 	}
 	d.st.mu.Unlock()
 	switch {
-	case d.cfg.Disabled:
+	case bool(d.cfg.Disabled):
 		s.Health = healthDisabled
 	case s.LastErrorAt != nil && (s.LastOKAt == nil || s.LastErrorAt.After(*s.LastOKAt)):
 		s.Health = healthFailing
@@ -644,7 +644,7 @@ func (m *Manager) SetDisabled(name string, disabled bool) error {
 	if !ok {
 		return ErrNotFound
 	}
-	d.cfg.Disabled = disabled
+	d.cfg.Disabled = config.Disabled(disabled)
 	return nil
 }
 

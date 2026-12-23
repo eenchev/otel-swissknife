@@ -106,7 +106,7 @@ func TestDesiredSettings(t *testing.T) {
 	var mainSrv *api.Server
 	ts := mainAPI(t, sh, func(s *api.Server) {
 		mainSrv, s.Desired = s, ds
-		s.Config.SharedStorage = &config.SharedStorage{SettingsEditors: []string{"anonymous"}}
+		s.Config.Cluster.Settings.Editors = []string{"anonymous"}
 	})
 	base := ts.URL + "/api/v1/cluster/settings"
 
@@ -141,13 +141,13 @@ func TestDesiredSettings(t *testing.T) {
 
 	// Overrides of one ingestor: switches need a traffic editor.
 	off := map[string]any{"version": 0, "settings": map[string]any{
-		"receivers":    map[string]any{"http": map[string]any{"disabled": true}},
-		"destinations": map[string]any{"sink2": map[string]any{"disabled": true, "timeout": "3s"}},
+		"receivers":    map[string]any{"http": map[string]any{"enabled": false}},
+		"destinations": map[string]any{"sink2": map[string]any{"enabled": false, "timeout": "3s"}},
 	}}
 	if code, _ := putJSON(t, base+"/ing-a", off); code != http.StatusForbidden {
 		t.Fatalf("not a traffic editor: %d", code)
 	}
-	mainSrv.Config.SharedStorage.TrafficEditors = []string{"anonymous"}
+	mainSrv.Config.Cluster.Settings.TrafficEditors = []string{"anonymous"}
 	unknown := map[string]any{"version": 0, "settings": map[string]any{
 		"destinations": map[string]any{"nope": map[string]any{"timeout": "3s"}},
 	}}
@@ -213,7 +213,7 @@ func TestMainRedactsPII(t *testing.T) {
 	mainWith := func(editors ...string) string {
 		return mainAPI(t, sh, func(s *api.Server) {
 			s.Desired, s.Live = ds, cluster.NewLiveView(ls, time.Millisecond, time.Minute)
-			s.Config.SharedStorage = &config.SharedStorage{SettingsEditors: editors}
+			s.Config.Cluster.Settings.Editors = editors
 		}).URL + "/api/v1/pii/redact"
 	}
 	url := mainWith("anonymous")
@@ -280,13 +280,13 @@ func TestMainEditsIngestor(t *testing.T) {
 		t.Fatal(err)
 	}
 	ing := newDesiredIngestor(t, sh, ds)
-	mainWith := func(ss *config.SharedStorage) string {
+	mainWith := func(set config.ClusterSettings) string {
 		return mainAPI(t, sh, func(s *api.Server) {
 			s.Desired, s.Live = ds, cluster.NewLiveView(ls, time.Millisecond, time.Minute)
-			s.Config.SharedStorage = ss
+			s.Config.Cluster.Settings = set
 		}).URL + "/api/v1"
 	}
-	url := mainWith(&config.SharedStorage{TrafficEditors: []string{"anonymous"}})
+	url := mainWith(config.ClusterSettings{TrafficEditors: []string{"anonymous"}})
 	do := func(want, code int, out []byte) {
 		t.Helper()
 		if code != want {
@@ -329,7 +329,7 @@ func TestMainEditsIngestor(t *testing.T) {
 
 	post(http.StatusNotFound, "/destinations/sink/disable", nil) // no ingestor runs
 	publish("ing-a")
-	readOnly := mainWith(&config.SharedStorage{SettingsEditors: []string{"anonymous"}})
+	readOnly := mainWith(config.ClusterSettings{Editors: []string{"anonymous"}})
 	if code, _ := postJSON(t, readOnly+"/destinations/sink/disable", nil); code != http.StatusForbidden {
 		t.Fatalf("a settings editor switches a destination: %d", code)
 	}
@@ -342,7 +342,7 @@ func TestMainEditsIngestor(t *testing.T) {
 		return len(page.Instances) > 0 && page.Instances[0].Details != nil && page.Instances[0].Details.Ingestor != nil
 	})
 	post(http.StatusOK, "/destinations/sink2/disable", nil)
-	put(http.StatusOK, "/destinations/sink2", map[string]any{"type": "blackhole", "disabled": true, "primary": true, "timeout": "2s"})
+	put(http.StatusOK, "/destinations/sink2", map[string]any{"type": "blackhole", "enabled": false, "primary": true, "timeout": "2s"})
 	post(http.StatusForbidden, "/destinations", map[string]any{"name": "x", "endpoint": "http://x:1"})
 	post(http.StatusOK, "/destinations", map[string]any{"name": "hole", "type": "blackhole"})
 	post(http.StatusBadRequest, "/destinations", map[string]any{"name": "hole", "type": "blackhole"})
@@ -355,7 +355,7 @@ func TestMainEditsIngestor(t *testing.T) {
 	post(http.StatusNotFound, "/destinations/none/disable", nil)
 	post(http.StatusNotFound, "/destinations/sink/explode", nil)
 	step()
-	if d := dest("sink2"); !d.Disabled || !d.Primary || d.Timeout.D() != 2*time.Second || dest("sink").Primary {
+	if d := dest("sink2"); !bool(d.Disabled) || !d.Primary || d.Timeout.D() != 2*time.Second || dest("sink").Primary {
 		t.Fatalf("sink2 %+v, sink %+v", d, dest("sink"))
 	}
 	if f := dest("hole").Faults; f != nil && f.ErrorPercent != 0 {
@@ -378,15 +378,15 @@ func TestMainEditsIngestor(t *testing.T) {
 		t.Fatal("the black hole is still there")
 	}
 
-	put(http.StatusOK, "/receivers/http", map[string]any{"max_request_mib": 9})
-	put(http.StatusOK, "/receivers/http", map[string]any{"max_request_mib": 3, "cors": map[string]any{"allowed_origins": []string{"*"}}})
+	put(http.StatusOK, "/receivers/http", map[string]any{"max_request_size": "9MiB"})
+	put(http.StatusOK, "/receivers/http", map[string]any{"max_request_size": "3MiB", "cors": map[string]any{"allowed_origins": []string{"*"}}})
 	post(http.StatusOK, "/receivers/grpc/disable", nil)
 	put(http.StatusForbidden, "/receivers/http", map[string]any{"listen": "127.0.0.1:1"})
 	post(http.StatusNotFound, "/receivers/kafka/disable", nil)
 	post(http.StatusNotFound, "/receivers/smoke/disable", nil)
 	post(http.StatusNotFound, "/receivers/http/explode", nil)
 	step()
-	if l := ing.srv.Receivers.Config(receiver.HTTP); l.MaxRequestMiB != 3 || l.CORS == nil || l.Disabled {
+	if l := ing.srv.Receivers.Config(receiver.HTTP); l.MaxRequestSize != 3<<20 || l.CORS == nil || l.Disabled {
 		t.Fatalf("http receiver %+v", l)
 	}
 	if !ing.srv.Receivers.Config(receiver.GRPC).Disabled {
@@ -444,7 +444,7 @@ func TestMainPagesPublishSettings(t *testing.T) {
 	editors := []string{}
 	ts := mainAPI(t, sh, func(s *api.Server) {
 		s.Desired, s.Live = ds, cluster.NewLiveView(ls, time.Millisecond, time.Minute)
-		s.Config.SharedStorage = &config.SharedStorage{SettingsEditors: editors}
+		s.Config.Cluster.Settings.Editors = editors
 	})
 	procs := map[string]any{"processors": []map[string]any{
 		{"name": "p", "type": "transform", "signal": "traces", "statements": []string{`set(attributes["x"], "1")`}},
@@ -454,7 +454,7 @@ func TestMainPagesPublishSettings(t *testing.T) {
 	}
 	ts = mainAPI(t, sh, func(s *api.Server) {
 		s.Desired, s.Live = ds, cluster.NewLiveView(ls, time.Millisecond, time.Minute)
-		s.Config.SharedStorage = &config.SharedStorage{SettingsEditors: []string{"anonymous"}}
+		s.Config.Cluster.Settings.Editors = []string{"anonymous"}
 	})
 	bad := map[string]any{"processors": []map[string]any{
 		{"name": "p", "type": "transform", "signal": "traces", "statements": []string{"set(("}},

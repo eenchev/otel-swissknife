@@ -280,14 +280,14 @@ func TestSaveTelemetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	live.Telemetry.Logs.Level, live.Telemetry.Logs.OTLPDisabled = "debug", true
+	live.Telemetry.Logs.Level, live.Telemetry.Logs.OTLP.Disabled = "debug", true
 	live.Telemetry.Metrics.Interval = Duration(10 * time.Second)
 	if err := NewFile(path).Save(live, "", false); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(path)
 	out := string(b)
-	for _, want := range []string{"level: debug", "otlp_disabled: true", "interval: 10s", "${env:OSK_TEST_TOKEN}", "endpoint: collector:4317"} {
+	for _, want := range []string{"level: debug", "enabled: false", "interval: 10s", "${env:OSK_TEST_TOKEN}", "endpoint: collector:4317"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q in:\n%s", want, out)
 		}
@@ -311,7 +311,7 @@ func TestFailedReloadKeepsTheFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := NewFile(path)
-	edited := "config: {autosave: true}\nresponse_mode: primary\n"
+	edited := "config_file: {autosave: true}\nresponse_mode: primary\n"
 	if err := os.WriteFile(path, []byte(edited), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +334,7 @@ func TestFailedReloadKeepsTheFile(t *testing.T) {
 // here as one that the UI and API cannot change.
 func TestEverySectionIsSavedOrFixed(t *testing.T) {
 	fixed := []string{
-		"runtime", "shared_storage", "ingest", "analyzer", "capture", "storage", "ui", "opamp", "contracts", "leader_election",
+		"role", "instance_id", "cluster", "shared_storage", "ingest", "analyzer", "buffers", "storage", "ui", "opamp", "contracts",
 		"captures", // stored with the captures (docs/storage.md)
 	}
 	saved := map[string]bool{}

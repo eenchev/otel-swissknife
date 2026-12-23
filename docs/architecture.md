@@ -68,7 +68,7 @@ flowchart LR
 
 - gRPC: The proxy serves the `TraceService`, `MetricsService` and `LogsService` on one gRPC server. It accepts gzip. It keeps the protobuf bytes as received.
 - HTTP: The paths are `POST /v1/traces`, `/v1/metrics` and `/v1/logs`. The content types are `application/x-protobuf` and `application/json`. `Content-Encoding: gzip` is accepted. The answer uses the same encoding as the request.
-- The maximum request size is `max_request_mib` (default 16 MiB) for each listener.
+- The maximum request size is `max_request_size` (default 16MiB) for each listener.
 - The proxy keeps this request metadata: transport, peer address, user agent, time of receipt, payload bytes, and the request headers or gRPC metadata. The proxy shows `<redacted>` for the values of secret headers (see [security](security.md#secrets)).
 - You can stop, start and move each listener at runtime. See [configuration](configuration.md).
 
@@ -87,7 +87,7 @@ For each request that the proxy receives, these steps occur:
 
 Each export call that the proxy receives becomes a **request record** with an ID. A record contains the signal, the transport, the client (peer, user agent, headers), the time of receipt, the bytes and the item count. It also contains the result of each destination: the state (`pending`, `ok`, `partial`, `error` or `dropped`), the code, the message, the rejected count, the latency and the attempts.
 
-- The proxy keeps the newest records of each signal in a ring (`capture.request_log_size`, default 500). The ring does not depend on captures. Thus you can always see the data that went through and the answer of each backend.
+- The proxy keeps the newest records of each signal in a ring (`buffers.requests`, default 500). The ring does not depend on captures. Thus you can always see the data that went through and the answer of each backend.
 - Each captured item has a link to its request record. One bulk request with thousands of items has one record. When a backend answers, all its captured items show the new state.
 - OTLP partial success gives only a count and a message. It does not tell which items the backend rejected. Thus the UI shows the request as partially rejected, with the message from the backend.
 

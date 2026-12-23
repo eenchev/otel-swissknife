@@ -189,7 +189,7 @@ func (g *gen) signalPipelines(sig model.Signal, dests []config.Destination, ids 
 	var batched []*config.Destination
 	for i := range dests {
 		d := &dests[i]
-		if d.Disabled || !slices.Contains(d.Signals, sig) || !exporterTakes(d, sig) {
+		if bool(d.Disabled) || !slices.Contains(d.Signals, sig) || !exporterTakes(d, sig) {
 			continue
 		}
 		exps = append(exps, ids[d.Name])

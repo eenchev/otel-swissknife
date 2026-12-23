@@ -17,15 +17,15 @@ destinations:
     compression: none       # none (default) | gzip | zstd | snappy
     timeout: 10s
     queue: { size: 1000, workers: 4 }
-    retry: { enabled: true, initial: 500ms, max: 30s, max_elapsed: 2m }
-    batch: { enabled: false, max_items: 8192, max_bytes: 4MiB, timeout: 500ms }
+    retry: { enabled: true, initial_interval: 500ms, max_interval: 30s, max_elapsed_time: 2m }
+    batch: { enabled: false, max_items: 8192, max_size: 4MiB, timeout: 500ms }
 ```
 
 - **Compression and batching**: Both are optional and off by default. See [Compression and batching](batching.md).
 
 - **Byte-exact forwarding**: The proxy sends the protobuf body as it received it. It encodes the request again only when it must: when a transform or a sampling step changed the request, when the protocol out is JSON, or when a load balancer splits the request.
 - Each destination has its own queue and workers. Thus a slow or stopped backend has no effect on the other destinations. When the queue is full, the proxy drops the request for that destination and counts it in `dropped_requests`.
-- The proxy retries the failures that the OTLP specification permits to retry: gRPC `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `ABORTED`, `CANCELLED`, `OUT_OF_RANGE` and `DATA_LOSS`, and HTTP 429, 502, 503 and 504. It retries gRPC `RESOURCE_EXHAUSTED` only when the answer has a `RetryInfo` delay: without it, the backend cannot accept the request later (for example, the request is too large). It obeys the HTTP `Retry-After` header and the gRPC `RetryInfo` delay. The back-off starts at `initial`, increases to `max`, and stops after `max_elapsed`. You can change these times on the destination form in the UI.
+- The proxy retries the failures that the OTLP specification permits to retry: gRPC `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `ABORTED`, `CANCELLED`, `OUT_OF_RANGE` and `DATA_LOSS`, and HTTP 429, 502, 503 and 504. It retries gRPC `RESOURCE_EXHAUSTED` only when the answer has a `RetryInfo` delay: without it, the backend cannot accept the request later (for example, the request is too large). It obeys the HTTP `Retry-After` header and the gRPC `RetryInfo` delay. The back-off starts at `initial`, increases to `max`, and stops after `max_elapsed_time`. You can change these times on the destination form in the UI.
 - When you stop or change a destination, a retry stops at once. The proxy sends no new request after the stop. Each request in the queue gets the answer `dropped` ("destination stopped"), thus a client does not wait.
 - When you do not set `retry.enabled`, the proxy does not retry the primary destination, and it retries the other destinations. The client gets the answer of the primary and does its own retries. Thus each attempt and each error is visible, and there is no duplicate data.
 - Health of each destination: `ok`, `failing`, `idle` (nothing sent yet) or `disabled`, with the sent, failed and dropped counts, the retries, the queue depth and the last error. To see the last error, put the pointer on the health badge. See also [destination stats](destination-stats.md) and the [connection test](connection-test.md).
@@ -65,7 +65,7 @@ A destination can have more than one endpoint. The proxy divides the data betwee
 destinations:
   - name: tail-samplers
     protocol: grpc
-    loadbalance:
+    load_balance:
       endpoints: [sampler-0:4317, sampler-1:4317, sampler-2:4317]
       # or: dns: samplers-headless.observability.svc:4317
       dns_interval: 30s     # how often the proxy resolves the DNS name again

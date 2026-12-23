@@ -285,8 +285,8 @@ function Off(): JSX.Element {
       <h2>
         Agents (OpAMP)
         <Help doc="opamp.md">
-          Set <span class="mono">opamp.listen</span> (for example :4320) in the config file, then
-          point the opamp extension of a Collector, or the OpAMP supervisor, to
+          Set <span class="mono">opamp.server.listen</span> (for example :4320) in the config file,
+          then point the opamp extension of a Collector, or the OpAMP supervisor, to
           ws://&lt;proxy&gt;:4320/v1/opamp.
         </Help>
       </h2>

@@ -36,8 +36,7 @@ sampling: {}
 limits: {max_attributes: 5}
 duplicates: {window: 1m}
 clock_skew: {future_tolerance: 2s}
-self_metrics: {groups: {api: true}}
-telemetry: {logs: {level: info}}
+telemetry: {logs: {level: info}, metrics: {groups: {api: true}}}
 `
 
 // The API refuses each change of a section that the OpAMP server manages,
@@ -61,7 +60,7 @@ func TestManagedSections(t *testing.T) {
 		{http.MethodPut, "/limits", "limits"},
 		{http.MethodPut, "/duplicates/settings", "duplicates"},
 		{http.MethodPut, "/clockskew/settings", "clock_skew"},
-		{http.MethodPut, "/self-metrics", "self_metrics"},
+		{http.MethodPut, "/self-metrics", "telemetry"},
 		{http.MethodPut, "/self-telemetry", "telemetry"},
 	}
 	for _, c := range changes {
@@ -156,9 +155,8 @@ func newRemoteMain(t *testing.T, timeout time.Duration) *remoteMain {
 	m.url = mainAPI(t, sh, func(s *api.Server) {
 		s.Receivers = receiver.New(s.P)
 		m.srv, s.Desired, s.Preflight, s.AnalyzerDesired, s.AnalyzerPreflight = s, ingDS, ingPF, anDS, anPF
-		s.Config.SharedStorage = &config.SharedStorage{
-			Type: "file", Dir: "/shared", SettingsEditors: []string{"anonymous"}, PreflightTimeout: config.Duration(timeout),
-		}
+		s.Config.SharedStorage = &config.SharedStorage{Type: "file", Dir: "/shared"}
+		s.Config.Cluster.Settings = config.ClusterSettings{Editors: []string{"anonymous"}, PreflightTimeout: config.Duration(timeout)}
 	}).URL + "/api/v1"
 	waitMembers(t, m.url+"/cluster/settings", 1)
 	return m
@@ -181,17 +179,17 @@ func TestPublishRemote(t *testing.T) {
 	m.ingestor.run(t)
 
 	// The ingestor refuses it: nothing is published and nothing is locked.
-	err := m.srv.PublishRemote(t.Context(), remoteOf(t, "response_mode: async\nlimits: {max_attributes: 5}\nself_metrics: {groups: {api: true}}\n"))
+	err := m.srv.PublishRemote(t.Context(), remoteOf(t, "response_mode: async\nlimits: {max_attributes: 5}\ntelemetry: {metrics: {groups: {api: true}}}\n"))
 	if err == nil || !strings.Contains(err.Error(), "ing-a: rejected: this version has no answer mode") ||
 		errors.Is(err, opampclient.ErrRetry) {
 		t.Fatalf("rejected: %v", err)
 	}
 	if ing, an := m.published(t); ing.Version != 0 || an.Version != 0 || len(m.srv.Managed()) != 0 ||
-		m.srv.LiveConfig().SelfMetrics.Enabled("api") {
+		m.srv.LiveConfig().Telemetry.Metrics.Enabled("api") {
 		t.Fatalf("after a rejection: %+v %+v %v", ing, an, m.srv.Managed())
 	}
 
-	good := remoteOf(t, "response_mode: primary\nlimits: {max_attributes: 5}\nself_metrics: {groups: {api: true}}\n")
+	good := remoteOf(t, "response_mode: primary\nlimits: {max_attributes: 5}\ntelemetry: {metrics: {groups: {api: true}}}\n")
 	if err := m.srv.PublishRemote(t.Context(), good); err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +198,7 @@ func TestPublishRemote(t *testing.T) {
 		ing.Settings.SelfMetrics == nil || an.Settings.SelfMetrics == nil || ing.Actor != "opamp" {
 		t.Errorf("published %+v and %+v", ing, an)
 	}
-	if !m.srv.LiveConfig().SelfMetrics.Enabled("api") {
+	if !m.srv.LiveConfig().Telemetry.Metrics.Enabled("api") {
 		t.Error("the own metrics of Main do not follow")
 	}
 	if ok, err := m.srv.PublishedInSync(t.Context(), good); !ok || err != nil {

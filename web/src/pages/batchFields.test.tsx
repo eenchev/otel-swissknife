@@ -9,13 +9,13 @@ import { DestAnswers } from "./requests";
 describe("cleanBatch", () => {
   it("drops empty limits", () => {
     expect(cleanBatch(undefined)).toBeUndefined();
-    expect(cleanBatch({ enabled: true, max_items: 0, max_bytes: "", timeout: "" })).toEqual({
+    expect(cleanBatch({ enabled: true, max_items: 0, max_size: "", timeout: "" })).toEqual({
       enabled: true,
     });
-    expect(cleanBatch({ enabled: true, max_items: 10, max_bytes: "1MiB", timeout: "1s" })).toEqual({
+    expect(cleanBatch({ enabled: true, max_items: 10, max_size: "1MiB", timeout: "1s" })).toEqual({
       enabled: true,
       max_items: 10,
-      max_bytes: "1MiB",
+      max_size: "1MiB",
       timeout: "1s",
     });
   });
@@ -45,7 +45,7 @@ describe("BatchFields", () => {
     fireEvent.input(screen.getByLabelText(/Max items/), { target: { value: "100" } });
     expect(b?.max_items).toBe(100);
     fireEvent.input(screen.getByLabelText(/Max size/), { target: { value: "1MiB" } });
-    expect(b?.max_bytes).toBe("1MiB");
+    expect(b?.max_size).toBe("1MiB");
     fireEvent.input(screen.getByLabelText(/Timeout/), { target: { value: "1s" } });
     expect(b?.timeout).toBe("1s");
   });

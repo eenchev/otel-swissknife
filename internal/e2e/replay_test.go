@@ -109,7 +109,7 @@ func TestReplayFromStore(t *testing.T) {
 	stores := map[string]storage.Config{
 		"sqlite": {Type: storage.TypeSQLite},
 		"encrypted-segments": {
-			Type: storage.TypeFile, EncryptionKey: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+			Type: storage.TypeFile, Encryption: storage.Encryption{Key: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="},
 		},
 	}
 	for name, cfg := range stores {

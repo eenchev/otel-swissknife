@@ -1,8 +1,8 @@
 # An analyzer of the distributed demo (docs/demo.md, main.yaml).
 # demo/start.sh starts two: each takes half of the partitions.
 
-runtime:
-  role: analyzer
+role: analyzer
+instance_id: ${OSK_ID}
 
 shared_storage:
   type: s3
@@ -15,11 +15,12 @@ shared_storage:
     insecure: true
     path_style: true
   partitions: 8
+
+cluster:
   status_interval: 2s
   settle_time: 5s
 
 storage:
-  instance_id: ${OSK_ID}
   data_dir: ${OSK_DEMO_DIR}/${OSK_ID}
 
 # Short intervals, so Main shows new items at each frame.
@@ -38,12 +39,10 @@ limits:
   max_metric_series: 100
   max_attribute_values: 100
 
-self_metrics:
-  groups:
-    runtime: true
-    shared_storage: true
-    control_plane: true
-
 telemetry:
   metrics:
+    groups:
+      runtime: true
+      shared_storage: true
+      control_plane: true
     prometheus: { listen: "127.0.0.1:${OSK_METRICS_PORT}" }

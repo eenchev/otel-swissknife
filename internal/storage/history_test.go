@@ -116,7 +116,7 @@ func TestFileHistory(t *testing.T) {
 func TestFileHistoryEncrypted(t *testing.T) {
 	dir := t.TempDir()
 	key := "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
-	h, err := OpenHistory(Config{Type: TypeFile, EncryptionKey: key}, dir, nil)
+	h, err := OpenHistory(Config{Type: TypeFile, Encryption: Encryption{Key: key}}, dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestOpenHistoryMemory(t *testing.T) {
 	if _, ok := h.(*MemHistory); !ok || err != nil {
 		t.Errorf("no data dir: %T %v", h, err)
 	}
-	if _, err := OpenHistory(Config{EncryptionKey: "bad"}, "", nil); err == nil {
+	if _, err := OpenHistory(Config{Encryption: Encryption{Key: "bad"}}, "", nil); err == nil {
 		t.Error("bad key accepted")
 	}
 }

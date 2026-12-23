@@ -9,11 +9,11 @@
 # On AWS you can use an IAM role and no keys: see
 # examples/distributed/values-aws.yaml for the ServiceAccount.
 config:
+  # Without a volume, set the id. Else each start is a new instance, and
+  # the retention does not remove the data of the old one.
+  instance_id: troubleshooting-1
   storage:
     type: s3
-    # Without a volume, set the id. Else each start is a new instance, and
-    # the retention does not remove the data of the old one.
-    instance_id: troubleshooting-1
     raw: { max_age: 24h, max_size: 1GiB }
     s3:
       endpoint: http://minio.observability:9000

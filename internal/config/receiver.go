@@ -16,8 +16,8 @@ type CORS struct {
 	// AllowedHeaders are request headers that browsers can send, in
 	// addition to Content-Type, Content-Encoding and Authorization.
 	AllowedHeaders []string `yaml:"allowed_headers,omitempty" json:"allowed_headers,omitempty"`
-	// MaxAge is how long, in seconds, a browser keeps a preflight answer.
-	MaxAge int `yaml:"max_age,omitempty" json:"max_age,omitempty"`
+	// MaxAge is how long a browser keeps a preflight answer.
+	MaxAge Duration `yaml:"max_age,omitempty" json:"max_age,omitempty"`
 }
 
 // validate checks the TLS, the tokens and CORS of each listener.

@@ -62,7 +62,7 @@ type Candidate struct {
 	Deadline    time.Time              `json:"deadline"`
 	// Members are the running instances when Main made the candidate;
 	// Offline are the known instances that do not run; Disabled run, but
-	// use only their config file (shared_storage.disable_settings).
+	// use only their config file (cluster.settings.enabled: false).
 	Members  []Member `json:"members"`
 	Offline  []string `json:"offline,omitempty"`
 	Disabled []string `json:"disabled,omitempty"`

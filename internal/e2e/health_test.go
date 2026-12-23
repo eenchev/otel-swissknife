@@ -186,15 +186,15 @@ func TestReloadKeepsRole(t *testing.T) {
 	if err := srv.Reload(); err != nil {
 		t.Fatalf("same role: %v", err)
 	}
-	write("runtime: {role: main}\nshared_storage: {type: file, dir: /tmp/x}\n")
+	write("role: main\nshared_storage: {type: file, dir: /tmp/x}\n")
 	if err := srv.Reload(); err == nil || !strings.Contains(err.Error(), "restart") {
 		t.Errorf("role change: %v", err)
 	}
 	// With --role main, the file of a main is fine, also without
-	// runtime.role.
+	// role.
 	write("shared_storage: {type: file, dir: /tmp/x}\n")
 	main, err := config.LoadWith(path, config.Flags{Role: config.RoleMain})
-	if err != nil || main.Runtime.Role != config.RoleMain {
+	if err != nil || main.Role != config.RoleMain {
 		t.Fatalf("--role main: %v", err)
 	}
 	file.SetFlags(config.Flags{Role: config.RoleMain})

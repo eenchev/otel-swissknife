@@ -105,9 +105,9 @@ export function QueueRetry({ f, set }: { f: DestConfig; set: Set }): JSX.Element
 }
 
 const RETRY_TIMES = [
-  ["initial", "First retry after", "5s"],
-  ["max", "Longest wait between retries", "30s"],
-  ["max_elapsed", "Give up after", "5m"],
+  ["initial_interval", "First retry after", "5s"],
+  ["max_interval", "Longest wait between retries", "30s"],
+  ["max_elapsed_time", "Give up after", "5m"],
 ] as const;
 
 // RetryTimes are the back-off times of the proxy's retries.

@@ -4,14 +4,14 @@ In a distributed setup ([roles](roles.md)), each `main`, `ingestor` and `analyze
 
 ## Status snapshots
 
-Each process writes its snapshot at start and after each `shared_storage.status_interval` (default 10s). The snapshot is also the heartbeat. At a normal stop, the process writes a last snapshot with the state `stopped`.
+Each process writes its snapshot at start and after each `cluster.status_interval` (default 10s). The snapshot is also the heartbeat. At a normal stop, the process writes a last snapshot with the state `stopped`.
 
 ```yaml
-runtime:
-  role: ingestor
+role: ingestor
 shared_storage:
   type: file
   dir: /tmp/osk-shared
+cluster:
   status_interval: 10s
 ```
 
@@ -62,7 +62,7 @@ The diagram shows Main, the ingestors, the analyzers and the shared storage. Eac
 - A box shows the instance, its work (the events per second, the leased partitions, or the version of Main) and its state with the age of the last heartbeat. The box of the shared storage shows its type and identity (for S3 the bucket, the prefix, the region and the endpoint host; for `file` the folder), the leased partitions and the pending events. It never shows credentials.
 - A running process has a solid box and a green dot. A `stale` or `degraded` process is yellow. An `offline` process (it went away without a normal stop) is red. A stale or offline process has a dashed line.
 - A process that stopped normally is grey, with a dashed box and the state `stopped`. It is not a failure, thus it does not set the red dot on the **Cluster** tab.
-- The gone processes (offline or stopped) are the last ones of their group. They go away after `shared_storage.show_gone` of Main (default 1h, at most 24h). A process that comes back with the same instance id shows one time, as running.
+- The gone processes (offline or stopped) are the last ones of their group. They go away after `cluster.show_gone` of Main (default 1h, at most 24h). A process that comes back with the same instance id shows one time, as running.
 - With more than one Main, the box shows `leader`, `standby` or `former leader` (a leader that went away). The leader has a thick border, and only its line has dots. A standby is a healthy process.
 - Click a box to open the detail of the instance. Click the shared storage to open **Partitions**.
 - Drag a box to move it. On a touch screen, hold it until it is loose, then move it: a short touch scrolls the page. A box stays in the part of the diagram that you see. A refresh keeps the boxes in their places. **Fit** or a reload puts them back.
@@ -77,7 +77,7 @@ These endpoints are only in the `main` role. The other roles answer 404.
 
 | Endpoint | Answer |
 |---|---|
-| `GET /api/v1/cluster` | The count of the current boots by role and health (a process that stopped normally counts as `stopped`, not as `offline`), the partition count, the leased partitions, the pending events, the shortest heartbeat interval of the running instances (`status_interval_ns`), `shared_storage.show_gone` (`show_gone_ns`), and the type and identity of the shared storage (`storage`). The identity has no keys, and only the host of an endpoint URL. |
+| `GET /api/v1/cluster` | The count of the current boots by role and health (a process that stopped normally counts as `stopped`, not as `offline`), the partition count, the leased partitions, the pending events, the shortest heartbeat interval of the running instances (`status_interval_ns`), `cluster.show_gone` (`show_gone_ns`), and the type and identity of the shared storage (`storage`). The identity has no keys, and only the host of an endpoint URL. |
 | `GET /api/v1/cluster/instances` | The boots, a page at a time: `offset` and `limit` (default 50, at most 500), with `total`. Filters: `role`, `health`, `instance`, `current=true` (no older boots). |
 | `GET /api/v1/cluster/instances/{instance}` | All boots of one instance, newest first. |
 | `GET /api/v1/cluster/partitions` | Each partition with its lease holder (analyzer id and boot, epoch, expiry, `leased`), the count of its streams (`stream_count`) and the backlog of the 10 ingestor streams with the most pending events (checkpoint, pending segments, events and bytes, oldest pending event). `?partition=N` gives one partition with all its streams. |
@@ -138,11 +138,11 @@ Add `?instance=<ingestor_id>` for the history of one ingestor. The UI has an ing
 Limits:
 
 - Set the same `storage.stats.levels` on Main and on the ingestors. Main reads only the steps that its own levels have.
-- The ingestor writes a step when it ends. Before that, the live record of the ingestor has the steps in progress with their top lists, and Main adds them. Thus the last step on Main is as old as the live record (`shared_storage.status_interval`). The live 5 minutes come from the live records ([Traffic on Main](#traffic-on-main)).
+- The ingestor writes a step when it ends. Before that, the live record of the ingestor has the steps in progress with their top lists, and Main adds them. Thus the last step on Main is as old as the live record (`cluster.status_interval`). The live 5 minutes come from the live records ([Traffic on Main](#traffic-on-main)).
 
 ### Remove the stats history
 
-`DELETE /api/v1/stats/history` on Main (MCP `delete_stats_history`) removes the stats history of the cluster, as in the standalone role. Only `shared_storage.settings_editors` and `traffic_editors` can do this.
+`DELETE /api/v1/stats/history` on Main (MCP `delete_stats_history`) removes the stats history of the cluster, as in the standalone role. Only `cluster.settings.editors` and `traffic_editors` can do this.
 
 1. Main writes the time and the actor to `resets/v1/<tenant>/history.json`. From this moment, Main hides the steps from before that time.
 2. In the next `status_interval`, each ingestor and each analyzer removes its own history. Then it writes the mark `cleared.json` to its folder in `stats/v1/<tenant>/`. An instance that does not run does this at its next start.
@@ -162,9 +162,9 @@ Main has no destinations and does not call the other processes. On Main, these a
 | Run a **backend compare** | `POST /api/v1/compare` | `compare` |
 | **Stop** a load or a replay | `POST /api/v1/{loads,replays}/{id}/stop` | `run_stop` |
 
-1. Main selects one ingestor: the `instance` query parameter (on the Pipeline page, the ingestor list), or a running ingestor that has the destination (any running ingestor for the proxy route). It prefers a boot that runs for at least `shared_storage.settle_time` (default 1m): a new boot, which can flap, gets the command only when no other ingestor has the destination. Main never sends one action to many ingestors.
+1. Main selects one ingestor: the `instance` query parameter (on the Pipeline page, the ingestor list), or a running ingestor that has the destination (any running ingestor for the proxy route). It prefers a boot that runs for at least `cluster.settle_time` (default 1m): a new boot, which can flap, gets the command only when no other ingestor has the destination. Main never sends one action to many ingestors.
 2. Main writes the command to `cmd/v1/<tenant>/<ingestor_id>/<id>.json`, with the kind, the actor (the signed-in user of Main, `basic:<name>` or `oidc:<name>`, else `anonymous`; for the MCP server also [its client](mcp-roles.md#audit)) and the expiry (1 minute). With a [leader election](high-availability.md), the command also has the number of the leader, and an ingestor refuses a command of an earlier leader. Only Main writes commands. The kinds are a closed list: an ingestor refuses other kinds. A command has no endpoint and no config: the ingestor uses only its own config destinations, as in the standalone role.
-3. The ingestor reads its commands each `shared_storage.command_poll` (default 1s) and runs them one at a time. Only a compare runs at the same time as the other commands, because it can take 2 minutes. Before it runs a command, it writes the result `res/v1/<tenant>/<ingestor_id>/<id>.json` with the status `running`, only when no result exists. Thus a command runs at most one time, also when Main writes it again or the ingestor restarts. Each kind has a time limit to start (send 1 minute, test 30 seconds, batches 10 seconds, load and stop 10 seconds, replay and reload 30 seconds, compare 2 minutes and 15 seconds).
+3. The ingestor reads its commands each `cluster.commands.poll_interval` (default 1s) and runs them one at a time. Only a compare runs at the same time as the other commands, because it can take 2 minutes. Before it runs a command, it writes the result `res/v1/<tenant>/<ingestor_id>/<id>.json` with the status `running`, only when no result exists. Thus a command runs at most one time, also when Main writes it again or the ingestor restarts. Each kind has a time limit to start (send 1 minute, test 30 seconds, batches 10 seconds, load and stop 10 seconds, replay and reload 30 seconds, compare 2 minutes and 15 seconds).
 4. The ingestor writes the outcome (`ok`, `failed`, `refused` or `expired`) to the result, and an audit record to `audit/v1/<tenant>/<ingestor_id>/<id>.json`: id, kind, actor, target, status, times and the start of the error. The audit record has no payload and no credentials.
 5. Main reads the result, removes the command and shows the result, with the ingestor (`<destination> via ingestor <ingestor_id>`).
 
@@ -174,9 +174,9 @@ Each ingestor numbers its own runs. When two ingestors have a run with the same 
 
 When the storage fails, nothing runs two times. Main writes a command again only when it is not stored, and an ingestor recognizes its own `running` result when the answer to the write was lost. A stop of the ingestor also writes the outcome of the running command.
 
-An ingestor does not start a command after its expiry, and Main stops to wait when no ingestor starts it in this time. For a command that started, Main waits until the time limit of its kind. The ingestor removes the commands that are older than 2 minutes, the results that are older than 10 minutes, and the audit records that are older than 7 days. Set `shared_storage.disable_commands: true` on an ingestor that must not run commands for Main. Main then does not select this ingestor, and refuses a command that names it.
+An ingestor does not start a command after its expiry, and Main stops to wait when no ingestor starts it in this time. For a command that started, Main waits until the time limit of its kind. The ingestor removes the commands that are older than 2 minutes, the results that are older than 10 minutes, and the audit records that are older than 7 days. Set `cluster.commands.enabled: false` on an ingestor that must not run commands for Main. Main then does not select this ingestor, and refuses a command that names it.
 
-An analyzer runs only one kind of command: `reload`. `shared_storage.disable_commands: true` turns it off.
+An analyzer runs only one kind of command: `reload`. `cluster.commands.enabled: false` turns it off.
 
 `GET /api/v1/cluster/commands` (MCP `list_command_audit`) lists the audit records of all ingestors, newest first (`?instance=` for one ingestor).
 
@@ -186,7 +186,7 @@ To see the config that an ingestor or an analyzer runs now, click the instance i
 
 To make an instance read its config file again, click **Reload the file** (`POST /api/v1/cluster/instances/<id>/reload`, MCP `reload_instance`). It is the same as `SIGHUP` on that instance (see [Config reload](config-reload.md)):
 
-- The user must be in `shared_storage.traffic_editors`.
+- The user must be in `cluster.settings.traffic_editors`.
 - The settings from Main stay on top of the new file.
 - A bad file changes nothing, and Main shows the error.
 - Main reloads one instance at a time. To reload Main itself, use `POST /api/v1/config/reload`.
@@ -222,9 +222,9 @@ The precedence is: the cluster-wide defaults, then the overrides of the ingestor
 
 `GET /api/v1/cluster/settings` (Cluster page, **Settings**) shows the revision and the state of each ingestor: `applied`, `pending` (the published revision is not applied yet), `rejected` (the published revision failed; the previous settings stay active), `disabled` (it uses only its config file) or `offline`. A rejected ingestor never shows as applied.
 
-Only some users can change the settings. Set them on Main: `shared_storage.settings_editors` can change the settings; `shared_storage.traffic_editors` can also change receivers, switch destinations on or off, change their signals, topics, forwarded headers and primary, and inject faults, which can stop production traffic. The names are `basic:<name>`, `oidc:<email>` or `anonymous` (no UI auth). Empty lists (the default) make the settings read-only. A change with one of these fields needs a traffic editor.
+Only some users can change the settings. Set them on Main: `cluster.settings.editors` can change the settings; `cluster.settings.traffic_editors` can also change receivers, switch destinations on or off, change their signals, topics, forwarded headers and primary, and inject faults, which can stop production traffic. The names are `basic:<name>`, `oidc:<email>` or `anonymous` (no UI auth). Empty lists (the default) make the settings read-only. A change with one of these fields needs a traffic editor.
 
-Main keeps an audit of each change for 30 days in `desired/v1/<tenant>/changes/`: the actor, the time, the scope, the version, the revision, the changed fields and the affected ingestors. The audit has no values, because settings can be sensitive. `GET /api/v1/cluster/settings/changes` lists it, newest first. It returns an error when Main cannot read a part of the audit. Set `shared_storage.disable_settings: true` on an ingestor or an analyzer that must use only its config file. It tells this in its status. Main shows it as `disabled`, does not wait for it in the preflight and does not list it in the audit as affected.
+Main keeps an audit of each change for 30 days in `desired/v1/<tenant>/changes/`: the actor, the time, the scope, the version, the revision, the changed fields and the affected ingestors. The audit has no values, because settings can be sensitive. `GET /api/v1/cluster/settings/changes` lists it, newest first. It returns an error when Main cannot read a part of the audit. Set `cluster.settings.enabled: false` on an ingestor or an analyzer that must use only its config file. It tells this in its status. Main shows it as `disabled`, does not wait for it in the preflight and does not list it in the audit as affected.
 
 An older ingestor can get settings with a field that it does not know. It rejects them, because to ignore the field would apply other settings than the published ones. An older Main does not show or replace such settings: update it.
 
@@ -269,8 +269,8 @@ A version from a release before this one has no audit in its document. If its au
 Main cannot see the config file or the code version of each ingestor. Thus, before Main publishes cluster-wide settings, each running ingestor checks them (the preflight). The check has no side effects: it does not apply the settings, restart a component or touch the traffic.
 
 1. Main checks the candidate on its own schema (step 2 above). Then it writes an immutable candidate to `desired/v1/<tenant>/preflight/ingestor/<id>.json`: the id, the base version, a content hash (SHA-256 of the settings), the actor, the deadline and the members. The members are the running ingestors when Main makes the candidate (instance and boot). Main reads the registry again for this, without its cache. An ingestor whose status Main cannot read is also a member. If Main cannot read the registry, it publishes nothing. Main lists the offline ingestors and the ingestors with `disable_settings` separately; it does not check them.
-2. Each ingestor reads the open candidates each `shared_storage.command_poll` (default 1s). For a candidate that names it, it builds the full config (its deployment config, the candidate, its overrides), validates it and compiles the processors with its own code. It writes one answer to `preflight/ingestor/<id>/<instance>.<boot>.json`: the candidate id and hash, its instance and boot, its app version, a fingerprint of its local config, and the result: `ok`, `rejected` (the check failed) or `error` (it could not check, for example a storage error).
-3. Main reads the answers until all members answered or `shared_storage.preflight_timeout` (default 10s) ends. An answer counts only for the same candidate, the same hash and the boot that runs now: an answer of an older candidate or of an earlier boot does not count. Before a pass, Main reads the boots again. An ingestor that is starting answers when it can check. A member without an answer is `timed_out`. A storage error on Main stops the publish; it is never a pass.
+2. Each ingestor reads the open candidates each `cluster.commands.poll_interval` (default 1s). For a candidate that names it, it builds the full config (its deployment config, the candidate, its overrides), validates it and compiles the processors with its own code. It writes one answer to `preflight/ingestor/<id>/<instance>.<boot>.json`: the candidate id and hash, its instance and boot, its app version, a fingerprint of its local config, and the result: `ok`, `rejected` (the check failed) or `error` (it could not check, for example a storage error).
+3. Main reads the answers until all members answered or `cluster.settings.preflight_timeout` (default 10s) ends. An answer counts only for the same candidate, the same hash and the boot that runs now: an answer of an older candidate or of an earlier boot does not count. Before a pass, Main reads the boots again. An ingestor that is starting answers when it can check. A member without an answer is `timed_out`. A storage error on Main stops the publish; it is never a pass.
 4. Main publishes only when all members answered `ok`. Else `PUT /api/v1/cluster/settings` returns 422 with the state of each member, and nothing is published.
 5. A settings editor can publish anyway: send the same body with `"force": true` and `"preflight": "<id>"`. The settings and the version must be the same as in that preflight, else Main returns 400. The UI asks for a confirmation first. The audit record has `forced`, the candidate id and the members that did not say ok.
 
@@ -326,7 +326,7 @@ On Main, the `DELETE` routes of the findings are a logical clear (see [Reset on 
 
 ## Reset on Main
 
-Main receives nothing and keeps no counters. Thus a reset on Main is logical: it changes only what Main shows. The ingestors and the analyzers keep their counters, their findings, the stats history and their self-metrics. To remove the stats history, see [Remove the stats history](#remove-the-stats-history). Main keeps the resets in `resets/v1/<tenant>/resets.json` (a write with a version check), with the actor and the time of each reset. Only `shared_storage.settings_editors` and `traffic_editors` can reset.
+Main receives nothing and keeps no counters. Thus a reset on Main is logical: it changes only what Main shows. The ingestors and the analyzers keep their counters, their findings, the stats history and their self-metrics. To remove the stats history, see [Remove the stats history](#remove-the-stats-history). Main keeps the resets in `resets/v1/<tenant>/resets.json` (a write with a version check), with the actor and the time of each reset. Only `cluster.settings.editors` and `traffic_editors` can reset.
 
 | Category | Reset on Main |
 |---|---|
@@ -343,13 +343,12 @@ A clear of the findings does not mean that an issue is resolved: it only hides t
 
 Main receives no telemetry. Its live tails (`tail-traces` and the others) show a sample of the traffic of the cluster, with no capture filter. The signal pages, the previews, the simulations, the span metrics and the flame graph use them as on a standalone process.
 
-1. Each analyzer keeps the newest `analyzer.tail.max_items` items of each signal. In each `shared_storage.status_interval`, it takes at most half of that number, so that an item stays for two intervals and gets the answers of the destinations.
+1. Each analyzer keeps the newest `analyzer.tail.max_items` items of each signal. In each `cluster.status_interval`, it takes at most half of that number, so that an item stays for two intervals and gets the answers of the destinations.
 2. After each interval, the analyzer writes these items to one object, `recent/v1/<tenant>/<instance>.json.zst`, if they changed. Each write replaces the object. At a normal stop, the analyzer removes it.
-3. Main lists the objects each 10 seconds and reads only the ones that changed. It keeps the newest items of all analyzers, at most `capture.tail_size` for each signal.
+3. Main lists the objects each 10 seconds and reads only the ones that changed. It keeps the newest items of all analyzers, at most `buffers.tail_items` for each signal.
 
 ```yaml
-runtime:
-  role: analyzer
+role: analyzer
 shared_storage:
   type: file
   dir: /tmp/osk-shared
@@ -357,7 +356,7 @@ analyzer:
   tail:
     max_items: 200 # for each signal
     max_size: 1MiB # for each signal, before the compression
-    # disabled: true # the live tails on Main stay empty
+    # enabled: false # the live tails on Main stay empty
 ```
 
 - The live tail on Main is up to 20 seconds old with the default settings. The page shows the time of the newest item.
@@ -372,7 +371,7 @@ The pipeline of a distributed setup is the one of each ingestor: its receivers, 
 
 1. Each ingestor adds the API answers of `GET /api/v1/receivers`, `/processors`, `/sampling` and `/destinations` to its live record. The answers are redacted as in the API: no header values, tokens or passwords.
 2. On Main, these routes take `?instance=<ingestor_id>` (default: the first running ingestor) and return 404 for an ingestor that does not run.
-3. On Main, the **Transforms** and **Sampling** stages and the answer mode (`PUT /api/v1/processors`, `/sampling`, `/settings` with `response_mode`) publish a new version of the cluster-wide desired settings, as `PUT /api/v1/cluster/settings` does: the same editors (`settings_editors`), checks and audit (see [Settings from Main](#settings-from-main)). All ingestors apply it. The UI pages keep the version of the cluster settings that they loaded, change only their field, and publish with `PUT /api/v1/cluster/settings` and that version. If an other change was published first (409), the page loads the new settings again and asks you to apply your change again. After a publish, the page shows the state of each ingestor: a version that only some ingestors applied shows how many applied it and which rejected it, with the error. The API routes read the newest version when they get the request. 
+3. On Main, the **Transforms** and **Sampling** stages and the answer mode (`PUT /api/v1/processors`, `/sampling`, `/settings` with `response_mode`) publish a new version of the cluster-wide desired settings, as `PUT /api/v1/cluster/settings` does: the same editors (`cluster.settings.editors`), checks and audit (see [Settings from Main](#settings-from-main)). All ingestors apply it. The UI pages keep the version of the cluster settings that they loaded, change only their field, and publish with `PUT /api/v1/cluster/settings` and that version. If an other change was published first (409), the page loads the new settings again and asks you to apply your change again. After a publish, the page shows the state of each ingestor: a version that only some ingestors applied shows how many applied it and which rejected it, with the error. The API routes read the newest version when they get the request. 
 4. The **Receivers** and **Destinations** stages change the selected ingestor only, see below.
 
 ### Receivers and destinations of an ingestor
@@ -381,8 +380,8 @@ On Main, the routes that change a receiver or a destination work as in the stand
 
 | Route | Override |
 |---|---|
-| `PUT /api/v1/receivers/{kind}`, `POST /api/v1/receivers/{kind}/{disable or enable}` | `receivers.<kind>`: `disabled`, `max_request_mib`, `max_streams`, `cors`; for Kafka `disabled`, `topics`, `encoding`, `group_id`, `initial_offset` |
-| `PUT /api/v1/destinations/{name}`, `POST /api/v1/destinations/{name}/{disable or enable}` | `destinations.<name>`: `disabled`, `signals`, `primary`, `forward_headers`, `timeout`, `compression`, `retry`, `queue`, `batch`, `faults`, `routing`, `dns_interval`, `topics`, `encoding` |
+| `PUT /api/v1/receivers/{kind}`, `POST /api/v1/receivers/{kind}/{disable or enable}` | `receivers.<kind>`: `enabled`, `max_request_size`, `max_streams`, `cors`; for Kafka `enabled`, `topics`, `encoding`, `group_id`, `initial_offset` |
+| `PUT /api/v1/destinations/{name}`, `POST /api/v1/destinations/{name}/{disable or enable}` | `destinations.<name>`: `enabled`, `signals`, `primary`, `forward_headers`, `timeout`, `compression`, `retry`, `queue`, `batch`, `faults`, `routing`, `dns_interval`, `topics`, `encoding` |
 | `POST /api/v1/destinations` (type `blackhole`), `DELETE /api/v1/destinations/{name}` | `blackholes.<name>`: the same fields |
 
 - Give the ingestor in `?instance=<ingestor_id>`. You can leave it out only when one ingestor runs. Main never sends a change to more than one ingestor.

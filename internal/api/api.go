@@ -178,7 +178,7 @@ func (s *Server) extraRoutes(raw func(rawRoute, http.HandlerFunc)) {
 			s.MetricsHandler().ServeHTTP)
 	}
 	if e := s.ReloadEndpoint; e != nil {
-		raw(rawRoute{e.Method + " " + e.Path, "Read the config file again (config.reload)", mimeJSON, nil},
+		raw(rawRoute{e.Method + " " + e.Path, "Read the config file again (config_file.reload)", mimeJSON, nil},
 			s.reloadEndpoint)
 	}
 }

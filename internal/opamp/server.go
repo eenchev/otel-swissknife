@@ -132,7 +132,8 @@ func (s *Server) Start(addr string, tc *tls.Config) error {
 		return fmt.Errorf("opamp: %w", err)
 	}
 	if len(s.set.Tokens) == 0 && !hostguard.Loopback(ln.Addr().String()) {
-		slog.Warn("opamp: no opamp.tokens: each client that can connect can show as an agent and get its remote config")
+		slog.Warn("opamp: no opamp.server.tokens: each client that can connect can show as an agent " +
+			"and get its remote config")
 	}
 	if tc != nil {
 		ln = tls.NewListener(ln, tc)

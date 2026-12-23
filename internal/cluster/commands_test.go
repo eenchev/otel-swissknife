@@ -103,7 +103,7 @@ func TestReloadCommand(t *testing.T) {
 	if _, err := m.Do(t.Context(), "an-1", sendCmd("backend")); err == nil || !strings.Contains(err.Error(), `does not run "send"`) {
 		t.Fatalf("a send in an analyzer: %v", err)
 	}
-	if _, err := m.Reload(t.Context(), "an-2"); err == nil || !strings.Contains(err.Error(), "disable_commands") {
+	if _, err := m.Reload(t.Context(), "an-2"); err == nil || !strings.Contains(err.Error(), "cluster.commands.enabled") {
 		t.Fatalf("an analyzer without commands: %v", err)
 	}
 }
@@ -284,13 +284,13 @@ func TestPickSettledIngestor(t *testing.T) {
 	if _, err := pickIngestor(snap, req("c"), settled); err == nil {
 		t.Error("no ingestor has c")
 	}
-	// An ingestor with disable_commands gets no command.
+	// An ingestor with commands off gets no command.
 	snap.Instances[1].Details.Ingestor.CommandsDisabled = true
 	if got, err := pickIngestor(snap, req("a"), settled); err != nil || got != "fresh" {
 		t.Errorf("a with old off: %s %v, want fresh", got, err)
 	}
 	snap.Instances[0].Details.Ingestor.CommandsDisabled = true
-	if _, err := pickIngestor(snap, req("a"), settled); err == nil || !strings.Contains(err.Error(), "disable_commands") {
+	if _, err := pickIngestor(snap, req("a"), settled); err == nil || !strings.Contains(err.Error(), "cluster.commands.enabled") {
 		t.Errorf("all off: %v", err)
 	}
 	if !snap.commandsOff("old") || snap.commandsOff("gone") {

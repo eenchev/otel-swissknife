@@ -28,7 +28,7 @@ In a DNS rebinding attack, a web page makes its own domain name resolve to the a
 |---|---|---|
 | UI and API | Only `localhost`, `*.localhost` and loopback addresses | All names. With `ui.allowed_hosts`, only these names and IP addresses |
 | OTLP/HTTP receiver (also Zipkin and Prometheus remote write) | Only `localhost`, `*.localhost` and loopback addresses | All names (use tokens) |
-| OpAMP | Only `localhost`, `*.localhost` and loopback addresses | All names (use `opamp.tokens`) |
+| OpAMP | Only `localhost`, `*.localhost` and loopback addresses | All names (use `opamp.server.tokens`) |
 | MCP server | Only `localhost`, `*.localhost` and loopback addresses | All names. With `allowed_hosts`, only these names and IP addresses |
 
 A refused request gets 403. An IP address in the `Host` header is always accepted on a non-loopback address, because DNS rebinding needs a name. gRPC listeners do not need the check, because a web page cannot send gRPC.
@@ -95,8 +95,8 @@ Only the text of the configuration file can read an environment variable or a fi
 
 ## Input limits
 
-- OTLP/HTTP and the HTTP bridges: at most `receivers.http.max_request_mib` (default 16 MiB), also after decompression (gzip, zstd or snappy).
-- OTLP/gRPC: at most `receivers.grpc.max_request_mib` (default 16 MiB) after decompression.
+- OTLP/HTTP and the HTTP bridges: at most `receivers.http.max_request_size` (default 16MiB), also after decompression (gzip, zstd or snappy).
+- OTLP/gRPC: at most `receivers.grpc.max_request_size` (default 16MiB) after decompression.
 - Prometheus remote write: at most 4,194,304 native histogram buckets in one request, with the empty buckets of the gaps.
 - API request bodies: at most 1 MiB, or 32 MiB for the Composer.
 - Jaeger UDP datagrams: at most 64 KiB, the UDP limit.
@@ -131,7 +131,7 @@ Each stream can use up to 70 MiB. Thus the receiver opens at most `receivers.arr
 
 ## OpAMP server
 
-- The OpAMP server is off by default. With `opamp.tokens`, an agent must send one of the bearer tokens. The proxy compares the tokens in constant time. Without `opamp.tokens`, on an address that is not loopback, the proxy logs a warning. Without `opamp.tls`, OpAMP is plaintext.
+- The OpAMP server is off by default. With `opamp.server.tokens`, an agent must send one of the bearer tokens. The proxy compares the tokens in constant time. Without `opamp.server.tokens`, on an address that is not loopback, the proxy logs a warning. Without `opamp.server.tls`, OpAMP is plaintext.
 - A client must send the request headers in 10 seconds (at most 64 KiB). A plain HTTP connection that does not send a request for 90 seconds is closed.
 - A WebSocket request from a web page of another site (an `Origin` that is not the host) gets 403.
 - The registry keeps for each agent an instance uid of at most 32 bytes, at most 1 MiB of effective config and at most 1000 component health entries. The proxy does not keep the body of a config file after the 1 MiB limit. With the default `max_agents: 1000`, the registry uses at most about 1 GiB.

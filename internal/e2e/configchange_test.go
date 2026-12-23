@@ -43,8 +43,8 @@ const holeSrc = "receivers:\n  grpc: {listen: 127.0.0.1:0}\n  http: {listen: 127
 // before the failure (docs/config-reload.md).
 func TestFailedReloadChangesNothing(t *testing.T) {
 	n, srv, path, base := fileProxy(t, holeSrc)
-	bad := holeSrc + "  - name: added\n    type: blackhole\nresponse_mode: async\nconfig: {autosave: true}\n" +
-		"contracts: {registry: [" + filepath.Join(t.TempDir(), "missing") + "]}\n"
+	bad := holeSrc + "  - name: added\n    type: blackhole\nresponse_mode: async\nconfig_file: {autosave: true}\n" +
+		"contracts: {registries: [" + filepath.Join(t.TempDir(), "missing") + "]}\n"
 	if err := os.WriteFile(path, []byte(bad), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestFailedReloadChangesNothing(t *testing.T) {
 // Changes at the same time are saved in the order they apply: the file
 // has the live config at the end.
 func TestConcurrentChangesAutosave(t *testing.T) {
-	_, srv, path, base := fileProxy(t, "config: {autosave: true}\n"+holeSrc)
+	_, srv, path, base := fileProxy(t, "config_file: {autosave: true}\n"+holeSrc)
 	if err := srv.Reload(); err != nil { // turns autosave on
 		t.Fatal(err)
 	}

@@ -79,7 +79,7 @@ func TestPipelineMap(t *testing.T) {
 // each step kept and dropped, and the own steps of a destination.
 func TestPipelineMapSteps(t *testing.T) {
 	proxy := start(t, "primary", config.Destination{
-		Name: "main", Type: config.TypeBlackhole, Batch: &config.Batch{Enabled: true},
+		Name: "main", Type: config.TypeBlackhole, Batch: &config.Batch{},
 		Faults: &config.Faults{Latency: config.Duration(time.Millisecond)},
 	})
 	if err := proxy.p.SetProcessors([]config.Processor{

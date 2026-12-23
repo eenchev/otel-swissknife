@@ -286,11 +286,11 @@ func TestServerSide(t *testing.T) {
 }
 
 func TestCipher(t *testing.T) {
-	if c, err := NewCipher("x", "", nil, false); c != nil || err != nil {
+	if c, err := NewCipher("x", Encryption{}); c != nil || err != nil {
 		t.Errorf("no key: %v %v", c, err)
 	}
 	k := "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
-	c, err := NewCipher("x", k, nil, false)
+	c, err := NewCipher("x", Encryption{Key: k})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,11 +301,11 @@ func TestCipher(t *testing.T) {
 	if p, err := c.Open(enc); err != nil || string(p) != "abc" {
 		t.Errorf("open %q %v", p, err)
 	}
-	if _, err := NewCipher("shared_storage", "bad", nil, false); err == nil ||
-		!strings.Contains(err.Error(), "shared_storage.encryption_key") {
+	if _, err := NewCipher("shared_storage", Encryption{Key: "bad"}); err == nil ||
+		!strings.Contains(err.Error(), "shared_storage.encryption.key") {
 		t.Errorf("bad key: %v", err)
 	}
-	if r, _ := NewCipher("x", "", []string{k}, false); r.Overhead() != 0 {
+	if r, _ := NewCipher("x", Encryption{PreviousKeys: []string{k}}); r.Overhead() != 0 {
 		t.Error("read-only cipher has overhead")
 	}
 }

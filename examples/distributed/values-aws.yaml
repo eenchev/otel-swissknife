@@ -15,7 +15,7 @@ mode: distributed
 
 sharedStorage:
   type: s3
-  encryption_key: ${OSK_SHARED_KEY}
+  encryption: { key: "${OSK_SHARED_KEY}" }
   # No access_key: the pods use the IAM role of their ServiceAccount.
   s3:
     endpoint: s3.eu-west-1.amazonaws.com

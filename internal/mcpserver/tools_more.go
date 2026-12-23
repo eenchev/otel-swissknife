@@ -141,7 +141,7 @@ var moreWriteTools = []tool{
 	{
 		name: "set_config_autosave", title: "Turn autosave on or off", write: true,
 		method: http.MethodPut, path: "/config/autosave",
-		desc: "Turn config.autosave on or off. When on, each change in the UI or by a tool is written to the " +
+		desc: "Turn config_file.autosave on or off. When on, each change in the UI or by a tool is written to the " +
 			"config file at once.",
 		params: []param{{name: "enabled", typ: tBool, in: inBody, required: true, desc: "true turns autosave on."}},
 	},

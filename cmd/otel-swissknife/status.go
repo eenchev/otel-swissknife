@@ -42,7 +42,7 @@ func (a *proc) startView(cfg *config.Config, id storage.Identity) error {
 	if err != nil {
 		return err
 	}
-	every := cfg.SharedStorage.StatusInterval.D()
+	every := cfg.Cluster.StatusInterval.D()
 	a.dist.view = cluster.NewView(reg, a.dist.archive, min(every, 10*time.Second))
 	a.dist.remote.View = a.dist.view
 	a.dist.liveView = cluster.NewLiveView(a.dist.live, min(every, 5*time.Second), 3*every)
@@ -102,11 +102,11 @@ func (a *proc) refreshTails(ctx context.Context) {
 // startStatus starts the publisher of a distributed process. It starts
 // after the API: the snapshots read it.
 func (a *proc) startStatus(cfg *config.Config, id storage.Identity) error {
-	if !cfg.Runtime.Distributed() {
+	if !cfg.Distributed() {
 		return nil
 	}
-	st, role := a.dist.store, cfg.Runtime.Role
-	every := cfg.SharedStorage.StatusInterval.D()
+	st, role := a.dist.store, cfg.Role
+	every := cfg.Cluster.StatusInterval.D()
 	pub, err := registry.NewPublisher(st, registry.Status{
 		Tenant: id.Tenant, Instance: id.Ingestor, Role: role, Boot: id.Boot, AppVersion: version, Revision: revision,
 		Started: time.Now().UTC(), Live: true, State: registry.StateStarting,

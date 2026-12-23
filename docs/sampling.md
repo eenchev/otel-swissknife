@@ -52,7 +52,7 @@ Open **Pipeline > Sampling**. The card **Sampling of the forwarded traces** has 
 - **Tail decision wait**: for example `10s`.
 - **Tail-sampling policies**: the Collector `tail_sampling` policies. An empty editor turns tail sampling off. **Example** puts example policies in the editor.
 
-Click **Apply**. The card shows the counters. To keep the sampling after a restart, save the config file in **Settings**, or turn on `config.autosave`. The **unsaved changes** pill in the top bar shows that the file does not have the change yet. A reload of the config file (SIGHUP or the reload endpoint) sets the sampling of the file again. If the sampling does not change, its counters stay and the traces that wait for a decision stay.
+Click **Apply**. The card shows the counters. To keep the sampling after a restart, save the config file in **Settings**, or turn on `config_file.autosave`. The **unsaved changes** pill in the top bar shows that the file does not have the change yet. A reload of the config file (SIGHUP or the reload endpoint) sets the sampling of the file again. If the sampling does not change, its counters stay and the traces that wait for a decision stay.
 
 ## API
 

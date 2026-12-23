@@ -80,8 +80,8 @@ type Auth struct {
 
 // Metrics is the MCP server's Prometheus endpoint.
 type Metrics struct {
-	Path     string `yaml:"path"`
-	Disabled bool   `yaml:"disabled"`
+	Path     string           `yaml:"path"`
+	Disabled confval.Disabled `yaml:"enabled"`
 	// Groups switches on the groups that are off by default: runtime.
 	Groups map[string]bool `yaml:"groups"`
 	// Auth protects the metrics path; nil leaves it open. The tokens open
@@ -208,10 +208,10 @@ func (c *Config) validateHTTP() error {
 	if err := confval.ValidateHosts("allowed_hosts", c.AllowedHosts); err != nil {
 		return err
 	}
-	if !strings.HasPrefix(c.Path, "/") || (!c.Metrics.Disabled && !strings.HasPrefix(c.Metrics.Path, "/")) {
+	if !strings.HasPrefix(c.Path, "/") || (!bool(c.Metrics.Disabled) && !strings.HasPrefix(c.Metrics.Path, "/")) {
 		return errors.New("path and metrics.path must start with /")
 	}
-	if !c.Metrics.Disabled && c.Metrics.Path == c.Path {
+	if !bool(c.Metrics.Disabled) && c.Metrics.Path == c.Path {
 		return errors.New("path and metrics.path must be different")
 	}
 	if err := errors.Join(c.Auth.validate(), c.Metrics.Auth.validate()); err != nil {

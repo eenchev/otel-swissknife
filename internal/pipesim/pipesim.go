@@ -25,7 +25,7 @@ type Pipeline struct {
 	Destinations []config.Destination `yaml:"destinations" json:"destinations"`
 	Limits       config.Limits        `yaml:"limits" json:"limits"`
 	// Resolve has the DNS answers of the load balancers: the backends of
-	// each loadbalance.dns name. The simulation uses no network.
+	// each load_balance.dns name. The simulation uses no network.
 	Resolve map[string][]string `yaml:"resolve" json:"resolve"`
 }
 

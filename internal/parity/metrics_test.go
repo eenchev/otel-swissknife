@@ -232,7 +232,7 @@ func TestMetricsListenerAuth(t *testing.T) {
 	ui, ops := freeAddr(t), freeAddr(t)
 	p := d.run("standalone", "http://"+ui, fmt.Sprintf(`
 ui: {listen: %q}
-receivers: {grpc: {disabled: true}, http: {disabled: true}}
+receivers: {grpc: {enabled: false}, http: {enabled: false}}
 telemetry:
   logs: {format: json}
   metrics:

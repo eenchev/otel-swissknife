@@ -549,7 +549,7 @@ func deprecation(v any) string {
 	return ""
 }
 
-// Store keeps the registry of the proxy (contracts.registry). It is safe
+// Store keeps the registry of the proxy (contracts.registries). It is safe
 // for concurrent use.
 type Store struct {
 	mu    sync.RWMutex

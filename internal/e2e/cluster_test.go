@@ -85,7 +85,8 @@ func TestClusterView(t *testing.T) {
 		t.Fatal(err)
 	}
 	ts := mainAPI(t, sh, func(s *api.Server) {
-		s.Config.SharedStorage = &config.SharedStorage{Type: "file", Dir: "/shared", ShowGone: config.Duration(time.Hour)}
+		s.Config.SharedStorage = &config.SharedStorage{Type: "file", Dir: "/shared"}
+		s.Config.Cluster.ShowGone = config.Duration(time.Hour)
 	})
 
 	var page struct {

@@ -19,8 +19,7 @@ When it stops, the analyzer commits, then it releases its leases. Another analyz
 Only the `analyzer` role accepts the `analyzer` section. All fields are optional:
 
 ```yaml
-runtime:
-  role: analyzer
+role: analyzer
 shared_storage:
   type: file
   dir: /tmp/osk-shared
@@ -39,13 +38,13 @@ analyzer:
     max_size: 64MiB         # largest compacted segment, before compression
     max_segments: 100       # most segments in one compacted segment
     parallelism: 2          # partitions at the same time (also for the retention)
-    # disabled: true        # the retention still runs, each interval
+    # enabled: false        # the retention still runs, each interval
   retention:
     max_age: 24h            # processed segments go after this age
   tail:                     # sample of the newest items, for Main
     max_items: 200          # for each signal
     max_size: 1MiB          # for each signal
-    # disabled: true
+    # enabled: false
 ```
 
 `lease_ttl` must be at least 3 times `poll_interval`. Keep it much longer than the latency of the storage and the clock skew between the analyzers: the expiry uses the clocks of the analyzers.
@@ -56,7 +55,7 @@ An analyzer uses at most a third of a step to look for free partitions, and a st
 
 `compaction.parallelism` is how many partitions the compaction and the retention work on at the same time. The default is enough for most setups. One run looks at each stream with new checkpoints, and each stream needs some storage calls one after the other. Thus a run takes longer when the storage is slow and when one analyzer holds many partitions of many ingestors. In a test with 20 ingestors, 32 partitions for each analyzer and calls of 20 to 40 ms, the two analyzers compacted 72 segments in the first minute with 2, and 2,018 with 8. A slow run loses nothing and delays no captures: the small segments and the expired segments only stay longer in the storage. Each partition can use two times `compaction.max_size` of memory.
 
-`tail` is the sample that fills the [live tails on Main](cluster.md#live-tails-on-main). An analyzer writes it each `shared_storage.status_interval`.
+`tail` is the sample that fills the [live tails on Main](cluster.md#live-tails-on-main). An analyzer writes it each `cluster.status_interval`.
 
 The retention never removes a segment after the checkpoint, also when it is old: the analyzers did not process it yet.
 
@@ -110,7 +109,7 @@ Main shows only committed findings: the Insights pages (checks, PII, duplicates,
 |---|---|
 | `ok` | Main has the committed snapshot, and no event waits longer than the stale time without progress. |
 | `empty` | No analyzer committed findings for the partition yet. |
-| `stale` | Events of a stream wait, and the mark of that stream did not move for the stale time: `max(2m, 3 × shared_storage.status_interval)`. The time starts when the oldest waiting event arrived, if that is later. Commits of other streams do not hide a stream that stands still. Main still shows the old findings, with this warning. |
+| `stale` | Events of a stream wait, and the mark of that stream did not move for the stale time: `max(2m, 3 × cluster.status_interval)`. The time starts when the oldest waiting event arrived, if that is later. Commits of other streams do not hide a stream that stands still. Main still shows the old findings, with this warning. |
 | `missing` | The commit points to a snapshot that is gone, or the storage cannot be read. The partition has no findings on Main. It does not count as zero. |
 | `bad` | The snapshot or the commit record does not decode, or is from a newer version. The partition has no findings on Main ([Lost findings](#lost-findings)). |
 
@@ -148,7 +147,7 @@ Each partition has one lease holder at a time. Each new holder has a higher epoc
 
 - The analyzers share the partitions by themselves. Each analyzer counts the live analyzers in the [status registry](cluster.md) once per `lease_ttl`, itself included. Its share is `partitions / live analyzers`, rounded up.
 - When an analyzer joins, the busy analyzers give the leases over their share back after their next commit, and the new analyzer takes them. When an analyzer stops or crashes, its status goes stale. Then the other analyzers take its partitions when its leases expire.
-- A new count of live analyzers counts only after it stays for `shared_storage.settle_time` (default 1m). Thus an analyzer that flaps up and down (a crash loop, late heartbeats) moves no leases. The partitions of a crashed analyzer wait for its leases to expire and for the settle time.
+- A new count of live analyzers counts only after it stays for `cluster.settle_time` (default 1m). Thus an analyzer that flaps up and down (a crash loop, late heartbeats) moves no leases. The partitions of a crashed analyzer wait for its leases to expire and for the settle time.
 - `max_partitions` is a limit on the leases of one analyzer (0: no limit). When the live analyzers times `max_partitions` is less than the partition count, some partitions wait.
 - When the registry cannot be read, the share does not change. Before the first count, the analyzer takes all free partitions up to `max_partitions`.
 

@@ -22,7 +22,7 @@ const keyIDLen = 4
 // errPlaintext is returned for a blob without encryption when a key is
 // set and plaintext is not allowed.
 var errPlaintext = errors.New("the stored data is not encrypted " +
-	"(set storage.encryption_allow_plaintext to migrate it)")
+	"(set storage.encryption.allow_plaintext to migrate it)")
 
 // sealer encrypts the blobs with the current key and decrypts them with
 // any known key. A nil sealer does nothing.
@@ -52,7 +52,7 @@ func keyID(k []byte) [keyIDLen]byte {
 
 // newSealer makes a sealer from the config; nil when no key is set.
 func newSealer(c Config) (*sealer, error) {
-	return newSealerAt("storage", c.EncryptionKey, c.PreviousEncryptionKeys, c.EncryptionAllowPlaintext)
+	return newSealerAt("storage", c.Encryption)
 }
 
 // Cipher encrypts and decrypts blobs with AES-256-GCM, with the same keys
@@ -67,12 +67,10 @@ func (c *Cipher) Overhead() int {
 	return len(sealMagic) + keyIDLen + c.s.write.NonceSize() + c.s.write.Overhead()
 }
 
-// NewCipher makes a cipher from a key (base64, 32 bytes), the keys
-// before a rotation (decrypt only) and whether data without encryption
-// can be read. where names the config section in errors. nil when no key
+// NewCipher makes a cipher. where names the config section in errors. nil when no key
 // is set.
-func NewCipher(where, key string, previous []string, allowPlaintext bool) (*Cipher, error) {
-	s, err := newSealerAt(where, key, previous, allowPlaintext)
+func NewCipher(where string, e Encryption) (*Cipher, error) {
+	s, err := newSealerAt(where, e)
 	if err != nil || s == nil {
 		return nil, err
 	}
@@ -88,15 +86,15 @@ func (c *Cipher) Open(data []byte) ([]byte, error) {
 	return plain, err
 }
 
-func newSealerAt(where, key string, previous []string, allowPlaintext bool) (*sealer, error) {
-	if key == "" && len(previous) == 0 {
+func newSealerAt(where string, e Encryption) (*sealer, error) {
+	if e.Key == "" && len(e.PreviousKeys) == 0 {
 		return nil, nil //nolint:nilnil // no encryption
 	}
-	s := &sealer{keys: map[[keyIDLen]byte]cipher.AEAD{}, plaintext: allowPlaintext}
+	s := &sealer{keys: map[[keyIDLen]byte]cipher.AEAD{}, plaintext: e.AllowPlaintext}
 	add := func(name, v string) ([keyIDLen]byte, cipher.AEAD, error) {
 		k, err := parseKey(v)
 		if err != nil {
-			return [keyIDLen]byte{}, nil, fmt.Errorf("%s.%s: %w", where, name, err)
+			return [keyIDLen]byte{}, nil, fmt.Errorf("%s.encryption.%s: %w", where, name, err)
 		}
 		b, err := aes.NewCipher(k)
 		if err != nil {
@@ -110,13 +108,13 @@ func newSealerAt(where, key string, previous []string, allowPlaintext bool) (*se
 		s.keys[id] = g
 		return id, g, nil
 	}
-	for _, v := range previous {
-		if _, _, err := add("previous_encryption_keys", v); err != nil {
+	for _, v := range e.PreviousKeys {
+		if _, _, err := add("previous_keys", v); err != nil {
 			return nil, err
 		}
 	}
-	if key != "" {
-		id, g, err := add("encryption_key", key)
+	if e.Key != "" {
+		id, g, err := add("key", e.Key)
 		if err != nil {
 			return nil, err
 		}
@@ -153,7 +151,7 @@ func (s *sealer) open(data []byte) (plain []byte, current bool, err error) {
 		return data, s == nil || s.write == nil, nil
 	}
 	if s == nil {
-		return nil, false, errors.New("the stored data is encrypted: set storage.encryption_key")
+		return nil, false, errors.New("the stored data is encrypted: set storage.encryption.key")
 	}
 	rest := data[len(sealMagic):]
 	if len(rest) < keyIDLen {

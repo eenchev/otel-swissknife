@@ -40,7 +40,7 @@ func TestInstanceConfigAndReload(t *testing.T) {
 		return strings.Contains(config("ing-1"), "name: backend") && strings.Contains(config("an-1"), "role: analyzer")
 	})
 	d.procs[partData].edit(t, "primary: true,", "primary: true, headers: {x-key: top-secret}, timeout: 7s,")
-	d.procs[partAnalysis].edit(t, "poll_interval: 100ms}", "poll_interval: 100ms}\nservice_attributes: [app.name]")
+	d.procs[partAnalysis].edit(t, "200ms, poll_interval: 100ms}", "200ms, poll_interval: 100ms}\nservice_attributes: [app.name]")
 	for _, id := range []string{"ing-1", "an-1"} {
 		code, b := d.call(http.MethodPost, "/cluster/instances/"+id+"/reload", nil)
 		if code != http.StatusOK || !strings.Contains(string(b), `"fingerprint":"`) {

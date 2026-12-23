@@ -30,6 +30,7 @@ limits:
 
 # otel_swissknife_cardinality_over_limit names the metrics and the
 # attributes over these two limits. alerts.yaml has the alert.
-self_metrics:
-  groups:
-    cardinality: true
+telemetry:
+  metrics:
+    groups:
+      cardinality: true

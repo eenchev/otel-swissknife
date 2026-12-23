@@ -1,3 +1,7 @@
+# The id of this instance in the store. Set it for a bucket: without
+# data_dir, each start makes a new id, and the retention does not
+# remove the partitions of an old id (docs/storage.md#partitions).
+instance_id: dev-laptop
 # Keeps captures across restarts in an S3-compatible bucket (here MinIO),
 # as encrypted segments, in one partition for each instance and start:
 # objects <prefix>captures/<id>/<instance_id>/<boot_id>/manifest.json and
@@ -23,10 +27,6 @@ destinations:
     type: blackhole
 
 storage:
-  # The id of this instance in the store. Set it for a bucket: without
-  # data_dir, each start makes a new id, and the retention does not
-  # remove the partitions of an old id (docs/storage.md#partitions).
-  instance_id: dev-laptop
   type: s3
   s3:
     endpoint: http://minio:9000
@@ -36,10 +36,11 @@ storage:
     path_style: true
     access_key: ${env:S3_ACCESS_KEY}
     secret_key: ${env:S3_SECRET_KEY}
-  # Optional: encrypt the segments and manifests with AES-256-GCM.
-  # Make a key with: openssl rand -base64 32
-  # Keep it in a secret store, not in this file (docs/storage.md).
-  encryption_key: ${env:OSK_STORAGE_KEY}
+  encryption:
+    # Optional: encrypt the segments and manifests with AES-256-GCM.
+    # Make a key with: openssl rand -base64 32
+    # Keep it in a secret store, not in this file (docs/storage.md).
+    key: ${env:OSK_STORAGE_KEY}
   save_interval: 30s
   # The raw items: in memory and in the bucket. The proxy keeps the
   # capture definitions always. A read of a stored capture larger than

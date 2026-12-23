@@ -25,7 +25,7 @@ type contractRequest struct {
 
 func (s *Server) contractRoutes(h route) {
 	h("GET /api/v1/contracts/registry", do(
-		"Get the Weaver registry that registry rules without a path use (contracts.registry)",
+		"Get the Weaver registry that registry rules without a path use (contracts.registries)",
 		func(*http.Request) (semconv.Info, error) { return s.Registry.Info(), nil }))
 	h("POST /api/v1/contracts/check", withBody[contractRequest](do(
 		"Check the items of a capture against a telemetry contract: required, forbidden and allowed "+

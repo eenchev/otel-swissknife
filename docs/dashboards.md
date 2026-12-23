@@ -61,12 +61,12 @@ The labels have a fixed set of values: no service names, attribute keys or value
 | `ingest` | Accepted events and failures by source protocol, the commit wait, offloaded payloads, the archive segments, retries and backpressure, the pending bytes and the source offset commits. Only the `ingestor` role has these metrics. See [distributed ingestion](ingest.md). |
 | `analyzer` | Handled, duplicate and bad events, the processing lag of each analyzer, the leases held and lost, the processed, compacted and expired segments, and the failed steps. Only the `analyzer` role has these metrics. See [analyzer processing](analyzer.md). |
 | `cluster` | The processes by role and health, the oldest heartbeat, the partitions and the leased partitions, the pending events and bytes, the oldest pending event, the analyzers behind the capture catalog and the read errors. Only the `main` role has these metrics. See [cluster status](cluster.md#metrics). |
-| `leader_election` | The replica of Main that leads, the new leaders, the age of the lease and the failed requests for it. Needs `leader_election.enabled`. See [high availability](high-availability.md#metrics). |
+| `leader_election` | The replica of Main that leads, the new leaders, the age of the lease and the failed requests for it. Needs `cluster.leader_election.enabled`. See [high availability](high-availability.md#metrics). |
 | `persistence` | Saves to the capture store by result, and the writes and the size of the [stats history](stats-history.md) |
 | `shared_storage` (off by default) | Requests by operation and result, errors, duration percentiles, bytes and requests in flight. Needs the group `shared_storage`. |
 | `control_plane` (off by default) | Runs and failures of the periodic tasks, the age of the last good run, the commands, the preflight checks and the published settings. Needs the group `control_plane`. |
 | `api` (off by default) | API requests by area and status code, errors and duration percentiles. Needs the group `api`. |
-| `opamp` | Connected and disconnected agents, and the OpAMP messages. Needs `opamp.listen`. |
+| `opamp` | Connected and disconnected agents, and the OpAMP messages. Needs `opamp.server.listen`. |
 | `opamp_client` (off by default) | The connection to the OpAMP server, the managed sections, the configs by result and the failed connections. Needs `opamp.client` and the group `opamp_client`. See [OpAMP client](opamp-client.md#metrics). |
 
 To hide a row that you do not use, collapse it and save the dashboard. To remove a row, open the row menu and select **Remove**.

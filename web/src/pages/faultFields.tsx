@@ -44,7 +44,7 @@ export function cleanFaults(f: Faults | undefined): Faults | undefined {
   if (!Object.keys(out).length) {
     return undefined;
   }
-  return f.disabled ? { ...out, disabled: true } : out;
+  return f.enabled === false ? { ...out, enabled: false } : out;
 }
 
 type Set = (p: Partial<Faults>) => void;
@@ -120,9 +120,9 @@ export function FaultFields(props: {
       </div>
       <div class="inline mt-2">
         <Check
-          checked={!!f.disabled}
-          onChange={(disabled) => {
-            set({ disabled });
+          checked={f.enabled === false}
+          onChange={(pause) => {
+            set({ enabled: !pause });
           }}
         >
           pause faults (keep the settings)

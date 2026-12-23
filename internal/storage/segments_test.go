@@ -302,7 +302,7 @@ func openFile(t *testing.T, dir string, c Config) *Segments {
 func TestSegmentsEncryption(t *testing.T) {
 	dir := t.TempDir()
 	k1, k2 := newKey(t), newKey(t)
-	f := openFile(t, dir, Config{EncryptionKey: k1})
+	f := openFile(t, dir, Config{Encryption: Encryption{Key: k1}})
 	contract(t, f)
 	if err := f.Delete("b"); err != nil {
 		t.Fatal(err)
@@ -320,7 +320,7 @@ func TestSegmentsEncryption(t *testing.T) {
 		t.Errorf("stats %+v %v", s, err)
 	}
 	// No key, or a wrong key: the capture does not load.
-	for _, c := range []Config{{}, {EncryptionKey: k2}} {
+	for _, c := range []Config{{}, {Encryption: Encryption{Key: k2}}} {
 		if caps, err := openFile(t, dir, c).Load(); len(caps) != 0 || err == nil {
 			t.Errorf("%+v: %v %v", c, caps, err)
 		}
@@ -329,18 +329,18 @@ func TestSegmentsEncryption(t *testing.T) {
 		}
 	}
 	// Rotation: the old key reads, the next save writes with the new key.
-	r := openFile(t, dir, Config{EncryptionKey: k2, PreviousEncryptionKeys: []string{k1}})
+	r := openFile(t, dir, Config{Encryption: Encryption{Key: k2, PreviousKeys: []string{k1}}})
 	if got := load(t, r); fmt.Sprint(seqs(got["a"])) != "[2 1]" {
 		t.Fatalf("rotated %v", got)
 	}
 	if err := r.Save(capture("a", 3, 2, 1)); err != nil {
 		t.Fatal(err)
 	}
-	if got := load(t, openFile(t, dir, Config{EncryptionKey: k2})); fmt.Sprint(seqs(got["a"])) != "[3 2 1]" {
+	if got := load(t, openFile(t, dir, Config{Encryption: Encryption{Key: k2}})); fmt.Sprint(seqs(got["a"])) != "[3 2 1]" {
 		t.Errorf("new key only %v", got)
 	}
 	// Off: the previous keys read, the save writes without encryption.
-	off := openFile(t, dir, Config{PreviousEncryptionKeys: []string{k2}})
+	off := openFile(t, dir, Config{Encryption: Encryption{PreviousKeys: []string{k2}}})
 	load(t, off)
 	if err := off.Save(capture("a", 3, 2, 1)); err != nil {
 		t.Fatal(err)
@@ -348,16 +348,16 @@ func TestSegmentsEncryption(t *testing.T) {
 	if got := load(t, openFile(t, dir, Config{})); fmt.Sprint(seqs(got["a"])) != "[3 2 1]" {
 		t.Errorf("plain %v", got)
 	}
-	// On again: plaintext loads only with encryption_allow_plaintext.
-	if caps, err := openFile(t, dir, Config{EncryptionKey: k1}).Load(); len(caps) != 0 || !errors.Is(err, errPlaintext) {
+	// On again: plaintext loads only with allow_plaintext.
+	if caps, err := openFile(t, dir, Config{Encryption: Encryption{Key: k1}}).Load(); len(caps) != 0 || !errors.Is(err, errPlaintext) {
 		t.Errorf("plaintext refused: %v %v", caps, err)
 	}
-	on := openFile(t, dir, Config{EncryptionKey: k1, EncryptionAllowPlaintext: true})
+	on := openFile(t, dir, Config{Encryption: Encryption{Key: k1, AllowPlaintext: true}})
 	load(t, on)
 	if err := on.Save(capture("a", 3, 2, 1)); err != nil {
 		t.Fatal(err)
 	}
-	if got := load(t, openFile(t, dir, Config{EncryptionKey: k1})); fmt.Sprint(seqs(got["a"])) != "[3 2 1]" {
+	if got := load(t, openFile(t, dir, Config{Encryption: Encryption{Key: k1}})); fmt.Sprint(seqs(got["a"])) != "[3 2 1]" {
 		t.Errorf("encrypted again %v", got)
 	}
 }
@@ -365,16 +365,16 @@ func TestSegmentsEncryption(t *testing.T) {
 func TestSealer(t *testing.T) {
 	k := newKey(t)
 	for _, bad := range []Config{
-		{EncryptionKey: "not base64!"},
-		{EncryptionKey: base64.StdEncoding.EncodeToString([]byte("short"))},
-		{PreviousEncryptionKeys: []string{"x"}},
-		{Type: TypeSQLite, SQLitePath: "x.db", EncryptionKey: k},
+		{Encryption: Encryption{Key: "not base64!"}},
+		{Encryption: Encryption{Key: base64.StdEncoding.EncodeToString([]byte("short"))}},
+		{Encryption: Encryption{PreviousKeys: []string{"x"}}},
+		{Type: TypeSQLite, SQLitePath: "x.db", Encryption: Encryption{Key: k}},
 	} {
 		if err := bad.Validate("/tmp"); err == nil {
 			t.Errorf("%+v accepted", bad)
 		}
 	}
-	s, err := newSealer(Config{EncryptionKey: k})
+	s, err := newSealer(Config{Encryption: Encryption{Key: k}})
 	if err != nil {
 		t.Fatal(err)
 	}

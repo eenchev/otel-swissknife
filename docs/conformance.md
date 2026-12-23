@@ -32,8 +32,8 @@ The proxy refuses these requests. It sends nothing to the backend.
 | Request | gRPC answer | HTTP answer |
 |---|---|---|
 | Body that is not valid protobuf or JSON | `InvalidArgument` | 400 |
-| Body over `max_request_mib` | `ResourceExhausted` | 413 |
-| Body over `max_request_mib` after decompression | — | 413 |
+| Body over `max_request_size` | `ResourceExhausted` | 413 |
+| Body over `max_request_size` after decompression | — | 413 |
 | Content type that is not protobuf or JSON | — | 415 |
 | Unknown `Content-Encoding` | — | 415 |
 | Method that is not `POST` | — | 405 |

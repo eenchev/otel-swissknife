@@ -3,6 +3,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 import { Lock } from "../components/popover";
 import { inputValue } from "../lib/hooks";
+import { shortDuration } from "../lib/format";
 import type { CORS } from "../lib/receiverTypes";
 import type { ReceiverStatus } from "../lib/types";
 
@@ -70,14 +71,14 @@ const split = (v: string): string[] =>
 export function useCORS(c?: CORS): { fields: JSX.Element; body: () => CORS | undefined } {
   const [origins, setOrigins] = useState((c?.allowed_origins ?? []).join(", "));
   const [headers, setHeaders] = useState((c?.allowed_headers ?? []).join(", "));
-  const [age, setAge] = useState(c?.max_age ? String(c.max_age) : "");
+  const [age, setAge] = useState(c?.max_age ? shortDuration(c.max_age) : "");
   const body = (): CORS | undefined =>
     split(origins).length === 0
       ? undefined
       : {
           allowed_origins: split(origins),
           allowed_headers: split(headers),
-          max_age: Number(age) || 0,
+          max_age: age.trim() || undefined,
         };
   const fields = (
     <details class="advanced" open={Boolean(c)}>
@@ -104,10 +105,9 @@ export function useCORS(c?: CORS): { fields: JSX.Element; body: () => CORS | und
           />
         </label>
         <label class="field">
-          Preflight cache (s)
+          Preflight cache
           <input
-            type="number"
-            min={0}
+            placeholder="10m"
             value={age}
             onInput={(e) => {
               setAge(inputValue(e));

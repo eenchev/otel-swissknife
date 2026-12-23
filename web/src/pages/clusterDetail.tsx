@@ -20,7 +20,7 @@ function IngestorPart({ d, id }: { d: IngestorDetails; id: string }): JSX.Elemen
   return (
     <>
       {d.commands_disabled && (
-        <div class="hint">Runs no commands from Main (shared_storage.disable_commands).</div>
+        <div class="hint">Runs no commands from Main (cluster.commands.enabled: false).</div>
       )}
       <a
         href="#/pipeline?stage=receivers"

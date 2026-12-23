@@ -208,7 +208,7 @@ func (s *Server) mainDestinationAction(r *http.Request) (okAnswer, error) {
 	_, err = s.editDestination(r, func(
 		_ config.Destination, t config.DestinationTuning,
 	) (config.DestinationTuning, error) {
-		t.Disabled = &disabled
+		t.Disabled = new(config.Disabled(disabled))
 		return t, nil
 	})
 	return okResult, err
@@ -298,7 +298,7 @@ func (s *Server) mainReceiverAction(r *http.Request) (app.ReceiverList, error) {
 		return app.ReceiverList{}, err
 	}
 	return s.editReceiver(r, func(_ receiver.Status, t config.ReceiverTuning) (config.ReceiverTuning, error) {
-		t.Disabled = &disabled
+		t.Disabled = new(config.Disabled(disabled))
 		return t, nil
 	})
 }

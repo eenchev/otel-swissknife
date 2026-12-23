@@ -1,8 +1,8 @@
 # An ingestor of the distributed demo (docs/demo.md, main.yaml).
 # demo/start.sh starts two, each with its own OSK_ID and ports.
 
-runtime:
-  role: ingestor
+role: ingestor
+instance_id: ${OSK_ID}
 
 shared_storage:
   type: s3
@@ -15,12 +15,14 @@ shared_storage:
     insecure: true
     path_style: true
   partitions: 8
+
+cluster:
   status_interval: 2s
-  command_poll: 200ms
   settle_time: 5s
+  commands:
+    poll_interval: 200ms
 
 storage:
-  instance_id: ${OSK_ID}
   data_dir: ${OSK_DEMO_DIR}/${OSK_ID}
 
 receivers:
@@ -49,9 +51,9 @@ destinations:
     faults: { latency: 15ms, jitter: 10ms }
   - name: vendor
     type: blackhole
-    retry: { initial: 1s, max: 10s, max_elapsed: 1m }
+    retry: { initial_interval: 1s, max_interval: 10s, max_elapsed_time: 1m }
     compression: gzip
-    batch: { enabled: true, timeout: 500ms }
+    batch: { timeout: 500ms }
     faults: { latency: 30ms, jitter: 20ms, error_percent: 5, error_code: unavailable, partial_percent: 5, partial_rejected: 1 }
 
 processors:
@@ -91,16 +93,14 @@ processors:
 sampling:
   head: { sampling_percentage: 80 }
 
-self_metrics:
-  groups:
-    runtime: true
-    shared_storage: true
-    control_plane: true
-
 # The health metrics go to the own OTLP receiver, so the Metrics page of
 # Main shows them. Main sends the metrics of the pipeline (main.yaml).
 telemetry:
   metrics:
+    groups:
+      runtime: true
+      shared_storage: true
+      control_plane: true
     prometheus: { listen: "127.0.0.1:${OSK_METRICS_PORT}" }
     otlp: { endpoint: "http://127.0.0.1:${OSK_HTTP_PORT}", protocol: http/protobuf }
     interval: 30s

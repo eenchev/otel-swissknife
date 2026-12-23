@@ -70,7 +70,7 @@ func normalized(d config.Destination) (config.Destination, error) {
 }
 
 func destination(cfg config.Destination, p Pipeline, reqs []Input) (d Destination, notes []string) {
-	d = Destination{Name: cfg.Name, Primary: cfg.Primary, Disabled: cfg.Disabled, Reasons: []Reason{}}
+	d = Destination{Name: cfg.Name, Primary: cfg.Primary, Disabled: bool(cfg.Disabled), Reasons: []Reason{}}
 	for _, s := range cfg.Signals {
 		d.Signals = append(d.Signals, string(s))
 	}

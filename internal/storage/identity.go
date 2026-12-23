@@ -51,7 +51,7 @@ var idPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 // CheckInstanceID refuses an id that cannot be a part of a store key.
 func CheckInstanceID(id string) error {
 	if !idPattern.MatchString(id) {
-		return fmt.Errorf("storage.instance_id %q: use 1 to 64 letters, digits, - or _", id)
+		return fmt.Errorf("instance_id %q: use 1 to 64 letters, digits, - or _", id)
 	}
 	return nil
 }
@@ -67,7 +67,7 @@ func (p Part) check() error {
 const instanceFile = "instance-id"
 
 // NewIdentity returns the identity of this process. instanceID is
-// storage.instance_id. When it is empty, the id comes from
+// instance_id. When it is empty, the id comes from
 // <dataDir>/instance-id, which the first start writes; without dataDir,
 // each start makes a new id. The boot id is new at each call.
 func NewIdentity(instanceID, dataDir string) (Identity, error) {

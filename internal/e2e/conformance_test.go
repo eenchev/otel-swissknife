@@ -177,8 +177,8 @@ func backendDest(b *fakeBackend, protocol, comp string, retry bool) config.Desti
 		Name: "backend", Protocol: protocol, Compression: comp, Primary: true, Signals: model.AllSignals,
 		Timeout: config.Duration(2 * time.Second), TLS: config.TLS{Insecure: true},
 		Retry: config.Retry{
-			Enabled: &retry, Initial: config.Duration(10 * time.Millisecond), Max: config.Duration(20 * time.Millisecond),
-			MaxElapsed: config.Duration(2 * time.Second),
+			Enabled: &retry, InitialInterval: config.Duration(10 * time.Millisecond), MaxInterval: config.Duration(20 * time.Millisecond),
+			MaxElapsedTime: config.Duration(2 * time.Second),
 		},
 	}
 	d.Endpoint = b.grpcAddr

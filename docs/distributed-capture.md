@@ -30,7 +30,7 @@ flowchart LR
 
 | What | How |
 |---|---|
-| Process identity | `storage.instance_id` (or the generated id in `<data_dir>/instance-id`), a new `boot_id` at each start, tenant `default` |
+| Process identity | `instance_id` (or the generated id in `<data_dir>/instance-id`), a new `boot_id` at each start, tenant `default` |
 | Global item id | `stored_by` (`tenant_id`, `instance_id`, `boot_id`), capture id, `stored_by.seq` |
 | Writer isolation | A store writes only the partition of its writer (`Store.Save`). No writer replaces the manifest of another partition. |
 | Logical reads | `Store.Load` and `Store.GetRange` return one `Capture` for each partition. The capture package combines them: the items, the sums of the counters, the definition with the highest version. |

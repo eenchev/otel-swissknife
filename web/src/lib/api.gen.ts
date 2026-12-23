@@ -13,7 +13,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Read the config file again (config.reload) */
+        /** Read the config file again (config_file.reload) */
         post: operations["postReload"];
         delete?: never;
         options?: never;
@@ -787,7 +787,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the Weaver registry that registry rules without a path use (contracts.registry) */
+        /** Get the Weaver registry that registry rules without a path use (contracts.registries) */
         get: operations["getContractsRegistry"];
         put?: never;
         post?: never;
@@ -2061,7 +2061,8 @@ export interface components {
                 context?: string;
                 statements?: null | string[];
                 conditions?: null | string[];
-                disabled?: boolean;
+                /** @description on or off; on when it is not set */
+                enabled?: boolean;
             }[];
             capture: string;
             limit: number;
@@ -2090,7 +2091,8 @@ export interface components {
                 context?: string;
                 statements?: null | string[];
                 conditions?: null | string[];
-                disabled?: boolean;
+                /** @description on or off; on when it is not set */
+                enabled?: boolean;
             }[];
         };
         "api.rawInfo": {
@@ -2107,7 +2109,8 @@ export interface components {
                 context?: string;
                 statements?: null | string[];
                 conditions?: null | string[];
-                disabled?: boolean;
+                /** @description on or off; on when it is not set */
+                enabled?: boolean;
             };
             added: boolean;
             processors: null | components["schemas"]["transform.StepStatus"][];
@@ -2864,17 +2867,19 @@ export interface components {
             destination?: string;
         };
         "config.Batch": {
-            enabled: boolean;
+            /** @description on or off; on when it is not set */
+            enabled?: boolean;
             max_items?: number;
             /** @description a size, for example 512KiB or 16MiB */
-            max_bytes?: string;
+            max_size?: string;
             /** @description a duration, for example 10s or 5m */
             timeout?: string;
         };
         "config.CORS": {
             allowed_origins: null | string[];
             allowed_headers?: null | string[];
-            max_age?: number;
+            /** @description a duration, for example 10s or 5m */
+            max_age?: string;
         };
         "config.ClockSkew": {
             /** @description a duration, for example 10s or 5m */
@@ -2894,7 +2899,8 @@ export interface components {
                 context?: string;
                 statements?: null | string[];
                 conditions?: null | string[];
-                disabled?: boolean;
+                /** @description on or off; on when it is not set */
+                enabled?: boolean;
             }[];
             sampling?: components["schemas"]["config.Sampling"] | null;
             receivers?: null | {
@@ -2913,9 +2919,10 @@ export interface components {
         "config.Destination": {
             name: string;
             type?: string;
-            disabled: boolean;
+            /** @description on or off; on when it is not set */
+            enabled?: boolean;
             endpoint: string;
-            loadbalance?: components["schemas"]["config.LoadBalance"] | null;
+            load_balance?: components["schemas"]["config.LoadBalance"] | null;
             protocol: string;
             signals: null | string[];
             primary: boolean;
@@ -2942,7 +2949,8 @@ export interface components {
             added_by_main?: boolean;
         };
         "config.DestinationTuning": {
-            disabled?: null | boolean;
+            /** @description on or off; on when it is not set */
+            enabled?: null | boolean;
             signals?: null | string[];
             primary?: null | boolean;
             forward_headers?: null | string[];
@@ -2965,7 +2973,8 @@ export interface components {
             max_items: number;
         };
         "config.Faults": {
-            disabled?: boolean;
+            /** @description on or off; on when it is not set */
+            enabled?: boolean;
             /** @description a duration, for example 10s or 5m */
             latency?: string;
             /** @description a duration, for example 10s or 5m */
@@ -2981,7 +2990,8 @@ export interface components {
             hash_salt?: string;
         };
         "config.KafkaReceiver": {
-            disabled?: boolean;
+            /** @description on or off; on when it is not set */
+            enabled?: boolean;
             brokers: null | string[];
             topics: components["schemas"]["config.KafkaTopics"];
             encoding: string;
@@ -3016,9 +3026,11 @@ export interface components {
             max_attribute_values?: number;
         };
         "config.Listener": {
-            disabled: boolean;
+            /** @description on or off; on when it is not set */
+            enabled?: boolean;
             listen: string;
-            max_request_mib: number;
+            /** @description a size, for example 512KiB or 16MiB */
+            max_request_size: string;
             max_streams?: number;
             tls?: components["schemas"]["confval.ServerTLS"] | null;
             cors?: components["schemas"]["config.CORS"] | null;
@@ -3035,8 +3047,10 @@ export interface components {
             workers: number;
         };
         "config.ReceiverTuning": {
-            disabled?: null | boolean;
-            max_request_mib?: null | number;
+            /** @description on or off; on when it is not set */
+            enabled?: null | boolean;
+            /** @description a size, for example 512KiB or 16MiB */
+            max_request_size?: null | string;
             max_streams?: null | number;
             cors?: components["schemas"]["config.CORS"] | null;
             topics?: components["schemas"]["config.KafkaTopics"] | null;
@@ -3047,11 +3061,11 @@ export interface components {
         "config.Retry": {
             enabled: null | boolean;
             /** @description a duration, for example 10s or 5m */
-            initial: string;
+            initial_interval: string;
             /** @description a duration, for example 10s or 5m */
-            max: string;
+            max_interval: string;
             /** @description a duration, for example 10s or 5m */
-            max_elapsed: string;
+            max_elapsed_time: string;
         };
         "config.Sampling": {
             head?: components["schemas"]["config.HeadSampling"] | null;
@@ -3397,7 +3411,8 @@ export interface components {
                 context?: string;
                 statements?: null | string[];
                 conditions?: null | string[];
-                disabled?: boolean;
+                /** @description on or off; on when it is not set */
+                enabled?: boolean;
             }[];
             rate: number;
             duration_s?: number;
@@ -3901,7 +3916,8 @@ export interface components {
             context?: string;
             statements?: null | string[];
             conditions?: null | string[];
-            disabled?: boolean;
+            /** @description on or off; on when it is not set */
+            enabled?: boolean;
             items: number;
             dropped: number;
             errors: number;
@@ -5836,7 +5852,8 @@ export interface operations {
                         context?: string;
                         statements?: null | string[];
                         conditions?: null | string[];
-                        disabled?: boolean;
+                        /** @description on or off; on when it is not set */
+                        enabled?: boolean;
                     }[];
                 };
             };
