@@ -6,6 +6,7 @@ package findings
 
 import (
 	"slices"
+	"strings"
 )
 
 // MaxServices is the number of services that a row lists.
@@ -90,7 +91,7 @@ func AddService(list []string, svc string) []string {
 	if svc == "" || len(list) >= MaxServices || slices.Contains(list, svc) {
 		return list
 	}
-	return append(list, svc)
+	return append(list, strings.Clone(svc))
 }
 
 // Merge adds up the rows of more than one process (Main merges the

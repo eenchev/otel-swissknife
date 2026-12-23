@@ -48,7 +48,9 @@ type Meta struct {
 	// Received is when the ingestor received the request; zero: now.
 	Received time.Time
 	// Inline inspects the request before Handle returns, without the
-	// inspection queue: an analyzer has no client to answer quickly.
+	// inspection queue: an analyzer has no client to answer quickly. The
+	// pipeline then keeps no part of the request (model.Borrow). For use
+	// with NoForward only.
 	Inline bool
 	// Detectors, when set, get the request in place of the detectors of
 	// the pipeline: the set of the partition of an analyzer.
@@ -103,6 +105,7 @@ type job struct {
 	det       *Detectors
 	noDetect  bool
 	self      bool // own telemetry of an otel-swissknife: not forwarded
+	borrowed  bool // see Meta.Inline
 }
 
 // maxQueued is the most bytes in the inspection queue. A decoded request
@@ -189,6 +192,7 @@ func (p *Pipeline) Handle(
 		noDetect: meta.NoDetect, self: meta.SelfTelemetry,
 	}
 	if meta.Inline {
+		j.borrowed = true
 		p.inspect(j)
 		return req, reply
 	}
@@ -313,7 +317,11 @@ func (p *Pipeline) inspect(j job) {
 			p.sink.Offer(v, j.req)
 		}
 	}
-	model.Scan(j.msg, model.NewRaw(j.msg, j.raw), fn) // the inspectors copy what they keep
+	raw := model.NewRaw(j.msg, j.raw)
+	if j.borrowed {
+		raw = model.NewBorrowedRaw(j.msg, j.raw)
+	}
+	model.Scan(j.msg, raw, fn) // the inspectors copy what they keep
 	det.done()
 	flows.Done()
 }

@@ -24,7 +24,7 @@ func TestPreTestsHideNoMatch(t *testing.T) {
 		}
 		s := strings.Repeat("z ", rand.IntN(2)) + string(b) + strings.Repeat(" 1", rand.IntN(2))
 		for _, d := range detectors {
-			if d.pre != nil && d.re.MatchString(s) && !d.pre(s) {
+			if d.pre != nil && d.re.MatchString(s) && (classesOf(s)&d.need != d.need || !d.pre(s)) {
 				t.Fatalf("%s: the test hides %q", d.kind, s)
 			}
 		}

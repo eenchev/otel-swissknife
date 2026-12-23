@@ -3,6 +3,7 @@ package capture
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -50,8 +51,8 @@ type Record struct {
 	// destination answered. Shared by all items of the request.
 	Request *flow.Request `json:"-"`
 	// A record has its item as a view (the protobuf objects) or as body (the
-	// encoded item). The live tails keep views, for a tail has few items and
-	// drops most of them soon. The captures keep bodies (packed).
+	// encoded item). The live tails keep views when they can (keepsView),
+	// for a tail has few items and drops most of them soon. The captures keep bodies (packed).
 	view *model.View
 	body *body
 	// loaded is the request of a record loaded from disk; nil for a record
@@ -87,20 +88,31 @@ type body struct {
 	maps weak.Pointer[recordMaps]
 }
 
-// packed returns the record with a body, made from its view v. The profiles
-// keep the view: the profiles of a request share one large dictionary. A
-// live tail can have r already, thus r itself does not change.
+// keepsView tells if a record can keep the objects of v. The profiles must:
+// the profiles of a request share one large dictionary, and their request is
+// never borrowed.
+func keepsView(v *model.View, tail bool) bool {
+	return v.Signal == model.Profiles || (tail && !v.Borrowed())
+}
+
+// packed returns the record with a body, made from its view v. A live tail
+// can have r already, thus r itself does not change.
 func (r *Record) packed(v *model.View) *Record {
-	if r.body != nil || r.Signal == model.Profiles {
+	if r.body != nil {
 		return r
 	}
-	b, err := v.Marshal()
-	if err != nil {
-		return r // the view can still show the item
-	}
 	p := *r
-	p.body, p.view, p.maps = &body{otlp: b}, nil, nil
+	p.view, p.maps = nil, nil
+	p.pack(v)
 	return &p
+}
+
+func (r *Record) pack(v *model.View) {
+	b, err := v.Marshal()
+	if err != nil { // the record then shows that it has no data
+		slog.Warn("a captured item does not encode", "signal", v.Signal, "err", err)
+	}
+	r.body = &body{otlp: b}
 }
 
 func (r *Record) requestJSON() json.RawMessage {
@@ -376,19 +388,16 @@ func requestKey(id uint64, received time.Time) string {
 	return fmt.Sprintf("%d/%d", id, received.UnixNano())
 }
 
-func newRecord(seq uint64, v *model.View, req *flow.Request) *Record {
-	vc := v.Copy()
+// newRecord makes a record that keeps the view or has a body.
+func newRecord(seq uint64, v *model.View, req *flow.Request, keepView bool) *Record {
 	r := &Record{
-		view:     vc,
 		Seq:      seq,
 		Captured: time.Now(),
 		Signal:   v.Signal,
-		Service:  v.Service(),
-		Name:     v.Name,
+		Service:  strings.Clone(v.Service()),
 		Type:     v.Type,
 		Error:    v.Error,
 		Request:  req,
-		maps:     &recordMaps{view: vc},
 
 		SampleRatio: 1,
 	}
@@ -400,8 +409,16 @@ func newRecord(seq uint64, v *model.View, req *flow.Request) *Record {
 	} else {
 		r.TraceID = v.TraceID()
 	}
-	if len(r.Name) > 300 {
-		r.Name = r.Name[:300] + "…"
+	if len(v.Name) > 300 {
+		r.Name = v.Name[:300] + "…"
+	} else {
+		r.Name = strings.Clone(v.Name)
+	}
+	if keepView {
+		r.view = v.Copy()
+		r.maps = &recordMaps{view: r.view}
+	} else {
+		r.pack(v)
 	}
 	return r
 }

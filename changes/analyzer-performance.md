@@ -8,6 +8,7 @@
 ### New
 
 - Analyzers process 1.4 to 1.9 times more items on the same CPU in our load test, for all four signals, and need about half of the CPU for each item ([docs/performance.md](docs/performance.md#analyzers-before-and-after)).
+- Then the analyzers got faster again: about 25% to 35% less CPU for each span, data point and log record in the same load test. They inspect the received bytes without copies ([docs/performance.md](docs/performance.md#inspection-without-copies)).
 - An analyzer uses all its CPU cores to decode and inspect the events.
 - Stored captures load more than 2 times faster and use about a third less memory in Main.
 - The proxy decodes OTLP protobuf requests faster, in all roles.

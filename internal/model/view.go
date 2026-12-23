@@ -50,11 +50,17 @@ type View struct {
 	// raw has the encoding of the item at index (nil: none).
 	raw   *Raw
 	index int
+	// service is the service of the resource, when hasService (see Scan).
+	service    string
+	hasService bool
 }
 
 // Service returns the service of the resource (see ServiceOf): by default
 // its service.name, or "" if missing.
 func (v *View) Service() string {
+	if v.hasService {
+		return v.service
+	}
 	return ServiceOf(v.Resource.GetAttributes())
 }
 
@@ -787,6 +793,13 @@ func Scan(msg proto.Message, raw *Raw, fn func(*View)) {
 	var one View
 	n := 0
 	walk(msg, func(v View) *View {
+		// All inspectors ask for the service of each item.
+		if n > 0 && v.Resource == one.Resource {
+			v.service = one.service
+		} else {
+			v.service = ServiceOf(v.Resource.GetAttributes())
+		}
+		v.hasService = true
 		one = v
 		one.raw, one.index = raw, n
 		n++

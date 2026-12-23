@@ -7,6 +7,7 @@ package pii
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -148,8 +149,9 @@ func (ss *Session) value(v *model.View, where, key, s string) {
 	if len(s) > maxScanLen {
 		s = s[:maxScanLen]
 	}
+	has := classesOf(s)
 	for _, d := range detectors {
-		if !d.pre(s) {
+		if has&d.need != d.need || !d.pre(s) {
 			continue
 		}
 		for _, m := range d.re.FindAllString(s, 4) {
@@ -172,7 +174,7 @@ func (ss *Session) add(v *model.View, kind, level, where, key, example string) {
 	}
 	s.totals[v.Signal][kind]++
 	f := s.rows.Row(id, 1, func() *Finding {
-		return &Finding{Signal: v.Signal, Kind: kind, Level: level, Where: where, Key: key, FirstSeen: now}
+		return &Finding{Signal: v.Signal, Kind: kind, Level: level, Where: where, Key: strings.Clone(key), FirstSeen: now}
 	})
 	if f == nil {
 		return

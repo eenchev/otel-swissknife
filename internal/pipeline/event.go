@@ -27,8 +27,9 @@ func (p *Pipeline) HandleEvent(ev *ingest.Event, o EventOptions) error {
 	if _, err := model.ParseSignal(string(ev.Signal)); err != nil {
 		return fmt.Errorf("event %s: %w", ev.ID, err)
 	}
-	msg := model.NewRequest(ev.Signal)
-	if err := model.Unmarshal(ev.Canonical, msg); err != nil {
+	msg, release, err := model.Borrow(ev.Signal, ev.Canonical)
+	defer release()
+	if err != nil {
 		return fmt.Errorf("event %s: %w", ev.ID, err)
 	}
 	headers := make(map[string][]string, len(ev.Headers))

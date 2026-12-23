@@ -14,6 +14,7 @@ import (
 func feed(t *Tracker, msg proto.Message) {
 	s := t.Begin()
 	model.Walk(msg, s.Item)
+	s.Done()
 }
 
 func TestExplodingAttribute(t *testing.T) {

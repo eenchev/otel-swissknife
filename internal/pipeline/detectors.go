@@ -159,7 +159,11 @@ func (s *detecting) item(v *model.View) {
 }
 
 func (s *detecting) done() {
-	if s == nil || s.seriesOnly {
+	if s == nil {
+		return
+	}
+	s.card.Done()
+	if s.seriesOnly {
 		return
 	}
 	s.chk.Done()

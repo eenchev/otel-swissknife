@@ -347,10 +347,10 @@ func (m *Manager) Offer(v *model.View, req *flow.Request) {
 			continue
 		}
 		if rec == nil {
-			rec = newRecord(m.seq.Add(1), v, req)
+			rec = newRecord(m.seq.Add(1), v, req, keepsView(v, s.tail))
 			rec.origin = m.origin
 		}
-		if !s.tail {
+		if !keepsView(v, s.tail) {
 			rec = rec.packed(v)
 		}
 		if r := c.sampler.ratio(); r < 1 {

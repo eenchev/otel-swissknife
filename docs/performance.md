@@ -32,6 +32,7 @@ The `bench` job of CI runs the same command on each pull request. The job fails 
 | `internal/archive` `BenchmarkCommit` | The same on a store that takes 30 ms for each call, for events of 1 KiB, 100 KiB and 2.5 MiB and 1, 4 and 16 partitions |
 | `internal/findstore` `BenchmarkCommit` | One commit of the findings of a partition at its full share of the caps |
 | `internal/model` `BenchmarkUnmarshal` | The decode of a request with 500 spans, with the fast decoder and with the protobuf library |
+| `internal/parity` `BenchmarkInspect` | The work of an analyzer for one request with 500 items, from its bytes to the findings. `OSK_BENCH_CAPTURE=1` also captures each item |
 | `internal/capture` `BenchmarkFind` | The item list of a capture of 50,000 spans: the newest page, a text search, errors only |
 
 To compare two versions of the shared storage, run these commands on the same machine, before and after the change:
@@ -167,10 +168,31 @@ What changed:
 - **A faster decoder.** The proxy decodes traces, metrics and logs with its own code. The protobuf library decodes the requests that this code does not know, for example with new fields.
 - **All cores.** An analyzer decoded the events one after the other. Now it decodes and inspects one event for each CPU core at the same time.
 
+### Inspection without copies
+
+After these changes, the largest part of the inspection was the decoding: an analyzer made new objects and copied each string of each item, looked at them, and then removed them. Now the objects point into the received bytes, and the analyzer uses their memory again for the next request. An inspection copies only what it keeps: a new name, a new attribute value, a finding or a captured item. A test sends 400 requests with each kind of problem, and compares the results with the ones of normal objects.
+
+These runs are later than the table above and used the same workload, one run for each line:
+
+| Signal | Version | Items/s processed | CPU of the analyzers for each item | Memory that an analyzer allocates | Backlog empty after |
+|---|---|---|---|---|---|
+| Spans | Before | 94,012 | 9.3 µs | 246 MiB/s | 41 s |
+| | After | 110,032 | 7.0 µs | 155 MiB/s | 45 s |
+| Data points | Before | 78,219 | 8.8 µs | 132 MiB/s | 122 s |
+| | After | 121,518 | 5.6 µs | 104 MiB/s | 48 s |
+| Log records | Before | 102,488 | 7.5 µs | 189 MiB/s | 85 s |
+| | After | 115,720 | 5.7 µs | 134 MiB/s | 51 s |
+| Profile samples | Before | 215,350 | 2.9 µs | 110 MiB/s | 6 s |
+| | After | 211,756 | 2.8 µs | 105 MiB/s | 7 s |
+
+The computer was slower than for the table above: compare only the two versions. `BenchmarkInspect` measures the inspection alone, with one core and without captures: 4.2 µs before and 2.7 µs after for a span, 3.6 and 1.9 µs for a data point, 2.9 and 1.8 µs for a log record. A profile did not change: the protobuf library decodes it, and its items share one large dictionary.
+
+What else changed: the search for personal data looks one time at the bytes of a value, and then runs only the detectors that can match. The cardinality counts the resource attributes of data points together, and the duplicate detector uses fewer maps.
+
 ## What limits it now
 
 - **Captures on Main.** Main reads the newest items of all analyzers together ([limit of a capture](cluster.md#limit-of-a-capture)). One refresh of a capture of 20,000 items, after each analyzer saved 5,000 new items (`BenchmarkRefresh` in `internal/capture`), took 30 ms with 2 analyzers, 57 ms with 8 and 142 ms with 24. When Main decoded the items of all analyzers, it took 38, 129 and 421 ms.
-- **The analyzers.** Ingestion is still faster than the processing: the ingestors took 145,000 to 190,000 spans, data points or log records each second with one core, and Main and two analyzers processed 95,000 to 110,000 with one core. The backlog is safe in the storage, but it must be empty before the end of `retention.max_age`. An analyzer uses 6 to 8 µs of CPU for each item, or 2.5 µs for each profile sample. Give the analyzers more cores than the ingestors, watch the backlog on the Cluster page, and add analyzers.
+- **The analyzers.** Ingestion is still faster than the processing: the ingestors took 145,000 to 190,000 spans, data points or log records each second with one core, and Main and two analyzers processed 110,000 to 120,000 with one core. The backlog is safe in the storage, but it must be empty before the end of `retention.max_age`. An analyzer uses 6 to 7 µs of CPU for each item, or 3 µs for each profile sample. Give the analyzers more cores than the ingestors, watch the backlog on the Cluster page, and add analyzers.
 - **The storage latency.** A commit is two calls, one after the other: the data, then the manifest. With 15 ms for each call, no answer is faster than about 30 ms. This order is the durability guarantee.
 - **The CPU of the ingestor.** With batches of 500 spans, it uses about 2 µs for each span. Most of it decodes the protobuf data.
 - **The partitions.** A partition commits its segments in order. In `BenchmarkCommit` with 30 ms for each call, 1 partition gives about 250 MB/s, 4 give 1,000 MB/s, and 16 give 1,100 to 1,300 MB/s, where the 4 cores are the limit. These are bytes before compression. The rate of an ingestor thus grows with the partitions until the CPU is full.

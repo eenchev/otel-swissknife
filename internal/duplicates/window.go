@@ -6,6 +6,7 @@ import "sync"
 type stamp struct {
 	at int64 // unix nanoseconds
 	by *Detector
+	in uint64 // the request, see window.requests
 }
 
 type seen struct {
@@ -19,6 +20,8 @@ type window struct {
 	keys  map[uint64]stamp
 	queue []seen // keys in arrival order, from head
 	head  int
+	// requests counts the requests, to tell the items of one from others.
+	requests uint64
 	// held counts the keys of each detector.
 	held map[*Detector]int
 	// ex has the keys of other processes; nil without an exchange.

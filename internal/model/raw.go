@@ -14,7 +14,9 @@ type Raw struct {
 	msg   proto.Message
 	b     []byte
 	split bool
-	items []rawItem // nil: the items must be encoded again
+	// borrowed: msg is from Borrow.
+	borrowed bool
+	items    []rawItem // nil: the items must be encoded again
 }
 
 // rawItem is the encoding of an item, as field num of its innermost group.
@@ -55,6 +57,9 @@ func NewRaw(msg proto.Message, b []byte) *Raw {
 	}
 	return &Raw{msg: msg, b: b}
 }
+
+// NewBorrowedRaw is NewRaw for a request from Borrow.
+func NewBorrowedRaw(msg proto.Message, b []byte) *Raw { return &Raw{msg: msg, b: b, borrowed: true} }
 
 // item returns the encoded item i, or false when it must be encoded again.
 func (r *Raw) item(sig Signal, i int) (rawItem, bool) {
@@ -149,6 +154,10 @@ func (v *View) Marshal() ([]byte, error) {
 	}
 	return proto.Marshal(BuildRequest(v.Signal, []*View{v}))
 }
+
+// Borrowed tells that the objects of the view are used again after the
+// request (see Borrow): they cannot be kept.
+func (v *View) Borrowed() bool { return v.raw != nil && v.raw.borrowed }
 
 // Copy returns a copy of the view that does not keep the encoding of the
 // whole request in memory.

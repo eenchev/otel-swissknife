@@ -8,6 +8,7 @@ package checks
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -267,7 +268,7 @@ func (s *Session) addIssue(v *model.View, h hit) {
 	c.hits[v.Signal][h.rule]++
 	is := c.issues.Row(key, 1, func() *Issue {
 		return &Issue{
-			Signal: v.Signal, Rule: h.rule, Level: Level(h.rule), Where: h.where, Subject: h.subject,
+			Signal: v.Signal, Rule: h.rule, Level: Level(h.rule), Where: h.where, Subject: strings.Clone(h.subject),
 			Detail: h.detail, FirstSeen: now,
 		}
 	})
@@ -278,7 +279,7 @@ func (s *Session) addIssue(v *model.View, h hit) {
 	is.Max = max(is.Max, h.size)
 	is.Cause = h.cause
 	is.LastSeen = now
-	is.Example = v.Name
+	findings.Keep(&is.Example, v.Name)
 	is.Services = findings.AddService(is.Services, v.Service())
 }
 

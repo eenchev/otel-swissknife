@@ -4,6 +4,7 @@ import (
 	"math"
 	"sync"
 	"unicode/utf8"
+	"unsafe"
 
 	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	colmetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
@@ -28,6 +29,9 @@ type decoder struct {
 	// keys are the attribute keys of the last requests: each key is in
 	// memory once.
 	keys map[string]string
+	mem  memory
+	// alias makes the strings and ids point into the request bytes.
+	alias bool
 }
 
 const (
@@ -43,21 +47,55 @@ var decoders = sync.Pool{New: func() any { return &decoder{keys: map[string]stri
 func fastUnmarshal(raw []byte, msg proto.Message) bool {
 	d := decoders.Get().(*decoder) //nolint:forcetypeassert // the pool has only decoders
 	defer decoders.Put(d)
+	return d.decode(raw, msg)
+}
+
+func (d *decoder) decode(raw []byte, msg proto.Message) bool {
 	d.odd, d.depth = false, 0
 	if len(d.keys) > maxKeys {
 		clear(d.keys)
 	}
 	switch m := msg.(type) {
 	case *coltracepb.ExportTraceServiceRequest:
-		m.ResourceSpans = list(d, raw, 1, d.resourceSpans)
+		m.ResourceSpans = list(d, &d.mem.resSpans, raw, 1, d.resourceSpans)
 	case *collogspb.ExportLogsServiceRequest:
-		m.ResourceLogs = list(d, raw, 1, d.resourceLogs)
+		m.ResourceLogs = list(d, &d.mem.resLogs, raw, 1, d.resourceLogs)
 	case *colmetricspb.ExportMetricsServiceRequest:
-		m.ResourceMetrics = list(d, raw, 1, d.resourceMetrics)
+		m.ResourceMetrics = list(d, &d.mem.resMetrics, raw, 1, d.resourceMetrics)
 	default:
 		return false
 	}
 	return !d.odd
+}
+
+// borrowers are the decoders of Borrow: they use their memory again.
+var borrowers = sync.Pool{New: func() any {
+	d := &decoder{alias: true}
+	for _, s := range d.mem.all() {
+		s.setReuse()
+	}
+	return d
+}}
+
+// Borrow is Unmarshal into a new request without copies: the request has
+// its strings in raw and its objects in memory that a later Borrow uses
+// again. Both are valid until release: who keeps a part of the request
+// longer must copy it (strings.Clone).
+func Borrow(sig Signal, raw []byte) (msg proto.Message, release func(), err error) {
+	msg = NewRequest(sig)
+	d := borrowers.Get().(*decoder) //nolint:forcetypeassert // the pool has only decoders
+	release = func() {
+		for _, s := range d.mem.all() {
+			s.reset()
+		}
+		borrowers.Put(d)
+	}
+	if d.decode(raw, msg) {
+		return msg, release, nil
+	}
+	release()
+	msg = NewRequest(sig)
+	return msg, func() {}, Unmarshal(raw, msg)
 }
 
 // The wire types as the low bits of a tag: tag == 5<<3|fixed64 is field 5
@@ -128,7 +166,15 @@ func (c *cursor) str() string {
 	if !utf8.Valid(c.s) {
 		c.d.odd = true
 	}
-	return string(c.s)
+	return c.d.text(c.s)
+}
+
+// text is b as a string.
+func (d *decoder) text(b []byte) string {
+	if d.alias {
+		return unsafe.String(unsafe.SliceData(b), len(b)) //nolint:gosec // Borrow tells how long it is valid
+	}
+	return string(b)
 }
 
 func (c *cursor) float() float64 { return math.Float64frombits(c.v) }
@@ -155,19 +201,52 @@ func set[T any](d *decoder, p **T, v *T) {
 	*p = v
 }
 
-// count returns how many fields of b have the tag.
-func (d *decoder) count(b []byte, tag uint64) (n int) {
-	for c := d.read(b); c.next(); {
-		if c.tag == tag {
-			n++
+// shortField is the size of the first field of b, when it is bytes with a
+// length below 128 or a fixed64, and has a number below 16; else 0. Most
+// fields are so.
+func shortField(b []byte) int {
+	if len(b) < 2 || b[0] >= 0x80 {
+		return 0
+	}
+	n := 0
+	switch uint64(b[0] & 7) {
+	case bytesT:
+		if b[1] < 0x80 {
+			n = 2 + int(b[1])
 		}
+	case fixed64:
+		n = 9
+	}
+	if n > len(b) || b[0] < 8 {
+		return 0
 	}
 	return n
 }
 
+// count returns how many fields of b have the tag.
+func (d *decoder) count(b []byte, tag uint64) (n int) {
+	c := d.read(b)
+	for {
+		size := shortField(c.b)
+		if size == 0 {
+			if !c.next() {
+				return n
+			}
+			if c.tag == tag {
+				n++
+			}
+			continue
+		}
+		if uint64(c.b[0]) == tag {
+			n++
+		}
+		c.b = c.b[size:]
+	}
+}
+
 // list decodes a message that has only the repeated message field num.
-func list[T any](d *decoder, b []byte, num uint64, fn func([]byte) *T) []*T {
-	out := repeated[T](d, b, num)
+func list[T any](d *decoder, m *msgs[T], b []byte, num uint64, fn func([]byte) *T) []*T {
+	out := repeated(d, m, b, num)
 	for c := d.read(b); c.next(); {
 		if c.tag != num<<3|bytesT {
 			d.odd = true
@@ -179,17 +258,17 @@ func list[T any](d *decoder, b []byte, num uint64, fn func([]byte) *T) []*T {
 }
 
 // repeated returns an empty slice with room for the fields num of b.
-func repeated[T any](d *decoder, b []byte, num uint64) []*T {
-	if n := d.count(b, num<<3|bytesT); n > 0 {
-		return make([]*T, 0, n)
-	}
-	return nil
+func repeated[T any](d *decoder, m *msgs[T], b []byte, num uint64) []*T {
+	return m.list(d.count(b, num<<3|bytesT))
 }
 
 // ids has the ids of one item in one allocation.
 type ids []byte
 
-func (i *ids) add(b []byte) []byte {
+func (i *ids) add(d *decoder, b []byte) []byte {
+	if d.alias {
+		return b[:len(b):len(b)]
+	}
 	if len(*i)+len(b) > cap(*i) {
 		*i = make(ids, 0, max(32, len(b)))
 	}
@@ -199,7 +278,7 @@ func (i *ids) add(b []byte) []byte {
 }
 
 func (d *decoder) resource(b []byte) *resourcepb.Resource {
-	r := &resourcepb.Resource{}
+	r := d.mem.resources.one()
 	kvs := d.attrs(b, 1)
 	for c := d.read(b); c.next(); {
 		switch c.tag {
@@ -218,7 +297,7 @@ func (d *decoder) resource(b []byte) *resourcepb.Resource {
 }
 
 func (d *decoder) scope(b []byte) *commonpb.InstrumentationScope {
-	s := &commonpb.InstrumentationScope{}
+	s := d.mem.scopes.one()
 	kvs := d.attrs(b, 3)
 	for c := d.read(b); c.next(); {
 		switch c.tag {
@@ -257,7 +336,7 @@ func (d *decoder) attrs(b []byte, num uint64) attrs {
 	if n == 0 {
 		return attrs{}
 	}
-	return attrs{list: make([]*commonpb.KeyValue, 0, n), mem: make([]attr, n)}
+	return attrs{list: d.mem.kvs.run(n)[:0], mem: d.mem.attrs.run(n)}
 }
 
 // add decodes the attribute at c.
@@ -278,8 +357,11 @@ func (as *attrs) add(c *cursor) {
 	}
 }
 
-// key returns the one copy of an attribute key.
+// key returns the one copy of an attribute key, or an alias.
 func (d *decoder) key(c *cursor) string {
+	if d.alias {
+		return c.str()
+	}
 	if k, ok := d.keys[string(c.s)]; ok {
 		return k
 	}
@@ -291,12 +373,9 @@ func (d *decoder) key(c *cursor) string {
 }
 
 func (d *decoder) anyValue(b []byte) *commonpb.AnyValue {
-	v := &struct {
-		any commonpb.AnyValue
-		str commonpb.AnyValue_StringValue
-	}{}
-	d.value(b, &v.any, &v.str)
-	return &v.any
+	v := d.mem.values.one()
+	d.value(b, v, nil)
+	return v
 }
 
 // value decodes b into the empty v; str is the memory of a string value.
@@ -313,16 +392,26 @@ func (d *decoder) value(b []byte, v *commonpb.AnyValue, str *commonpb.AnyValue_S
 		}
 		switch c.tag {
 		case 1<<3 | bytesT:
+			if str == nil {
+				str = d.mem.strs.one()
+			}
 			str.StringValue = c.str()
 			v.Value = str
 		case 2<<3 | varint:
-			v.Value = &commonpb.AnyValue_BoolValue{BoolValue: c.v != 0}
+			x := d.mem.bools.one()
+			x.BoolValue = c.v != 0
+			v.Value = x
 		case 3<<3 | varint:
-			v.Value = &commonpb.AnyValue_IntValue{IntValue: c.i64()}
+			x := d.mem.ints.one()
+			x.IntValue = c.i64()
+			v.Value = x
 		case 4<<3 | fixed64:
-			v.Value = &commonpb.AnyValue_DoubleValue{DoubleValue: c.float()}
+			x := d.mem.doubles.one()
+			x.DoubleValue = c.float()
+			v.Value = x
 		case 5<<3 | bytesT:
-			v.Value = &commonpb.AnyValue_ArrayValue{ArrayValue: &commonpb.ArrayValue{Values: list(d, c.s, 1, d.anyValue)}}
+			values := list(d, &d.mem.values, c.s, 1, d.anyValue)
+			v.Value = &commonpb.AnyValue_ArrayValue{ArrayValue: &commonpb.ArrayValue{Values: values}}
 		case 6<<3 | bytesT:
 			v.Value = &commonpb.AnyValue_KvlistValue{KvlistValue: d.kvList(c.s)}
 		case 7<<3 | bytesT:
@@ -364,7 +453,8 @@ func (d *decoder) container(b []byte, schemaURL *string, head, child func([]byte
 }
 
 func (d *decoder) resourceSpans(b []byte) *tracepb.ResourceSpans {
-	r := &tracepb.ResourceSpans{ScopeSpans: repeated[tracepb.ScopeSpans](d, b, 2)}
+	r := d.mem.resSpans.one()
+	r.ScopeSpans = repeated(d, &d.mem.scopeSpans, b, 2)
 	d.container(b, &r.SchemaUrl,
 		func(b []byte) { set(d, &r.Resource, d.resource(b)) },
 		func(b []byte) { r.ScopeSpans = append(r.ScopeSpans, d.scopeSpans(b)) })
@@ -372,7 +462,8 @@ func (d *decoder) resourceSpans(b []byte) *tracepb.ResourceSpans {
 }
 
 func (d *decoder) scopeSpans(b []byte) *tracepb.ScopeSpans {
-	s := &tracepb.ScopeSpans{Spans: repeated[tracepb.Span](d, b, 2)}
+	s := d.mem.scopeSpans.one()
+	s.Spans = repeated(d, &d.mem.spans, b, 2)
 	d.container(b, &s.SchemaUrl,
 		func(b []byte) { set(d, &s.Scope, d.scope(b)) },
 		func(b []byte) { s.Spans = append(s.Spans, d.span(b)) })
@@ -380,17 +471,17 @@ func (d *decoder) scopeSpans(b []byte) *tracepb.ScopeSpans {
 }
 
 func (d *decoder) span(b []byte) *tracepb.Span {
-	s := &tracepb.Span{}
+	s := d.mem.spans.one()
 	kvs := d.attrs(b, 9)
 	var mem ids
 	for c := d.read(b); c.next(); {
 		switch c.tag {
 		case 1<<3 | bytesT:
-			s.TraceId = mem.add(c.s)
+			s.TraceId = mem.add(d, c.s)
 		case 2<<3 | bytesT:
-			s.SpanId = mem.add(c.s)
+			s.SpanId = mem.add(d, c.s)
 		case 4<<3 | bytesT:
-			s.ParentSpanId = mem.add(c.s)
+			s.ParentSpanId = mem.add(d, c.s)
 		case 5<<3 | bytesT:
 			s.Name = c.str()
 		case 6<<3 | varint:
@@ -434,7 +525,7 @@ func (d *decoder) spanRest(c *cursor, s *tracepb.Span) {
 }
 
 func (d *decoder) spanEvent(b []byte) *tracepb.Span_Event {
-	e := &tracepb.Span_Event{}
+	e := d.mem.events.one()
 	kvs := d.attrs(b, 3)
 	for c := d.read(b); c.next(); {
 		switch c.tag {
@@ -455,7 +546,7 @@ func (d *decoder) spanEvent(b []byte) *tracepb.Span_Event {
 }
 
 func (d *decoder) status(b []byte) *tracepb.Status {
-	s := &tracepb.Status{}
+	s := d.mem.status.one()
 	for c := d.read(b); c.next(); {
 		switch c.tag {
 		case 2<<3 | bytesT:
@@ -470,7 +561,8 @@ func (d *decoder) status(b []byte) *tracepb.Status {
 }
 
 func (d *decoder) resourceLogs(b []byte) *logspb.ResourceLogs {
-	r := &logspb.ResourceLogs{ScopeLogs: repeated[logspb.ScopeLogs](d, b, 2)}
+	r := d.mem.resLogs.one()
+	r.ScopeLogs = repeated(d, &d.mem.scopeLogs, b, 2)
 	d.container(b, &r.SchemaUrl,
 		func(b []byte) { set(d, &r.Resource, d.resource(b)) },
 		func(b []byte) { r.ScopeLogs = append(r.ScopeLogs, d.scopeLogs(b)) })
@@ -478,7 +570,8 @@ func (d *decoder) resourceLogs(b []byte) *logspb.ResourceLogs {
 }
 
 func (d *decoder) scopeLogs(b []byte) *logspb.ScopeLogs {
-	s := &logspb.ScopeLogs{LogRecords: repeated[logspb.LogRecord](d, b, 2)}
+	s := d.mem.scopeLogs.one()
+	s.LogRecords = repeated(d, &d.mem.logs, b, 2)
 	d.container(b, &s.SchemaUrl,
 		func(b []byte) { set(d, &s.Scope, d.scope(b)) },
 		func(b []byte) { s.LogRecords = append(s.LogRecords, d.logRecord(b)) })
@@ -486,7 +579,7 @@ func (d *decoder) scopeLogs(b []byte) *logspb.ScopeLogs {
 }
 
 func (d *decoder) logRecord(b []byte) *logspb.LogRecord {
-	l := &logspb.LogRecord{}
+	l := d.mem.logs.one()
 	kvs := d.attrs(b, 6)
 	var mem ids
 	for c := d.read(b); c.next(); {
@@ -506,9 +599,9 @@ func (d *decoder) logRecord(b []byte) *logspb.LogRecord {
 		case 8<<3 | fixed32:
 			l.Flags = c.u32()
 		case 9<<3 | bytesT:
-			l.TraceId = mem.add(c.s)
+			l.TraceId = mem.add(d, c.s)
 		case 10<<3 | bytesT:
-			l.SpanId = mem.add(c.s)
+			l.SpanId = mem.add(d, c.s)
 		case 11<<3 | fixed64:
 			l.ObservedTimeUnixNano = c.v
 		case 12<<3 | bytesT:

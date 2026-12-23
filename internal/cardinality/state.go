@@ -51,7 +51,7 @@ func (t *Tracker) State() State {
 		}
 		for id, k := range m.keys {
 			ms.Keys = append(ms.Keys, KeyState{
-				Key: id.name, Resource: id.resource, Values: maps.Clone(k.values), Capped: k.capped,
+				Key: id.name, Resource: id.resource, Values: k.values.Map(), Capped: k.capped,
 			})
 		}
 		st.Metrics[name] = ms
@@ -81,7 +81,7 @@ func (t *Tracker) Restore(st State) {
 		}
 		m.seriesCapped = m.seriesCapped || n > maxSeries
 		for _, k := range ms.Keys[:min(len(ms.Keys), maxKeys)] {
-			m.keys[keyID{k.Key, k.Resource}] = &keyStat{values: maps.Clone(k.Values), capped: k.Capped}
+			m.keys[keyID{k.Key, k.Resource}] = &keyStat{values: findings.CountsOf(k.Values), capped: k.Capped}
 		}
 		t.metrics[name] = m
 	}

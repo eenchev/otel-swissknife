@@ -8,7 +8,8 @@ import (
 )
 
 func (d *decoder) resourceMetrics(b []byte) *metricspb.ResourceMetrics {
-	r := &metricspb.ResourceMetrics{ScopeMetrics: repeated[metricspb.ScopeMetrics](d, b, 2)}
+	r := d.mem.resMetrics.one()
+	r.ScopeMetrics = repeated(d, &d.mem.scopeMetrics, b, 2)
 	d.container(b, &r.SchemaUrl,
 		func(b []byte) { set(d, &r.Resource, d.resource(b)) },
 		func(b []byte) { r.ScopeMetrics = append(r.ScopeMetrics, d.scopeMetrics(b)) })
@@ -16,7 +17,8 @@ func (d *decoder) resourceMetrics(b []byte) *metricspb.ResourceMetrics {
 }
 
 func (d *decoder) scopeMetrics(b []byte) *metricspb.ScopeMetrics {
-	s := &metricspb.ScopeMetrics{Metrics: repeated[metricspb.Metric](d, b, 2)}
+	s := d.mem.scopeMetrics.one()
+	s.Metrics = repeated(d, &d.mem.metrics, b, 2)
 	d.container(b, &s.SchemaUrl,
 		func(b []byte) { set(d, &s.Scope, d.scope(b)) },
 		func(b []byte) { s.Metrics = append(s.Metrics, d.metric(b)) })
@@ -24,7 +26,7 @@ func (d *decoder) scopeMetrics(b []byte) *metricspb.ScopeMetrics {
 }
 
 func (d *decoder) metric(b []byte) *metricspb.Metric {
-	m := &metricspb.Metric{}
+	m := d.mem.metrics.one()
 	kvs := d.attrs(b, 12)
 	for c := d.read(b); c.next(); {
 		switch c.tag {
@@ -51,7 +53,7 @@ func (d *decoder) metric(b []byte) *metricspb.Metric {
 func (d *decoder) metricData(c *cursor, m *metricspb.Metric) {
 	switch c.tag {
 	case 5<<3 | bytesT:
-		m.Data = &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: list(d, c.s, 1, d.numberPoint)}}
+		m.Data = &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: list(d, &d.mem.numbers, c.s, 1, d.numberPoint)}}
 	case 7<<3 | bytesT:
 		m.Data = &metricspb.Metric_Sum{Sum: d.sum(c.s)}
 	case 9<<3 | bytesT:
@@ -68,7 +70,7 @@ func (d *decoder) metricData(c *cursor, m *metricspb.Metric) {
 }
 
 func (d *decoder) sum(b []byte) *metricspb.Sum {
-	s := &metricspb.Sum{DataPoints: repeated[metricspb.NumberDataPoint](d, b, 1)}
+	s := &metricspb.Sum{DataPoints: repeated(d, &d.mem.numbers, b, 1)}
 	for c := d.read(b); c.next(); {
 		switch c.tag {
 		case 1<<3 | bytesT:
@@ -85,7 +87,7 @@ func (d *decoder) sum(b []byte) *metricspb.Sum {
 }
 
 func (d *decoder) histogram(b []byte) *metricspb.Histogram {
-	h := &metricspb.Histogram{DataPoints: repeated[metricspb.HistogramDataPoint](d, b, 1)}
+	h := &metricspb.Histogram{DataPoints: repeated(d, &d.mem.hists, b, 1)}
 	for c := d.read(b); c.next(); {
 		switch c.tag {
 		case 1<<3 | bytesT:
@@ -100,7 +102,7 @@ func (d *decoder) histogram(b []byte) *metricspb.Histogram {
 }
 
 func (d *decoder) numberPoint(b []byte) *metricspb.NumberDataPoint {
-	p := &metricspb.NumberDataPoint{}
+	p := d.mem.numbers.one()
 	kvs := d.attrs(b, 7)
 	for c := d.read(b); c.next(); {
 		switch c.tag {
@@ -109,11 +111,15 @@ func (d *decoder) numberPoint(b []byte) *metricspb.NumberDataPoint {
 		case 3<<3 | fixed64:
 			p.TimeUnixNano = c.v
 		case 4<<3 | fixed64: // the last value counts
-			p.Value = &metricspb.NumberDataPoint_AsDouble{AsDouble: c.float()}
+			x := d.mem.asDoubles.one()
+			x.AsDouble = c.float()
+			p.Value = x
 		case 5<<3 | bytesT:
 			p.Exemplars = append(p.Exemplars, slow(d, c.s, &metricspb.Exemplar{}))
 		case 6<<3 | fixed64:
-			p.Value = &metricspb.NumberDataPoint_AsInt{AsInt: c.i64()}
+			x := d.mem.asInts.one()
+			x.AsInt = c.i64()
+			p.Value = x
 		case 7<<3 | bytesT:
 			kvs.add(&c)
 		case 8<<3 | varint:
@@ -127,7 +133,7 @@ func (d *decoder) numberPoint(b []byte) *metricspb.NumberDataPoint {
 }
 
 func (d *decoder) histogramPoint(b []byte) *metricspb.HistogramDataPoint {
-	p := &metricspb.HistogramDataPoint{}
+	p := d.mem.hists.one()
 	kvs := d.attrs(b, 9)
 	for c := d.read(b); c.next(); {
 		switch c.tag {
@@ -140,9 +146,9 @@ func (d *decoder) histogramPoint(b []byte) *metricspb.HistogramDataPoint {
 		case 5<<3 | fixed64:
 			p.Sum = c.optional()
 		case 6<<3 | bytesT:
-			p.BucketCounts = packed(d, p.BucketCounts, c.s, func(v uint64) uint64 { return v })
+			p.BucketCounts = packed(d, &d.mem.uints, p.BucketCounts, c.s, func(v uint64) uint64 { return v })
 		case 7<<3 | bytesT:
-			p.ExplicitBounds = packed(d, p.ExplicitBounds, c.s, math.Float64frombits)
+			p.ExplicitBounds = packed(d, &d.mem.floats, p.ExplicitBounds, c.s, math.Float64frombits)
 		case 8<<3 | bytesT:
 			p.Exemplars = append(p.Exemplars, slow(d, c.s, &metricspb.Exemplar{}))
 		case 9<<3 | bytesT:
@@ -162,18 +168,19 @@ func (d *decoder) histogramPoint(b []byte) *metricspb.HistogramDataPoint {
 }
 
 func (c *cursor) optional() *float64 {
-	v := c.float()
-	return &v
+	v := c.d.mem.floats.one()
+	*v = c.float()
+	return v
 }
 
 // packed adds the fixed64 values in b to out.
-func packed[T any](d *decoder, out []T, b []byte, conv func(uint64) T) []T {
+func packed[T any](d *decoder, m *slab[T], out []T, b []byte, conv func(uint64) T) []T {
 	if len(b)%8 != 0 {
 		d.odd = true
 		return out
 	}
 	if out == nil && len(b) > 0 {
-		out = make([]T, 0, len(b)/8)
+		out = m.run(len(b) / 8)[:0]
 	}
 	for ; len(b) > 0; b = b[8:] {
 		out = append(out, conv(binary.LittleEndian.Uint64(b)))
