@@ -69,7 +69,7 @@ func IngestFamilies(w *archive.WriterStats) []*Family {
 		},
 		{
 			"otel_swissknife_ingest_archive_failures_total",
-			"Segments that the writer could not commit (the clients got a retryable error).",
+			"Events of segments that the writer could not commit (the clients got a retryable error).",
 			w.Failed.Load(),
 		},
 	}

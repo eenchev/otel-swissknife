@@ -128,7 +128,7 @@ func receivedFamilies(sums map[model.Signal]stats.Summary) []*Family {
 	}
 	rej := &Family{
 		Name: "otel_swissknife_rejected_requests_total", Counter: true,
-		Help: "Requests that the proxy refused, by signal and reason (decode, too_large, unauthenticated).",
+		Help: "Requests that the proxy refused, by signal and reason (decode, too_large, unauthenticated, ingest).",
 	}
 	for _, sig := range model.AllSignals {
 		sum := sums[sig]

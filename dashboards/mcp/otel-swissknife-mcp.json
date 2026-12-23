@@ -45,7 +45,16 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "none"
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
         },
         "overrides": []
       },
@@ -87,7 +96,16 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps"
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
         },
         "overrides": []
       },
@@ -129,7 +147,21 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit"
+          "unit": "percentunit",
+          "noValue": "No calls",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1e-06
+              }
+            ]
+          }
         },
         "overrides": []
       },
@@ -149,7 +181,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(rate(otel_swissknife_mcp_tool_calls_total{result!=\"ok\", job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) / sum(rate(otel_swissknife_mcp_tool_calls_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "(sum(rate(otel_swissknife_mcp_tool_calls_total{job=~\"$job\", instance=~\"$instance\", result!=\"ok\"}[$__rate_interval])) or vector(0)) / sum(rate(otel_swissknife_mcp_tool_calls_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "__auto"
         }
       ],
@@ -164,14 +196,27 @@
     {
       "type": "stat",
       "title": "Refused requests",
-      "description": "Requests without a valid bearer token, per second.",
+      "description": "Requests without valid credentials (token or password), or after too many wrong passwords, per second.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps"
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1e-06
+              }
+            ]
+          }
         },
         "overrides": []
       },
@@ -295,8 +340,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Call duration p95 by tool",
-      "description": "The 95th percentile of the duration of a tool call, from the histogram. Most of it is the call to the proxy API.",
+      "title": "Call duration",
+      "description": "The 95th percentile of each tool, and the median and the mean of all tools. Most of it is the call to the proxy API.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -359,7 +404,7 @@
     {
       "type": "timeseries",
       "title": "Refused requests by instance",
-      "description": "Requests without a valid bearer token. A rise can be a client with an old token, or a scan.",
+      "description": "Requests without valid credentials (token or password), or after too many wrong passwords. A rise can be a client with an old token, or a scan.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -506,7 +551,7 @@
         {
           "type": "timeseries",
           "title": "Goroutines",
-          "description": "Goroutines of the proxy. A steady rise can be a leak.",
+          "description": "Goroutines of the MCP server. A steady rise can be a leak.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -623,7 +668,7 @@
         {
           "type": "timeseries",
           "title": "CPU",
-          "description": "CPU seconds per second that the Go runtime used.",
+          "description": "CPU cores that the process uses (CPU seconds per second).",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -667,15 +712,15 @@
         },
         {
           "type": "timeseries",
-          "title": "Allocations and GC",
-          "description": "Heap bytes allocated per second, and GC cycles per second.",
+          "title": "Allocations",
+          "description": "Heap bytes allocated per second.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
           "fieldConfig": {
             "defaults": {
-              "unit": "short",
+              "unit": "Bps",
               "custom": {
                 "fillOpacity": 10
               }
@@ -699,16 +744,7 @@
                 "uid": "${datasource}"
               },
               "expr": "sum by (instance) (rate(go_memstats_alloc_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "bytes/s {{instance}}"
-            },
-            {
-              "refId": "B",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "expr": "sum by (instance) (rate(go_gc_cycles_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "GC/s {{instance}}"
+              "legendFormat": "{{instance}}"
             }
           ],
           "gridPos": {
@@ -718,6 +754,51 @@
             "y": 38
           },
           "id": 16
+        },
+        {
+          "type": "timeseries",
+          "title": "GC cycles",
+          "description": "Garbage collection cycles per second.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ops",
+              "custom": {
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum by (instance) (rate(go_gc_cycles_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "{{instance}}"
+            }
+          ],
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 38
+          },
+          "id": 18
         },
         {
           "type": "timeseries",
@@ -759,7 +840,7 @@
           "gridPos": {
             "h": 8,
             "w": 8,
-            "x": 8,
+            "x": 16,
             "y": 38
           },
           "id": 17
@@ -795,7 +876,6 @@
         "refresh": 2,
         "includeAll": true,
         "multi": true,
-        "allValue": ".*",
         "current": {
           "selected": true,
           "text": [
@@ -825,7 +905,6 @@
         "refresh": 2,
         "includeAll": true,
         "multi": true,
-        "allValue": ".*",
         "current": {
           "selected": true,
           "text": [

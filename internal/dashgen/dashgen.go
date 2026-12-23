@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,8 +26,7 @@ var source []byte
 type Dashboard struct {
 	// Path is the file under dashboards/.
 	Path string
-	// Role is the runtime role; empty for the standalone dashboard, which
-	// shows all processes.
+	// Role is the runtime role: the dashboard shows only its processes.
 	Role  string
 	UID   string
 	Title string
@@ -38,21 +38,22 @@ type Dashboard struct {
 // Dashboards are the dashboards that Generate makes.
 var Dashboards = []Dashboard{
 	{
-		Path: "standalone/otel-swissknife.json", UID: "otel-swissknife", Title: "OTEL SwissKnife",
+		Path: "standalone/otel-swissknife.json", Role: config.RoleStandalone, UID: "otel-swissknife",
+		Title:  "OTEL SwissKnife",
 		Groups: config.GroupsOf(config.RoleStandalone),
 	},
 	{
-		Path: "distributed/main.json", Role: "main", UID: "otel-swissknife-main",
+		Path: "distributed/main.json", Role: config.RoleMain, UID: "otel-swissknife-main",
 		Title:  "OTEL SwissKnife distributed: main",
 		Groups: config.GroupsOf(config.RoleMain),
 	},
 	{
-		Path: "distributed/ingestor.json", Role: "ingestor", UID: "otel-swissknife-ingestor",
+		Path: "distributed/ingestor.json", Role: config.RoleIngestor, UID: "otel-swissknife-ingestor",
 		Title:  "OTEL SwissKnife distributed: ingestor",
 		Groups: config.GroupsOf(config.RoleIngestor),
 	},
 	{
-		Path: "distributed/analyzer.json", Role: "analyzer", UID: "otel-swissknife-analyzer",
+		Path: "distributed/analyzer.json", Role: config.RoleAnalyzer, UID: "otel-swissknife-analyzer",
 		Title:  "OTEL SwissKnife distributed: analyzer",
 		Groups: config.GroupsOf(config.RoleAnalyzer),
 	},
@@ -89,12 +90,12 @@ func (d Dashboard) build(src []byte) ([]byte, error) {
 		return nil, err
 	}
 	dash["panels"], dash["uid"], dash["title"] = kept, d.UID, d.Title
-	if d.Role != "" {
+	d.variables(dash)
+	if d.Role != config.RoleStandalone {
 		dash["description"] = "Self-metrics of the " + d.Role + " role of a distributed setup " +
 			"(docs/roles.md). Each row is one self-metric group (self_metrics.groups); a row of a group " +
 			"that is off stays empty. See docs/self-metrics.md and docs/dashboards.md."
 		dash["tags"] = []any{"otel-swissknife", "distributed", d.Role}
-		d.variables(dash)
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -112,25 +113,25 @@ func (d Dashboard) build(src []byte) ([]byte, error) {
 func (d Dashboard) rows(panels []any) ([]any, error) {
 	var out []any
 	seen := map[string]bool{}
-	keep, process, delta, bottom := false, false, 0, 0
+	group, keep, delta, bottom := "", false, 0, 0
 	for _, p := range panels {
 		po, _ := p.(object)
 		if po["type"] == "row" {
 			title, _ := po["title"].(string)
-			group, _, _ := strings.Cut(title, ":")
+			group, _, _ = strings.Cut(title, ":")
 			keep = slices.Contains(d.Groups, group)
 			if !keep {
 				continue
 			}
-			seen[group], process = true, slices.Contains(byProcess, group)
+			seen[group] = true
 			delta = bottom - y(po)
 			bottom++
 		}
 		if !keep {
 			continue
 		}
-		if d.Role == config.RoleMain && process {
-			selectProcess(po)
+		if d.Role == config.RoleMain && slices.Contains(byProcess, group) {
+			selectProcess(po, group)
 		}
 		for _, c := range append(children(po), po) {
 			move(c, delta)
@@ -189,16 +190,24 @@ var byProcess = []string{
 	"limits", "clock_skew", "pii", "duplicates", "arrow",
 }
 
+// receivedOfProcess finds the received items of $process in a query.
+var receivedOfProcess = regexp.MustCompile(`(otel_swissknife_received_[^}]*), instance_id=~"\$process"`)
+
 // selectProcess puts the variable $process in the queries of a panel of
-// Main, so that it can show one ingestor or analyzer.
-func selectProcess(p object) {
+// Main, so that it can show one ingestor or analyzer. A ratio of another
+// row to the received items keeps the items of all ingestors: its other
+// numbers are of the analyzers.
+func selectProcess(p object, group string) {
 	for _, c := range append(children(p), p) {
 		targets, _ := c["targets"].([]any)
 		for _, t := range targets {
 			if to, ok := t.(object); ok {
 				expr, _ := to["expr"].(string)
-				to["expr"] = strings.ReplaceAll(expr, `instance=~"$instance"`,
-					`instance=~"$instance", instance_id=~"$process"`)
+				expr = strings.ReplaceAll(expr, `instance=~"$instance"`, `instance=~"$instance", instance_id=~"$process"`)
+				if group != "received" {
+					expr = receivedOfProcess.ReplaceAllString(expr, "$1")
+				}
+				to["expr"] = expr
 			}
 		}
 	}
@@ -222,6 +231,7 @@ func (d Dashboard) variables(dash object) {
 			if d.Role == config.RoleMain {
 				process := maps.Clone(vo)
 				process["name"], process["label"] = "process", "Ingestor or analyzer"
+				process["allValue"] = ".*"
 				query, _ := vo["query"].(object)
 				process["query"] = maps.Clone(query)
 				setQuery(process, `label_values({__name__=~"otel_swissknife_(received_items|capture_matched)_total", `+

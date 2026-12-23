@@ -10,7 +10,7 @@ The folder [`dashboards/`](../dashboards/) contains Grafana dashboards for the s
 | [`distributed/analyzer.json`](../dashboards/distributed/analyzer.json) | The health of the analyzers: the process, the archive processing and its storage. |
 | [`mcp/otel-swissknife-mcp.json`](../dashboards/mcp/otel-swissknife-mcp.json) | The MCP server (all setups): tool calls by tool and result, call duration percentiles, refused requests, and requests by method and protocol version (see [MCP server](mcp.md)). |
 
-The `job` and `instance` variables of a distributed dashboard show only the processes of its role (`otel_swissknife_role`).
+The `job` and `instance` variables of a proxy dashboard show only the processes of its role (`otel_swissknife_role`), also when you select **All**.
 
 ## Rows
 
@@ -42,11 +42,11 @@ The labels have a fixed set of values: no service names, attribute keys or value
 
 | Row | Panels |
 |---|---|
-| `core` (always on) | Version, role and requests not inspected |
-| `runtime` | Goroutines, memory, CPU, allocations and GC cycles, uptime |
-| `received` | Received items, rejected requests by reason, requests by transport, items, bytes and error items by signal, profile requests and bytes |
+| `core` (always on) | Version, requests not inspected, and the role and version of each process |
+| `runtime` | Goroutines, memory, CPU, allocations, GC cycles, uptime |
+| `received` | Received items, rejected requests by reason and by signal, requests by transport, items, bytes and error items by signal, profile requests and bytes |
 | `destinations` | Failed and dropped requests, sent requests, retries, sent, failed and rejected items, failed items % per destination and in total, queue depth, average latency, batches, destination health, injected faults |
-| `destination_histograms` (off by default) | p50, p95 and p99 of the send latency, the payload size and the items for each request. Needs the group `destination_histograms` (see [Destination stats](destination-stats.md)). |
+| `destination_histograms` (off by default) | p50, p95 and p99 of the send latency, p50 and p95 of the payload size and of the items for each request, and the send attempts, bytes and items. Needs the group `destination_histograms` (see [Destination stats](destination-stats.md)). |
 | `transforms` | Items, dropped items and errors of each transform and filter step |
 | `captures` | Matched items and buffered items for each capture |
 | `sampling` | Spans kept and dropped by the head and tail samplers, tail-sampled traces, traces that wait for a decision. Needs the `sampling` section (see [Sampling](sampling.md)). |
@@ -54,7 +54,7 @@ The labels have a fixed set of values: no service names, attribute keys or value
 | `limits` | Limit violations by rule and by signal. Needs the `limits` section (see [Backend limits](limits.md)). |
 | `cardinality` (off by default) | Metrics with too many series and attributes with too many values, by name. Needs the group `cardinality` and the [cardinality limits](limits.md#cardinality-limits). |
 | `clock_skew` | Items ahead of the proxy clock, and late items, by signal |
-| `pii` | PII findings by signal and kind |
+| `pii` | PII findings by kind and by signal |
 | `duplicates` | Duplicate items and the duplicate ratio, by signal |
 | `pipeline_map` | Active services, by signal |
 | `arrow` | Arrow bytes and OTLP bytes, the size ratios, the Arrow batches and the receiver streams. Needs `receivers.arrow` or a destination of type `arrow`. |
@@ -74,9 +74,9 @@ To hide a row that you do not use, collapse it and save the dashboard. To remove
 ## Variables
 
 - `datasource`: the Prometheus data source.
-- `job` and `instance`: the scrape targets of the proxy. The default is all targets.
+- `job` and `instance`: the scrape targets of the role. The default is all targets of the role.
 - `destination`: the destinations (standalone and Main). The default is all destinations.
-- `process` (**Ingestor or analyzer**, on the dashboard of Main only): the `instance_id` of the pipeline metrics. The default is all processes.
+- `process` (**Ingestor or analyzer**, on the dashboard of Main only): the `instance_id` of the pipeline metrics. The default is all processes. The duplicate ratio always uses the received items of all ingestors.
 
 The MCP dashboard has `job` and `instance` variables for the scrape targets of the MCP server. Its `runtime` row needs `metrics.groups.runtime: true` in the MCP config.
 
@@ -97,6 +97,8 @@ The dashboards use the Prometheus names. If you export the self-metrics over OTL
 - Each file is valid JSON and has a unique `uid`, a title, a description, the `otel-swissknife` tag and a `datasource` variable.
 - The first panel is a row. Each row has a unique title. An open row holds no panels.
 - Each panel has a known type, a position in the 24-column grid and a unique ID. Each query uses `${datasource}` and `[$__rate_interval]`.
+- The variables `job` and `instance` have no custom value for **All**. Thus **All** selects only the processes in the list, not each program that Prometheus scrapes.
+- A sum of rates has a unit per second (`ops`, `reqps` or `Bps`), and other queries do not. Each stat panel sets its color thresholds.
 - Each metric name in a query exists in the code. The test turns on all opt-in metrics. The MCP dashboard uses only the metrics of the MCP server, and the other dashboards use only the metrics of the proxy.
 - Each metric that the code exports is in a dashboard.
 - Each row of the source has the title `<group>: ...`. Its panels use only the metrics of that group and of `core`. Each group has a row.
