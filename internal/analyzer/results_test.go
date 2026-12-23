@@ -24,6 +24,8 @@ type fakeResults struct {
 	dropped    []int
 	failClaim  bool
 	failCommit bool
+	changed    []int
+	shareErr   error
 }
 
 func newResults() *fakeResults { return &fakeResults{marks: map[int]map[archive.Stream]uint64{}} }
@@ -47,6 +49,14 @@ func (r *fakeResults) Commit(_ context.Context, l *archive.Lease, pos map[archiv
 	r.commits++
 	r.marks[l.Partition] = maps.Clone(pos)
 	return nil
+}
+
+func (r *fakeResults) Share(context.Context, bool) ([]int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	changed := r.changed
+	r.changed = nil
+	return changed, r.shareErr
 }
 
 func (r *fakeResults) Drop(p int) {
@@ -249,5 +259,37 @@ func TestPayloadErrors(t *testing.T) {
 	if h.count() != 2 || a.Stats.Failed.Load() != 1 || a.Stats.Duplicates.Load() != 0 {
 		t.Errorf("handled %d, failed %d, duplicates %d: want 2, 1, 0",
 			h.count(), a.Stats.Failed.Load(), a.Stats.Duplicates.Load())
+	}
+}
+
+// Findings that change without a new event get a commit too, until one
+// works. A failed exchange stops nothing.
+func TestCommitOfSharedFindings(t *testing.T) {
+	f := newFixture(t, 2)
+	f.write(t, 20)
+	r := newResults()
+	a := New(f.ar, anaX, &handler{}, Config{CommitEvery: time.Nanosecond, Batch: 100, Results: r})
+	steps(t, a, 3)
+	commits := func() (n int) {
+		r.set(func(r *fakeResults) { n = r.commits })
+		return n
+	}
+	before := commits()
+	steps(t, a, 2)
+	if commits() != before {
+		t.Fatal("a commit without a change")
+	}
+	marks := maps.Clone(r.marks[1])
+	r.set(func(r *fakeResults) {
+		r.changed, r.shareErr, r.failCommit = []int{1, 77}, errors.New("storage down"), true
+	})
+	steps(t, a, 2)
+	r.set(func(r *fakeResults) { r.shareErr, r.failCommit = nil, false })
+	steps(t, a, 3)
+	if n := commits(); n != before+1 {
+		t.Errorf("%d commits after a change, want 1", n-before)
+	}
+	if !maps.Equal(marks, r.marks[1]) {
+		t.Errorf("the marks moved from %v to %v", marks, r.marks[1])
 	}
 }

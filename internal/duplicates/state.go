@@ -8,8 +8,8 @@ import (
 
 // State is what a durable snapshot keeps of a detector: the sources and
 // their counts (docs/analyzer.md#durable-findings). It does not keep the
-// window of recent keys: after a restore, a duplicate pair that spans the
-// restore is not found, but the kept counts never change.
+// window of recent keys: the exchange gives the keys from before a restore
+// again (Exchange), and the kept counts never change.
 type State struct {
 	Sources   findings.State[string, Source] `json:"sources"`
 	Forgotten uint64                         `json:"forgotten"`

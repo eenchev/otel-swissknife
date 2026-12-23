@@ -26,6 +26,8 @@ The detector remembers the hashes for `window`. An item with a hash that is in m
 
 The detector remembers a maximum of `max_items` hashes. When the memory is full, it forgets the oldest hashes before their window ends, also in one large request. The lens then shows the number of hashes that it forgot early. Each hash uses approximately 60 bytes, so 200000 hashes use approximately 12 MiB.
 
+In a distributed setup, the analyzers exchange the hashes, thus the detector also finds the copies that go to different analyzers ([duplicate window](analyzer.md#duplicate-window)). Each analyzer keeps a maximum of `max_items` hashes of its own items and of `max_items` hashes of the others.
+
 The proxy keeps one row for each signal and service, with the number of items and duplicates. **Same request** counts the duplicates that were in the same request as the first item: this usually is an SDK or batch problem. Duplicates in a later request usually come from retries or from two exporters. Each signal keeps a maximum of 500 rows.
 
 A metric that has the same value at the same time from the same resource is a duplicate. Different resources (for example two pods) are not duplicates.

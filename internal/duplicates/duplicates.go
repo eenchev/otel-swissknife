@@ -55,6 +55,7 @@ type Detector struct {
 
 	mu        sync.Mutex
 	win       *window
+	partition int // of its items, for the exchange
 	sources   findings.Table[string, Source]
 	forgotten uint64
 	totals    map[model.Signal]uint64 // Reset keeps them
@@ -168,35 +169,43 @@ func (s *Session) Done() {
 	defer d.mu.Unlock()
 	d.win.mu.Lock()
 	defer d.win.mu.Unlock()
-	before := now - int64(set.Window.D())
+	window := int64(set.Window.D())
+	before := now - window
 	d.forgotten += d.win.expire(before, set.MaxItems)
 	first := map[uint64]bool{} // keys that this request added
 	for _, it := range s.items {
+		k := Key{Key: it.key, At: now, Partition: d.partition}
+		if d.win.ex.copied(k, window) {
+			d.count(it, true, false, s.recv)
+			continue
+		}
 		_, dup := d.win.keys[it.key]
+		src := d.count(it, dup, dup && first[it.key], s.recv)
 		if !dup {
 			if len(d.win.keys) >= set.MaxItems {
 				d.forgotten += d.win.expire(before, set.MaxItems) // a large request stays in the cap
 			}
 			d.win.add(it.key, stamp{at: now, by: d})
+			d.win.ex.add(k, d, src, it)
 			first[it.key] = true
 		}
-		d.count(it, dup, dup && first[it.key], s.recv)
 	}
 }
 
-func (d *Detector) count(it item, dup, same bool, recv time.Time) {
+// count counts an item and returns its row; nil when the table is full.
+func (d *Detector) count(it item, dup, same bool, recv time.Time) *Source {
 	key := string(it.signal) + "\x00" + it.service
 	src := d.sources.Row(key, 1, func() *Source { return &Source{Signal: it.signal, Service: it.service} })
 	if src == nil {
 		if dup {
 			d.totals[it.signal]++
 		}
-		return
+		return nil
 	}
 	src.Items++
 	src.LastSeen = recv
 	if !dup {
-		return
+		return src
 	}
 	src.Duplicates++
 	src.Example = it.name
@@ -204,6 +213,7 @@ func (d *Detector) count(it item, dup, same bool, recv time.Time) {
 	if same {
 		src.SameRequest++
 	}
+	return src
 }
 
 // Report returns the sources of one signal, or of all when sig is "".
@@ -232,4 +242,9 @@ func (d *Detector) Reset(sig model.Signal) {
 		return
 	}
 	d.clear()
+	d.win.mu.Lock()
+	defer d.win.mu.Unlock()
+	if d.win.ex != nil {
+		clear(d.win.ex.others)
+	}
 }

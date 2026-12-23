@@ -72,6 +72,11 @@ type Results interface {
 	// positions of its streams. It runs after Handler.Sync and before the
 	// checkpoint moves. The commits of the partitions run at the same time.
 	Commit(ctx context.Context, l *archive.Lease, pos map[archive.Stream]uint64) error
+	// Share exchanges with the other analyzers what the findings need from
+	// them. It returns the partitions whose findings changed: they need a
+	// commit, also without new events. The analyzer calls it before each
+	// round of commits; last is true for the last one before a stop.
+	Share(ctx context.Context, last bool) (changed []int, err error)
 	// Drop forgets the findings of a partition that the analyzer gave up.
 	Drop(p int)
 }
@@ -197,6 +202,9 @@ type Analyzer struct {
 	gen    uint64
 	gens   map[int]uint64
 	commit time.Time
+	// changed are the partitions whose findings changed without a new event
+	// since their last commit.
+	changed map[int]bool
 	// streams are the known streams of each claimed partition.
 	streams map[int]*partStreams
 	// active is when each stream last had a new segment.
@@ -239,7 +247,7 @@ func New(ar *archive.Archive, id archive.Instance, h Handler, cfg Config) *Analy
 	cfg.defaults()
 	return &Analyzer{
 		ar: ar, id: id, cfg: cfg, h: h, seen: newWindow(cfg.Dedup), held: map[int]*archive.Lease{},
-		pos: map[streamKey]uint64{}, pending: map[streamKey]*advance{}, commit: time.Now(),
+		pos: map[streamKey]uint64{}, pending: map[streamKey]*advance{}, changed: map[int]bool{}, commit: time.Now(),
 		marks: map[int]map[archive.Stream]uint64{}, gens: map[int]uint64{},
 		streams: map[int]*partStreams{}, active: map[streamKey]time.Time{}, compacted: map[streamKey]compactedAt{},
 	}
@@ -260,7 +268,7 @@ func (a *Analyzer) Run(ctx context.Context) {
 		case <-ctx.Done():
 			a.upkeep.Wait()
 			stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), a.cfg.StepTimeout)
-			a.flush(stop)
+			a.flush(stop, true)
 			cancel()
 			a.release(context.WithoutCancel(ctx))
 			return
@@ -296,7 +304,7 @@ func (a *Analyzer) commitStep(parent context.Context, now, later time.Time) {
 	a.renew(rctx, later)
 	stop()
 	if now.Sub(a.commit) >= a.cfg.CommitEvery {
-		a.flush(parent)
+		a.flush(parent, false)
 	}
 	ctx, cancel := context.WithTimeout(parent, a.cfg.StepTimeout)
 	defer cancel()
@@ -529,6 +537,7 @@ func (a *Analyzer) drop(p int) {
 	}
 	delete(a.marks, p)
 	delete(a.gens, p)
+	delete(a.changed, p)
 	delete(a.streams, p)
 	for k := range a.pos {
 		if k.p == p {
@@ -897,9 +906,10 @@ func (a *Analyzer) sync(parent context.Context) error {
 // that fails stays pending for the next flush. The commit and the moves
 // have their own time limit: else a save that takes longer than the limit
 // of the step would stop the checkpoints for ever.
-func (a *Analyzer) flush(parent context.Context) {
+func (a *Analyzer) flush(parent context.Context, last bool) {
 	a.commit = time.Now()
-	if len(a.pending) == 0 {
+	a.exchange(parent, last)
+	if len(a.pending) == 0 && len(a.changed) == 0 {
 		return
 	}
 	err := a.sync(parent)
@@ -937,12 +947,35 @@ func (a *Analyzer) flush(parent context.Context) {
 	}
 }
 
+// exchange shares the findings with the other analyzers. A failure stops
+// nothing: the next flush tries again.
+func (a *Analyzer) exchange(parent context.Context, last bool) {
+	if a.cfg.Results == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(parent, a.cfg.StepTimeout)
+	defer cancel()
+	changed, err := a.cfg.Results.Share(ctx, last)
+	for _, p := range changed {
+		if a.held[p] != nil {
+			a.changed[p] = true
+		}
+	}
+	if err != nil {
+		a.Stats.Errors.Add(1)
+		slog.WarnContext(ctx, "analyzer: share the recent items", "err", err)
+	}
+}
+
 // commitResults commits the findings of each partition with pending
-// checkpoint moves. It returns the partitions whose moves can go on.
+// checkpoint moves or changed findings. It returns the partitions whose moves can go on.
 func (a *Analyzer) commitResults(ctx context.Context) map[int]bool {
 	ok := map[int]bool{}
 	for k := range a.pending {
 		ok[k.p] = a.held[k.p] != nil
+	}
+	for p := range a.changed {
+		ok[p] = true
 	}
 	if a.cfg.Results == nil {
 		return ok
@@ -969,6 +1002,7 @@ func (a *Analyzer) commitResults(ctx context.Context) map[int]bool {
 		ok[l.Partition] = errs[i] == nil
 		if errs[i] == nil {
 			a.marks[l.Partition] = marks[i]
+			delete(a.changed, l.Partition)
 			a.Stats.Commits.Add(1)
 		}
 		a.fail("commit findings", l, errs[i])

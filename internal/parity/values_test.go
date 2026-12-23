@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"testing"
 	"time"
 
 	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
@@ -415,6 +416,52 @@ func insightStory(d *deployment) any {
 		out[p] = d.value(http.MethodGet, "/"+p, nil, "avg_offset_ms", "min_offset_ms", "max_offset_ms")
 	}
 	return out
+}
+
+// duplicateStory: the copies of an item go to different analyzers.
+func duplicateStory(d *deployment) any {
+	const copies = 9
+	for range copies {
+		d.send(shop())
+		d.export("/v1/logs", logsOf("checkout", 1, "card declined"))
+	}
+	// The analyzers exchange their items after a part of the window.
+	d.wait("the duplicates", func() bool { return d.duplicates() >= (copies-1)*(shopSpans+1) })
+	return m{
+		"all": d.value(http.MethodGet, "/duplicates", nil, "remembered"), "logs": d.value(http.MethodGet, "/duplicates?signal=logs", nil, "remembered"),
+	}
+}
+
+func (d *deployment) duplicates() int {
+	var r struct {
+		Sources []struct {
+			Duplicates int `json:"duplicates"`
+		} `json:"sources"`
+	}
+	d.get("/duplicates", &r)
+	n := 0
+	for _, s := range r.Sources {
+		n += s.Duplicates
+	}
+	return n
+}
+
+// An analyzer that starts again finds the copies of the items from before
+// it.
+func TestDuplicatesAfterRestart(t *testing.T) {
+	if testing.Short() || raceEnabled {
+		t.Skip("runs the real binary: not with -short, and the race detector does not see it")
+	}
+	t.Parallel()
+	d := newCluster(t)
+	d.send(shop())
+	d.captured("INSERT")
+	d.restart(partAnalysis)
+	d.send(shop())
+	d.wait("the duplicates", func() bool { return d.duplicates() >= shopSpans })
+	if n := d.duplicates(); n != shopSpans {
+		t.Errorf("%d duplicates, want %d", n, shopSpans)
+	}
 }
 
 // configStory: change the config, look at the change, save and reload it. The
