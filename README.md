@@ -15,7 +15,7 @@
 
 ![OTEL SwissKnife showcase: overview, traces, logs, metrics, profiles, insights, transforms, destinations, OpAMP agents, Composer and MCP](docs/showcase.gif)
 
-<p align="center"><b>See the UI with synthetic data in the live demos: <a href="https://standalone.otel-swissknife.interesting.services">standalone</a> (for quick troubleshooting) and <a href="https://distributed.otel-swissknife.interesting.services">distributed</a> (for continuous pipeline monitoring at scale, with persistent storage).</b></p>
+<p align="center"><b>Try the live demos with synthetic data: <a href="https://standalone.otel-swissknife.interesting.services">standalone</a> for quick troubleshooting, or <a href="https://distributed.otel-swissknife.interesting.services">distributed</a> for continuous monitoring at scale.</b></p>
 
 OTEL SwissKnife is a proxy for OTLP troubleshooting. Set your exporters to send data to the proxy. The proxy sends all data, with no changes, to one or more backends. A web UI shows the data that goes through the proxy and the answers from the backends.
 
