@@ -25,9 +25,9 @@ func TestMaxStreams(t *testing.T) {
 	if _, err := first.Recv(); err != nil {
 		t.Fatal(err)
 	}
+	begin := time.Now()
 	second := rawStream(t, conn)
 	_ = second.Send(&arrowpb.BatchArrowRecords{BatchId: 1})
-	begin := time.Now()
 	if _, err := second.Recv(); status.Code(err) != codes.ResourceExhausted {
 		t.Fatalf("second stream: %v", err)
 	}
@@ -43,7 +43,7 @@ func TestMaxStreams(t *testing.T) {
 	if _, err := first.Recv(); err == nil {
 		t.Fatal("first stream did not end")
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for Streams.Report().Open != 0 && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}

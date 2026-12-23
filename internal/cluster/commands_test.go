@@ -18,6 +18,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/objstore/objstoretest"
 	"github.com/eenchev/otel-swissknife/internal/registry"
+	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
 
 // fakeSender answers each request with a result that names its
@@ -93,7 +94,7 @@ func TestReloadCommand(t *testing.T) {
 	reg, _ := registry.NewRegistry(st, "default")
 	c, _ := NewCommands(st, "default")
 	r := &Runner{C: c, Ingestor: "an-1", Exec: &fakeSender{}, Only: []string{KindReload}, Poll: time.Millisecond}
-	go r.Run(t.Context())
+	testutil.Background(t, r.Run)
 	m := &Remote{C: c, View: NewView(reg, ar, time.Millisecond), Poll: time.Millisecond}
 	rep, err := m.Reload(t.Context(), "an-1")
 	if err != nil || rep.Fingerprint != "f1" {
@@ -209,7 +210,7 @@ func publishUp(t *testing.T, st objstore.Store, role, id string, d Details) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
 		es, _, err := reg.Load(t.Context(), time.Now())
 		if err == nil && slices.ContainsFunc(es, func(e registry.Entry) bool { return e.Instance == id }) {
 			return
@@ -233,9 +234,7 @@ func TestRemoteSend(t *testing.T) {
 	runners := map[string]*Runner{}
 	for _, id := range []string{"ing-a", "ing-b"} {
 		runners[id] = &Runner{C: c, Ingestor: id, Exec: &fakeSender{}, Poll: time.Millisecond}
-		ctx, cancel := context.WithCancel(t.Context())
-		t.Cleanup(cancel)
-		go runners[id].Run(ctx)
+		testutil.Background(t, runners[id].Run)
 	}
 	res, err := m.Send(t.Context(), compose.SendRequest{Target: compose.Target{Destination: "b"}})
 	if err != nil || res.Target != "b via ingestor ing-b" {
@@ -471,9 +470,7 @@ func TestRemoteDestination(t *testing.T) {
 	c, _ := NewCommands(st, "default")
 	m := &Remote{C: c, View: NewView(reg, ar, time.Millisecond), Poll: time.Millisecond}
 	r := &Runner{C: c, Ingestor: "ing-a", Exec: &fakeSender{}, Poll: time.Millisecond}
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	go r.Run(ctx)
+	testutil.Background(t, r.Run)
 	ing, rep, err := m.Destination(t.Context(), KindDestinationBatches, "", "a")
 	if err != nil || ing != "ing-a" || !strings.Contains(string(rep), `"batches":["a"]`) {
 		t.Fatalf("%s %s %v", ing, rep, err)

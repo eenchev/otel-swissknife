@@ -13,6 +13,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
+    // A random order finds tests that depend on each other; a failure shows the seed.
+    sequence: { shuffle: { tests: true } },
     css: true,
     // testSetup.ts does the cleanup inside act().
     env: { PTL_SKIP_AUTO_CLEANUP: "true" },

@@ -2,6 +2,7 @@ package selftel
 
 import (
 	"bytes"
+	"crypto/rand"
 	"encoding/json"
 	"log/slog"
 	"slices"
@@ -85,14 +86,15 @@ func TestTrafficOfProcesses(t *testing.T) {
 }
 
 func TestOperationFamilies(t *testing.T) {
-	opstat.Storage.Observe(time.Millisecond, "test-op", "ok")
-	opstat.Storage.Observe(time.Hour, "test-op", "error")
+	op := rand.Text() // the counters are of the whole process
+	opstat.Storage.Observe(time.Millisecond, op, "ok")
+	opstat.Storage.Observe(time.Hour, op, "error")
 	for _, f := range StorageFamilies() {
 		if GroupOf(f.Name) != "shared_storage" {
 			t.Errorf("%s: group %s", f.Name, GroupOf(f.Name))
 		}
 		for _, h := range f.Hists {
-			if h.Labels[1] == "test-op" && (h.Count != 2 || h.Counts[0] != 1 || h.Counts[len(h.Counts)-1] != 1) {
+			if h.Labels[1] == op && (h.Count != 2 || h.Counts[0] != 1 || h.Counts[len(h.Counts)-1] != 1) {
 				t.Errorf("the durations of both results are not one histogram: %+v", h)
 			}
 		}

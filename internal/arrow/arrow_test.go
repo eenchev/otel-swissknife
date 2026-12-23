@@ -111,6 +111,7 @@ func start(t *testing.T, h Handler) *grpc.ClientConn {
 }
 
 func TestRoundTrip(t *testing.T) {
+	Sizes.Reset() // of the whole process
 	rec := &recorder{}
 	conn := start(t, rec.handle)
 	exp := NewExporter(conn, "t-roundtrip", metadata.Pairs("x-api-key", "k"))

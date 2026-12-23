@@ -80,6 +80,9 @@ func (t *tail) join(r run) {
 	if i := len(t.runs) - 1; i >= 0 && t.runs[i].n+r.n <= t.width {
 		l := &t.runs[i]
 		l.last, l.n, l.events, l.bytes = r.last, l.n+r.n, l.events+r.events, l.bytes+r.bytes
+		if r.first.Before(l.first) { // two segments at the same time can be in another order
+			l.first = r.first
+		}
 		return
 	}
 	t.runs = append(t.runs, r)
@@ -118,10 +121,11 @@ func (t *tail) progress(p int) (out Progress, ok bool) {
 	for i, r := range t.runs {
 		out.Events += r.events
 		out.Bytes += r.bytes
-		if i == 0 {
-			out.Oldest = r.first.Truncate(time.Millisecond)
+		if i == 0 || r.first.Before(out.Oldest) {
+			out.Oldest = r.first
 		}
 	}
+	out.Oldest = out.Oldest.Truncate(time.Millisecond)
 	return out, t.last > 0
 }
 

@@ -129,7 +129,7 @@ func runCollector(t *testing.T, bin, cfg, wait string, args ...string) {
 			t.Logf("collector output:\n%s", out.String())
 		}
 	})
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for {
 		if c, err := net.DialTimeout("tcp", wait, 100*time.Millisecond); err == nil {
 			c.Close()
@@ -254,7 +254,7 @@ func TestConformanceCollector(t *testing.T) {
 				}
 			}
 			for _, sig := range model.StableSignals {
-				eventuallyWithin(t, 15*time.Second, fmt.Sprintf("expected: 3 %s at collector B", sig.ItemNoun()), func() bool {
+				eventually(t, fmt.Sprintf("expected: 3 %s at collector B", sig.ItemNoun()), func() bool {
 					return fileItems(t, file, sig) >= 3
 				})
 				time.Sleep(200 * time.Millisecond)

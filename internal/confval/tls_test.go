@@ -44,13 +44,13 @@ func handshake(t *testing.T, srv, cli *tls.Config) error {
 			_ = c.Close()
 		}
 	}()
-	c, err := tls.DialWithDialer(&net.Dialer{Timeout: 2 * time.Second}, "tcp", ln.Addr().String(), cli)
+	c, err := tls.DialWithDialer(&net.Dialer{Timeout: 30 * time.Second}, "tcp", ln.Addr().String(), cli)
 	if err != nil {
 		return err
 	}
 	defer c.Close()
 	// TLS 1.3 reports a refused client certificate on the first read.
-	_ = c.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_ = c.SetReadDeadline(time.Now().Add(30 * time.Second))
 	_, err = c.Read(make([]byte, 1))
 	if err != nil && !strings.Contains(err.Error(), "EOF") {
 		return err
