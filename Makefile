@@ -19,7 +19,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION) -X main.revision=$(REVISION)
 
 OTELCOL_VERSION ?= $(shell awk '!/^\#/ && NF { print $$1; exit }' tools/otelcol-versions.txt)
 
-.PHONY: build run test bench conformance spanmetrics-parity semconv-latest openapi surface parity dashboards api-types openapi-lint catalog otelcol-update schema cover doc-length changelog-check race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
+.PHONY: build run test bench perf conformance spanmetrics-parity semconv-latest openapi surface parity dashboards api-types openapi-lint catalog otelcol-update schema cover doc-length changelog-check race vet fmt fmt-check lint lint-fix vulncheck helm-test web-lint web-test web-build docker hooks ci clean
 
 # The binary with the UI: web-build first (needs Node).
 build: web-build
@@ -31,6 +31,12 @@ run: build
 # bench runs each Go benchmark a fixed number of times: quick, for CI.
 bench:
 	go test -run '^$$' -bench . -benchtime 50x -benchmem ./...
+
+# Load on a standalone process and on a cluster, PERF_TIME for each workload
+# (docs/performance.md). PERF_ONLY picks workloads by a part of their name.
+PERF_TIME ?= 30s
+perf:
+	OSK_PERF=$(PERF_TIME) OSK_PERF_ONLY="$(PERF_ONLY)" go test -count=1 -timeout 60m -v -run TestPerformance ./internal/parity
 
 test:
 	go test ./...

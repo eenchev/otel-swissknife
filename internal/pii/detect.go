@@ -2,6 +2,7 @@ package pii
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -35,19 +36,73 @@ type detector struct {
 	valid   func(string) bool // an optional check of each match
 }
 
-func digits(least int) func(string) bool {
-	return func(s string) bool {
-		n := 0
-		for i := range len(s) {
-			if s[i] >= '0' && s[i] <= '9' {
-				n++
-				if n >= least {
-					return true
-				}
+// cardDigits finds 13 digits with at most one space or dash between them.
+func cardDigits(s string) bool {
+	n, sep := 0, false
+	for i := range len(s) {
+		switch c := s[i]; {
+		case isDigit(c):
+			n++
+			if n >= 13 {
+				return true
 			}
+			sep = false
+		case (c == ' ' || c == '-') && !sep:
+			sep = true
+		default:
+			n, sep = 0, false
 		}
-		return false
 	}
+	return false
+}
+
+// ssnDashes finds the dashes of 123-45-6789 with a digit after each.
+func ssnDashes(s string) bool {
+	for i := 3; i+7 < len(s); i++ {
+		if s[i] == '-' && s[i+3] == '-' && isDigit(s[i+1]) && isDigit(s[i+4]) {
+			return true
+		}
+	}
+	return false
+}
+
+// ibanStart finds the country and the check digits of an IBAN.
+func ibanStart(s string) bool {
+	for i := 0; i+15 <= len(s); i++ {
+		if isUpper(s[i]) && isUpper(s[i+1]) && isDigit(s[i+2]) && isDigit(s[i+3]) {
+			return true
+		}
+	}
+	return false
+}
+
+// ipDots finds digits and dots without a gap, with three dots.
+func ipDots(s string) bool {
+	n := 0
+	for i := range len(s) {
+		switch {
+		case s[i] == '.':
+			n++
+			if n >= 3 {
+				return true
+			}
+		case !isDigit(s[i]):
+			n = 0
+		}
+	}
+	return false
+}
+
+func isDigit(c byte) bool { return c >= '0' && c <= '9' }
+func isUpper(c byte) bool { return c >= 'A' && c <= 'Z' }
+
+// keyPrefixes are the starts of the API keys that the expression finds.
+var keyPrefixes = []string{
+	"ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "glpat-", "xox", "sk_live_", "AKIA",
+}
+
+func apiKeyPrefix(s string) bool {
+	return len(s) >= 15 && slices.ContainsFunc(keyPrefixes, func(p string) bool { return strings.Contains(s, p) })
 }
 
 func has(sub string) func(string) bool {
@@ -59,9 +114,9 @@ var detectors = []*detector{
 		kind: Email, level: Medium, pre: has("@"),
 		pattern: `[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`,
 	},
-	{kind: CreditCard, level: High, pattern: `\b(?:\d[ -]?){12,18}\d\b`, pre: digits(13), valid: luhn},
-	{kind: SSN, level: High, pattern: `\b\d{3}-\d{2}-\d{4}\b`, pre: has("-")},
-	{kind: IBAN, level: High, pattern: `\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b`, pre: digits(4), valid: ibanOK},
+	{kind: CreditCard, level: High, pattern: `\b(?:\d[ -]?){12,18}\d\b`, pre: cardDigits, valid: luhn},
+	{kind: SSN, level: High, pattern: `\b\d{3}-\d{2}-\d{4}\b`, pre: ssnDashes},
+	{kind: IBAN, level: High, pattern: `\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b`, pre: ibanStart, valid: ibanOK},
 	{kind: JWT, level: High, pattern: `\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]+`, pre: has("eyJ")},
 	{
 		kind: Bearer, level: High, pattern: `(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{16,}`,
@@ -71,12 +126,12 @@ var detectors = []*detector{
 		kind: APIKey, level: High,
 		pattern: `\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,}|glpat-[A-Za-z0-9_-]{20,}|` +
 			`xox[abprs]-[A-Za-z0-9-]{10,}|sk_live_[A-Za-z0-9]{16,}|AKIA[0-9A-Z]{16})\b`,
-		pre: func(s string) bool { return len(s) >= 20 },
+		pre: apiKeyPrefix,
 	},
 	{
 		kind: IPAddress, level: Low,
 		pattern: `\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b`,
-		pre:     func(s string) bool { return strings.Count(s, ".") >= 3 },
+		pre:     ipDots,
 	},
 }
 
