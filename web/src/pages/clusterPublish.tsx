@@ -37,8 +37,8 @@ const pills: Record<string, string> = {
 const noRevision = "none";
 
 /**
- * Revision shows a settings bundle by the first 8 characters of its digest;
- * the title has all of them.
+ * Revision shows a settings bundle or a build by the first 8 characters of its
+ * digest; the title has all of them.
  */
 export function Revision({ rev }: { rev: string }): JSX.Element {
   return rev === noRevision ? (

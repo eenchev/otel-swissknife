@@ -834,6 +834,7 @@ button.copy-btn {
 }
 .tile .sub {
   color: var(--text-muted);
+  overflow-wrap: anywhere;
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }

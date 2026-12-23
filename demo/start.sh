@@ -33,25 +33,17 @@ publish() { # url body
   curl -fsS --retry 5 --retry-all-errors -X PUT -H 'Content-Type: application/json' -d "$2" "$1" > /dev/null
 }
 
-# manage sends a config over OpAMP: the proxy is an agent of its own OpAMP
-# server. Insights shows these settings as managed.
-manage() {
-  local api=http://127.0.0.1:8080/api/v1/opamp uid
-  for _ in $(seq 20); do # the client starts after the API
-    uid=$(curl -fsS "$api/client" | sed -n 's/.*"instance_uid":"\([^"]\{1,\}\)".*/\1/p')
-    [ -n "$uid" ] && break
-    sleep 0.5
-  done
-  publish "$api/agents/$uid/config" \
-    '{"config": "duplicates:\n  window: 2m\nclock_skew:\n  future_tolerance: 5s\n  max_delay: 5m\n"}'
-}
-
 case "$demo" in
   standalone)
     start standalone demo/config.yaml
     ;;
   distributed)
-    # Main makes the shared storage and the capture catalog.
+    # The shared storage: the S3 server of the demo feed.
+    if ! curl -fs --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:9000/otel-swissknife; then
+      echo "no S3 server on 127.0.0.1:9000: start cmd/demofeed first" >&2
+      exit 1
+    fi
+    # Main makes the capture catalog.
     OSK_ID=main-1 OSK_UI_PORT=8080 start main-1 demo/distributed/main.yaml
     ready http://127.0.0.1:8080 main-1
     # The second Main starts when the first one leads.
@@ -79,5 +71,4 @@ case "$demo" in
     ;;
 esac
 ready http://127.0.0.1:8080 "$([ "$demo" = distributed ] && echo main-1 || echo standalone)"
-manage
 echo "the $demo demo runs; logs in $OSK_DEMO_DIR"
