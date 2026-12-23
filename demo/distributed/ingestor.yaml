@@ -5,8 +5,15 @@ runtime:
   role: ingestor
 
 shared_storage:
-  type: file
-  dir: ${OSK_DEMO_DIR}/shared
+  type: s3
+  s3:
+    endpoint: 127.0.0.1:9000
+    bucket: otel-swissknife
+    region: us-east-1
+    access_key: demo
+    secret_key: demo-secret
+    insecure: true
+    path_style: true
   partitions: 8
   status_interval: 2s
   command_poll: 200ms

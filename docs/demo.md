@@ -43,9 +43,10 @@ Each demo is a recording of the newest stable release. It has no backend.
    `otlp_logs`. The Kafka receiver of the proxy reads them. The feed also
    connects five fake OpAMP agents: a healthy gateway, a node agent with a
    failing exporter, an agent on plain HTTP, an SDK and an agent that goes
-   offline. The proxy is also an agent of its own OpAMP server
-   ([OpAMP client](opamp-client.md)): `demo/start.sh` sends it a config with
-   `duplicates` and `clock_skew`, thus the demo shows managed settings.
+   offline. For the distributed demo, the feed also has an S3 server that
+   keeps its objects in memory. The demos do not show the
+   [OpAMP client](opamp-client.md): the configs do not set it, and the
+   recorder removes its self-metric group from the **Settings** page.
 3. The recorder starts synthetic loads for traces, logs, metrics and profiles
    (`demo/src/seed.ts`). Each 2 seconds, it starts a short run for each
    signal. The rate of the runs follows a wave with bursts, thus the charts
@@ -105,9 +106,10 @@ Each demo is a recording of the newest stable release. It has no backend.
 ### The distributed demo
 
 `demo/start.sh distributed` starts six processes with the configs in
-`demo/distributed/`: Main, its [standby](high-availability.md), two ingestors and two analyzers. They share a
-folder (`shared_storage` with `type: file`), because all of them run on one
-host. A real setup uses S3 ([roles](roles.md)). The recorder does the same
+`demo/distributed/`: Main, its [standby](high-availability.md), two ingestors and two analyzers. They share an
+S3 bucket (`shared_storage` with `type: s3`), as a real setup does
+([roles](roles.md)). The S3 server is a simulation: it is a part of the demo
+feed, on 127.0.0.1:9000 of the CI runner. The recorder does the same
 steps as for the standalone demo, with these differences:
 
 - The recorder sends the synthetic data to the OTLP/HTTP receivers of the
@@ -154,9 +156,9 @@ change.
 - The demo has no backend, no storage and no secrets. A visitor can only
   get the recorded files.
 - The data is synthetic. The demo does not receive data.
-- The Kafka broker and the OpAMP agents are dummies. They run only in CI,
+- The Kafka broker, the S3 server and the OpAMP agents are dummies. They run only in CI,
   during the recording, on 127.0.0.1 of the runner. The deployed demo has
-  no broker and no OpAMP server. It has only the recorded answers. Thus the
+  no broker, no S3 server and no OpAMP server. It has only the recorded answers. Thus the
   **Restart** and **Apply** buttons of the agents get a 403, as all
   other writes.
 - All answers have a strict Content-Security-Policy, HSTS,
@@ -233,6 +235,8 @@ configs have a key that is not in a release yet, deploy after the release.
 
 Start the demo feed first, then one of the two demos. `demo/start.sh`
 prints the folder with the logs. The processes run until you stop them.
+Start the demo feed again before you start the distributed demo again: the
+S3 server keeps the objects of the last run until it stops.
 
 ```bash
 make build
@@ -250,7 +254,7 @@ Then open <http://localhost:8787>.
 ## Change the demo
 
 - Data: `demo/src/seed.ts` (the synthetic loads), `cmd/demofeed` (the
-  Kafka messages and the OpAMP agents) and the configs
+  Kafka messages, the S3 server and the OpAMP agents) and the configs
   `demo/config.yaml` and `demo/distributed/` (destinations, faults, filters,
   captures, receivers). Keep the two demos the same where the role permits it.
 - The demo bar: `demo/src/banner.ts`.

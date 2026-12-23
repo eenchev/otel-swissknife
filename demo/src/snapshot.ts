@@ -181,6 +181,18 @@ export function agentIds(value: unknown): string[] {
   return agents.map((a) => a.id).filter((id): id is string => typeof id === "string" && id !== "");
 }
 
+/**
+ * Leaves the self-metric group of the OpAMP client out of the Settings
+ * page: the demos do not show that feature (docs/demo.md).
+ */
+export function withoutOpAMPClient(path: string, value: unknown): unknown {
+  const groups = (value as { groups?: { name?: string }[] } | undefined)?.groups;
+  if (path !== "/api/v1/self-metrics" || !groups) {
+    return value;
+  }
+  return { ...(value as object), groups: groups.filter((g) => g.name !== "opamp_client") };
+}
+
 /** The detail request of one agent, as the Agents page makes it (web/src/pages/agents.tsx). */
 export function agentPath(id: string): string {
   return `${AGENTS}/${encodeURIComponent(id)}`;
