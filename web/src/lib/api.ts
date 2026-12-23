@@ -22,7 +22,10 @@ interface APIOptions {
 
 function errorText(data: unknown, fallback: string): string {
   if (typeof data === "object" && data !== null && "error" in data) {
-    return String(data.error);
+    // On Main, an action runs on an ingestor: tell which one.
+    const where =
+      "ingestor" in data && typeof data.ingestor === "string" ? ` (ingestor ${data.ingestor})` : "";
+    return String(data.error) + where;
   }
   return fallback;
 }

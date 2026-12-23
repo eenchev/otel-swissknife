@@ -1,6 +1,7 @@
 package forwarder
 
 import (
+	"cmp"
 	"slices"
 	"time"
 )
@@ -18,15 +19,17 @@ const (
 var healthOrder = []string{healthDisabled, healthIdle, healthOK, healthFailing}
 
 // Merge adds up the states of the destinations of many proxies, by name:
-// the counters add up, the latency is the average over the requests, and
-// the config is the one of the first proxy. The histograms are left out.
+// the counters and the histograms add up, the latency is the average over the
+// requests, and the config is the one of the first proxy.
 func Merge(lists ...[]Status) []Status {
 	out := []Status{}
 	for _, list := range lists {
 		for _, s := range list {
 			i := slices.IndexFunc(out, func(o Status) bool { return o.Config.Name == s.Config.Name })
 			if i < 0 {
-				s.Histograms = nil
+				if s.Histograms != nil {
+					s.Histograms = (&DestHistograms{}).plus(s.Histograms) // a copy
+				}
 				s.Backends = slices.Clone(s.Backends)
 				out = append(out, s)
 				continue
@@ -65,6 +68,9 @@ func (s *Status) add(o Status) {
 		if !slices.Contains(s.Backends, b) {
 			s.Backends = append(s.Backends, b)
 		}
+	}
+	if o.Histograms != nil {
+		s.Histograms = cmp.Or(s.Histograms, &DestHistograms{}).plus(o.Histograms)
 	}
 	if o.Faults != nil {
 		f := *o.Faults

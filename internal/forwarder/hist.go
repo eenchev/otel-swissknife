@@ -2,6 +2,7 @@ package forwarder
 
 import (
 	"math"
+	"slices"
 	"sync/atomic"
 
 	"google.golang.org/protobuf/proto"
@@ -64,7 +65,28 @@ func (h *histogram) snapshot() Histogram {
 		s.Counts[i] = h.counts[i].Load()
 		s.Count += s.Counts[i]
 	}
+	s.quantiles()
+	return s
+}
+
+func (s *Histogram) quantiles() {
 	s.P50, s.P95, s.P99 = s.Quantile(0.5), s.Quantile(0.95), s.Quantile(0.99)
+}
+
+// plus is the sum of two histograms with the same bounds. A histogram
+// without buckets, or with other bounds (of another version), adds nothing.
+func (s Histogram) plus(o Histogram) Histogram {
+	if len(s.Counts) == 0 {
+		s, o = o, s
+	}
+	s.Counts = slices.Clone(s.Counts)
+	if slices.Equal(s.Bounds, o.Bounds) && len(s.Counts) == len(o.Counts) {
+		for i, n := range o.Counts {
+			s.Counts[i] += n
+		}
+		s.Count, s.Sum = s.Count+o.Count, s.Sum+o.Sum
+		s.quantiles()
+	}
 	return s
 }
 
@@ -111,6 +133,10 @@ type DestHistograms struct {
 	Latency Histogram `json:"latency_seconds"`
 	Payload Histogram `json:"payload_bytes"`
 	Batch   Histogram `json:"batch_items"`
+}
+
+func (h *DestHistograms) plus(o *DestHistograms) *DestHistograms {
+	return &DestHistograms{h.Latency.plus(o.Latency), h.Payload.plus(o.Payload), h.Batch.plus(o.Batch)}
 }
 
 func (h *destHists) snapshot() *DestHistograms {

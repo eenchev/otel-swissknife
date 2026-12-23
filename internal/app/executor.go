@@ -52,6 +52,9 @@ type executor struct{ get func() *Core }
 // errStarting is the answer before the core is set.
 var errStarting = errors.New("the process is starting")
 
+// notFound marks the error of an unknown destination or run.
+func notFound(err error) error { return cluster.WithReason(err, cluster.ReasonNotFound) }
+
 func (e executor) core() (*Core, error) {
 	if c := e.get(); c != nil {
 		return c, nil
@@ -88,7 +91,7 @@ func (e executor) TestDestination(ctx context.Context, name string) (any, error)
 	}
 	d, ok := c.P.Forward.Config(name)
 	if !ok {
-		return nil, forwarder.ErrNotFound
+		return nil, notFound(forwarder.ErrNotFound)
 	}
 	return conntest.Run(ctx, d), nil
 }
@@ -99,7 +102,10 @@ func (e executor) DestinationBatches(name string) (any, error) {
 		return nil, err
 	}
 	b, err := c.P.Forward.Batches(name)
-	return map[string]any{"batches": b}, err
+	if err != nil {
+		return nil, notFound(err)
+	}
+	return map[string]any{"batches": b}, nil
 }
 
 func (e executor) StartLoad(raw json.RawMessage) (any, error) {
@@ -149,9 +155,13 @@ func (e executor) Compare(ctx context.Context, raw json.RawMessage, items cluste
 	if err != nil {
 		return nil, err
 	}
-	return c.compare(ctx, spec, func(string, string, time.Time, time.Time) (model.Signal, []*capture.Record, error) {
+	res, err := c.compare(ctx, spec, func(string, string, time.Time, time.Time) (model.Signal, []*capture.Record, error) {
 		return sig, recs, nil
 	})
+	if errors.Is(err, ErrComparing) {
+		err = cluster.WithReason(err, cluster.ReasonBusy)
+	}
+	return res, err
 }
 
 func (e executor) StopRun(run, id string) (any, error) {
@@ -162,12 +172,12 @@ func (e executor) StopRun(run, id string) (any, error) {
 	switch {
 	case run == cluster.RunLoads && c.Loads != nil:
 		if err := c.Loads.Stop(id); err != nil {
-			return nil, err
+			return nil, notFound(err)
 		}
 		return c.Loads.Get(id)
 	case run == cluster.RunReplays && c.Replays != nil:
 		if err := c.Replays.Stop(id); err != nil {
-			return nil, err
+			return nil, notFound(err)
 		}
 		return c.Replays.Get(id)
 	}

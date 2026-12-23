@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/history"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
@@ -114,14 +113,18 @@ func (s *Server) statsHistory(r *http.Request) (historyAnswer, error) {
 	return a, nil
 }
 
-func (s *Server) clearHistory(*http.Request) (okAnswer, error) {
+// clearHistory removes the history. On Main, each ingestor and analyzer
+// removes its own (docs/cluster.md#remove-the-stats-history).
+func (s *Server) clearHistory(r *http.Request) (okAnswer, error) {
 	if s.History == nil {
 		return okAnswer{}, errNoHistory
 	}
-	if err := s.History.Clear(); err != nil {
-		if errors.Is(err, cluster.ErrHistoryReadOnly) {
-			return okAnswer{}, badRequest(err)
-		}
+	if s.isMain() {
+		return s.mainReset(r, func(actor string) error {
+			return s.Live.History.ClearAll(r.Context(), actor, time.Now())
+		})
+	}
+	if err := s.History.Clear(time.Now()); err != nil {
 		return okAnswer{}, err
 	}
 	return okAnswer{OK: true}, nil

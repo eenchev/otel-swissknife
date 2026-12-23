@@ -7,6 +7,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/app"
 	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/sampling"
 	"github.com/eenchev/otel-swissknife/internal/transform"
 )
 
@@ -77,7 +78,8 @@ func (s *Server) mainSampling(r *http.Request) (app.Sampling, error) {
 	if err := s.publishCluster(r, func(d *config.DesiredSettings) { d.Sampling = &cfg }); err != nil {
 		return app.Sampling{}, err
 	}
-	b.Stats = nil
+	// The counters start again when an ingestor applies the new sampling.
+	b.Stats = &sampling.Stats{}
 	return b, nil
 }
 

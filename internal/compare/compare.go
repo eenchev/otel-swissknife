@@ -30,7 +30,7 @@ const (
 	DefaultBatchSize = 100
 	MaxBatchSize     = 1000
 	maxErrors        = 10
-	maxDuration      = 2 * time.Minute
+	MaxDuration      = 2 * time.Minute
 )
 
 // MarkerHeader marks the requests of a comparison, so that a backend or
@@ -137,7 +137,7 @@ func Run(ctx context.Context, spec Spec, items Items, configs Configs) (Result, 
 		return Result{}, err
 	}
 	res.Items, res.Requests = len(recs), len(reqs)
-	ctx, cancel := context.WithTimeout(ctx, maxDuration)
+	ctx, cancel := context.WithTimeout(ctx, MaxDuration)
 	defer cancel()
 	t0 := time.Now()
 	res.Destinations = make([]Dest, len(dests))
@@ -149,6 +149,12 @@ func Run(ctx context.Context, spec Spec, items Items, configs Configs) (Result, 
 	res.DurationMs = float64(time.Since(t0).Microseconds()) / 1000
 	res.Differences = differences(res.Destinations)
 	return res, nil
+}
+
+// Check tells what is wrong with the spec.
+func (s Spec) Check(configs Configs) error {
+	_, err := s.normalize(configs)
+	return err
 }
 
 func (s *Spec) normalize(configs Configs) ([]config.Destination, error) {

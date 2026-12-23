@@ -85,11 +85,11 @@ func (rr runRouter[Sp, St]) start(req *http.Request) (St, error) {
 		return zero, err
 	}
 	if rr.onMain() {
-		raw, ing, err := rr.d.remote.start(req, spec)
+		x, err := rr.d.remote.start(req, spec)
 		if err != nil {
 			return zero, err
 		}
-		return withIngestor[St](raw, ing)
+		return withIngestor[St](x.raw, x.ingestor)
 	}
 	st, err := r.Start(spec)
 	switch {
@@ -144,7 +144,7 @@ func (s *Server) loadRoutes(h route) {
 	runRoutes(h, "/api/v1/loads", runDocs{
 		"List the load-generator runs", "Start a load-generator run", "Get a load-generator run",
 		"Stop a load-generator run", "the load generator is not enabled", s.isMain,
-		mainRuns{s, cluster.RunLoads, cluster.KindLoadStart},
+		mainRuns{s, cluster.RunLoads, cluster.KindLoadStart, loadgen.ErrNotFound},
 	}, func() runner[loadgen.Spec, loadgen.Status] {
 		if s.Loads == nil {
 			return nil
@@ -157,7 +157,7 @@ func (s *Server) replayRoutes(h route) {
 	runRoutes(h, "/api/v1/replays", runDocs{
 		"List the replays", "Start a replay of a capture", "Get a replay", "Stop a replay", "replay is not enabled",
 		s.isMain,
-		mainRuns{s, cluster.RunReplays, cluster.KindReplayStart},
+		mainRuns{s, cluster.RunReplays, cluster.KindReplayStart, replay.ErrNotFound},
 	}, func() runner[replay.Spec, replay.Status] {
 		if s.Replays == nil {
 			return nil

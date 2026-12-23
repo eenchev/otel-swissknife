@@ -6,6 +6,10 @@
         "properties": {
           "error": {
             "type": "string"
+          },
+          "ingestor": {
+            "type": "string",
+            "description": "The ingestor that gave the error (Main only)."
           }
         },
         "required": [

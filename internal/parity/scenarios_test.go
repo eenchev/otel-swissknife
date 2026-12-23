@@ -36,6 +36,8 @@ var scenarios = []scenario{
 	{"destinations", destinationStory},
 	{"detector-settings", detectorSettings},
 	{"errors", errorAnswers},
+	{"histograms", histogramStory},
+	{"history", historyStory},
 	{"load", loadStory},
 	{"mcp", mcpStory},
 	{"opamp", opampStory},
@@ -45,6 +47,7 @@ var scenarios = []scenario{
 	{"replay", replayStory},
 	{"resets", resetStory},
 	{"restart", restartStory},
+	{"runs", runStory},
 	{"sampling", samplingStory},
 	{"self-metrics", selfMetrics},
 	{"service-attributes", serviceAttributes},
@@ -434,6 +437,8 @@ func errorAnswers(d *deployment) any {
 	step := func(s string) m {
 		return m{"processors": []m{{"name": "x", "type": "transform", "signal": "traces", "statements": []string{s}}}}
 	}
+	d.send(traces(1, "GET /pay"))
+	d.captured("GET /pay")
 	out := m{}
 	for name, c := range map[string]struct {
 		method, path string
@@ -448,13 +453,28 @@ func errorAnswers(d *deployment) any {
 		"unknown load":        {http.MethodGet, "/loads/none", nil},
 		"unknown trace":       {http.MethodGet, "/traces/ffffffffffffffffffffffffffffffff", nil},
 		"unknown destination": {http.MethodPost, "/destinations/none/test", nil},
+		"batches of none":     {http.MethodGet, "/destinations/none/batches", nil},
+		"stop no replay":      {http.MethodPost, "/replays/none/stop", nil},
+		"stop no load":        {http.MethodPost, "/loads/none/stop", nil},
+		"send to none":        {http.MethodPost, "/compose/send", m{"signal": "traces", "otlp": "{}", "target": m{"destination": "none"}}},
+		"replay to none":      {http.MethodPost, "/replays", m{"capture": "all", "destination": "none"}},
+		"send without data":   {http.MethodPost, "/compose/send", m{"signal": "traces", "target": m{"destination": "backend"}}},
+		"send, bad data":      {http.MethodPost, "/compose/send", m{"signal": "traces", "otlp": "{", "target": m{"destination": "backend"}}},
+		"load, bad data":      {http.MethodPost, "/loads", m{"signal": "traces", "otlp": "{", "target": m{"destination": "backend"}, "rate": 1}},
+		"load to none":        {http.MethodPost, "/loads", m{"signal": "traces", "otlp": "{}", "target": m{"destination": "none"}, "rate": 1}},
+		"replay, bad speed":   {http.MethodPost, "/replays", m{"capture": "all", "destination": "backend", "speed": -1}},
+		"compare, bad limit":  {http.MethodPost, "/compare", m{"capture": "all", "destinations": []string{"backend", "x"}, "limit": -1}},
+		"replay of none":      {http.MethodPost, "/replays", m{"capture": "none", "destination": "backend"}},
+		"load without a rate": {http.MethodPost, "/loads", m{"signal": "traces"}},
+		"compare with none":   {http.MethodPost, "/compare", m{"capture": "all", "destinations": []string{"backend", "none"}}},
+		"compare with one":    {http.MethodPost, "/compare", m{"capture": "all", "destinations": []string{"backend"}}},
 		"capture, bad signal": {http.MethodPost, "/captures", m{"id": "x", "name": "x", "signal": "smells"}},
 		"capture, two times":  {http.MethodPost, "/captures", m{"id": "all", "name": "all", "signal": "traces"}},
 		"sampling, bad":       {http.MethodPut, "/sampling", m{"head": m{"sampling_percentage": 300}}},
-		"limits, bad":         {http.MethodPut, "/limits", m{"max_attribute_length": -1}},
+		"limits, bad":         {http.MethodPut, "/limits", m{"max_attributes": -1}},
 		"unknown template":    {http.MethodGet, "/compose/template?signal=traces&kind=none", nil},
 	} {
-		out[name] = d.code(c.method, c.path, c.body)
+		out[name] = d.refusal(c.method, c.path, c.body)
 	}
 	return out
 }
@@ -607,7 +627,27 @@ func samplingStory(d *deployment) any {
 		time.Sleep(100 * time.Millisecond)
 		return len(d.backend.spans()) == before
 	})
-	return m{"code": code, "dropped": dropped, "exports still work": d.send(traces(99, "last"))}
+	var got struct {
+		Stats struct {
+			Kept    int `json:"head_kept_spans"`
+			Dropped int `json:"head_dropped_spans"`
+		} `json:"stats"`
+	}
+	read := func() int { d.get("/sampling", &got); return got.Stats.Dropped }
+	d.wait("the counters", func() bool { return read() > 0 })
+	d.send(traces(98, "more"))
+	last := read()
+	d.wait("the last span in the counters", func() bool { now := read(); same := now == last; last = now; time.Sleep(time.Second); return same })
+	// A change of other settings does not start the counters again.
+	other := d.code(http.MethodPut, "/processors", m{"processors": []m{
+		{"name": "mark", "type": "transform", "signal": "traces", "statements": []string{`set(attributes["mark"], "yes")`}},
+	}})
+	d.wait("the other settings", func() bool { return d.runs("ing-1", "mark") })
+	d.send(traces(99, "last"))
+	return m{
+		"code": code, "dropped": dropped, "other settings": other, "kept": got.Stats.Kept > 0,
+		"counters go on": poll(absent, func() bool { return read() == last+1 }),
+	}
 }
 
 func serviceAttributes(d *deployment) any {

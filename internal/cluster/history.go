@@ -17,10 +17,6 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
-// ErrHistoryReadOnly is returned for a change of the cluster history:
-// each ingestor writes and prunes its own history.
-var ErrHistoryReadOnly = errors.New("the cluster stats history is read-only on main: each ingestor keeps its own")
-
 // historyIDsTTL is how long the list of the ingestors with a history is
 // kept before it is read again.
 const historyIDsTTL = time.Minute
@@ -28,6 +24,10 @@ const historyIDsTTL = time.Minute
 // usageTTL is how long Main uses the sizes of all histories: to find them, it
 // lists the keys of each ingestor.
 const usageTTL = 5 * time.Minute
+
+// clearsTTL is how old the last removal of the history can be: until a new
+// one, Main shows which ingestors did it.
+const clearsTTL = 5 * time.Second
 
 // historyReads is the most ingestors that one Read or Usage reads at the same
 // time.
@@ -66,6 +66,10 @@ type historyState struct {
 	cache map[string]mergedSegment
 	order []string // cache keys, oldest first
 	usage cached.Value[[]storage.HistoryUsage]
+	// clears is the last removal of the history; cleared is its last good
+	// read.
+	clears  cached.Value[historyClears]
+	cleared historyClears
 }
 
 // mergedSegment is one segment, summed over ingestors.
@@ -79,7 +83,10 @@ type mergedSegment struct {
 func NewHistory(st objstore.Store, tenant string) *History {
 	return &History{
 		st: st, tenant: tenant, now: time.Now,
-		c: &historyState{cache: map[string]mergedSegment{}, usage: cached.Value[[]storage.HistoryUsage]{TTL: usageTTL}},
+		c: &historyState{
+			cache: map[string]mergedSegment{}, usage: cached.Value[[]storage.HistoryUsage]{TTL: usageTTL},
+			clears: cached.Value[historyClears]{TTL: clearsTTL},
+		},
 	}
 }
 
@@ -153,6 +160,12 @@ func (h *History) Read(step time.Duration, from, to time.Time) ([]storage.Histor
 	if err != nil && len(ids) == 0 {
 		return nil, err
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	cl, err := h.clears(ctx)
+	if err != nil {
+		return nil, err
+	}
 	if to.IsZero() {
 		to = h.now()
 	}
@@ -163,16 +176,16 @@ func (h *History) Read(step time.Duration, from, to time.Time) ([]storage.Histor
 		open++
 	}
 	// Before the stored steps: a step that ends now is then in one of the two.
-	prog := h.progress(step)
+	prog := h.progress(step, cl)
 	var out []storage.HistoryRow
 	missing := map[string]error{}
 	for _, s := range starts[:open] {
 		// One step after its end, the segment is read a last time: a write can
 		// be late.
 		upTo := min(last, storage.HistorySegmentEnd(step, s)+int64(step/time.Second))
-		out = append(out, storage.InRows(h.merged(step, s, upTo, ids, missing), from, to)...)
+		out = append(out, storage.InRows(h.merged(cl, step, s, upTo, ids, missing), from, to)...)
 	}
-	rows, stored := h.open(step, starts[open:], ids, missing)
+	rows, stored := h.open(cl, step, starts[open:], ids, missing)
 	out = append(out, storage.InRows(rows, from, to)...)
 	for id, rs := range prog {
 		rs = slices.DeleteFunc(rs, func(r storage.HistoryRow) bool {
@@ -191,7 +204,7 @@ func (h *History) Read(step time.Duration, from, to time.Time) ([]storage.Histor
 // open reads the segments of all ids that can still change. stored has the
 // times of the rows of each id; missing gets the ids that failed.
 func (h *History) open(
-	step time.Duration, starts []int64, ids []string, missing map[string]error,
+	cl historyClears, step time.Duration, starts []int64, ids []string, missing map[string]error,
 ) (out []storage.HistoryRow, stored map[string]map[int64]bool) {
 	reads := make([]segRead, 0, len(starts)*len(ids))
 	for _, s := range starts {
@@ -199,7 +212,7 @@ func (h *History) open(
 			reads = append(reads, segRead{id, s})
 		}
 	}
-	rows, errs := h.segments(step, reads)
+	rows, errs := h.segments(cl, step, reads)
 	stored = map[string]map[int64]bool{}
 	for i, r := range reads {
 		if errs[i] != nil {
@@ -218,9 +231,12 @@ func (h *History) open(
 }
 
 // segments reads segments at the same time.
-func (h *History) segments(step time.Duration, reads []segRead) ([][]storage.HistoryRow, []error) {
+func (h *History) segments(cl historyClears, step time.Duration, reads []segRead) ([][]storage.HistoryRow, []error) {
 	rows, errs := make([][]storage.HistoryRow, len(reads)), make([]error, len(reads))
-	par.Each(len(reads), historyReads, func(i int) { rows[i], errs[i] = h.segment(step, reads[i]) })
+	par.Each(len(reads), historyReads, func(i int) {
+		rows[i], errs[i] = h.segment(step, reads[i])
+		rows[i] = cl.hide(reads[i].id, rows[i], time.Time{})
+	})
 	return rows, errs
 }
 
@@ -229,9 +245,9 @@ func (h *History) segments(step time.Duration, reads []segRead) ([][]storage.His
 // ingestor; a new ingestor adds its rows later. The ingestors whose segment
 // cannot be read go to missing.
 func (h *History) merged(
-	step time.Duration, start, upTo int64, ids []string, missing map[string]error,
+	cl historyClears, step time.Duration, start, upTo int64, ids []string, missing map[string]error,
 ) []storage.HistoryRow {
-	key := fmt.Sprintf("%s/%s/%d-%d", h.only, step, start, upTo)
+	key := fmt.Sprintf("%s/%s/%d-%d/%d", h.only, step, start, upTo, cl.at.UnixNano())
 	h.c.mu.Lock()
 	m := h.c.cache[key]
 	h.c.mu.Unlock()
@@ -250,7 +266,7 @@ func (h *History) merged(
 	if len(reads) == 0 {
 		return m.rows
 	}
-	rows, errs := h.segments(step, reads)
+	rows, errs := h.segments(cl, step, reads)
 	next := mergedSegment{ids: maps.Clone(m.ids)}
 	if next.ids == nil {
 		next.ids = map[string]bool{}
@@ -295,7 +311,7 @@ func (h *History) lives() []Live {
 
 // progress is the step in progress of each running ingestor of the view.
 // Without the live records, the history has the stored steps only.
-func (h *History) progress(step time.Duration) map[string][]storage.HistoryRow {
+func (h *History) progress(step time.Duration, cl historyClears) map[string][]storage.HistoryRow {
 	out := map[string][]storage.HistoryRow{}
 	for _, l := range h.lives() {
 		if h.only != "" && h.only != l.Instance {
@@ -303,7 +319,8 @@ func (h *History) progress(step time.Duration) map[string][]storage.HistoryRow {
 		}
 		for _, p := range l.History {
 			if p.Is(step) {
-				out[l.Instance] = append(out[l.Instance], p.StoreRow())
+				out[l.Instance] = append(out[l.Instance],
+					cl.hide(l.Instance, []storage.HistoryRow{p.StoreRow()}, l.Updated)...)
 			}
 		}
 	}
@@ -340,8 +357,8 @@ func (*History) Append(time.Duration, []storage.HistoryRow) error { return nil }
 // Prune implements storage.History: each ingestor prunes its own.
 func (*History) Prune(time.Duration, time.Time) error { return nil }
 
-// Clear implements storage.History: it returns ErrHistoryReadOnly.
-func (*History) Clear() error { return ErrHistoryReadOnly }
+// Clear implements storage.History; use ClearAll to name the user.
+func (h *History) Clear() error { return h.ClearAll(context.Background(), "anonymous", h.now()) }
 
 // Usage implements storage.History: the sums of the ingestors, with the
 // oldest segment of each step. The sums of all ingestors can be usageTTL old.
@@ -360,6 +377,12 @@ func (h *History) readUsage(ctx context.Context) ([]storage.HistoryUsage, error)
 	if err != nil && len(ids) == 0 {
 		return nil, err
 	}
+	// The steps of an ingestor that ended before the removal do not show.
+	cl, err := h.clears(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids = slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return !cl.done(id) })
 	lists, errs := make([][]storage.Blob, len(ids)), make([]error, len(ids))
 	par.Each(len(ids), historyReads, func(i int) {
 		b, err := h.blobs(ids[i])

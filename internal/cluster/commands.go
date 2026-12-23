@@ -17,6 +17,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/auth"
 	"github.com/eenchev/otel-swissknife/internal/caller"
+	"github.com/eenchev/otel-swissknife/internal/compare"
 	"github.com/eenchev/otel-swissknife/internal/compose"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
@@ -74,7 +75,7 @@ var kindDeadline = map[string]time.Duration{
 	KindDestinationBatches: 10 * time.Second,
 	KindLoadStart:          10 * time.Second,
 	KindReplayStart:        30 * time.Second,
-	KindCompare:            CommandTTL,
+	KindCompare:            compare.MaxDuration + 15*time.Second,
 	KindRunStop:            10 * time.Second,
 	KindReload:             30 * time.Second,
 }
@@ -217,6 +218,39 @@ type CommandResult struct {
 	// answer of the standalone role).
 	Report json.RawMessage `json:"report,omitempty"`
 	Error  string          `json:"error,omitempty"`
+	// Reason tells Main which status the API of the standalone role has for
+	// the error; empty for a wrong request.
+	Reason string `json:"reason,omitempty"`
+}
+
+// The reasons of a failed command.
+const (
+	ReasonNotFound = "not_found"
+	ReasonBusy     = "busy"
+)
+
+// reasonError is an error of an Executor with its reason.
+type reasonError struct {
+	error
+	reason string
+}
+
+func (e reasonError) Unwrap() error { return e.error }
+
+// WithReason gives an error of an Executor a reason.
+func WithReason(err error, reason string) error { return reasonError{err, reason} }
+
+// CommandError tells that an instance did not do a command. Its text is the
+// text of the standalone role when the instance ran the command.
+type CommandError struct {
+	Instance, Status, Reason, Msg string
+}
+
+func (e *CommandError) Error() string {
+	if e.Status == StatusFailed {
+		return e.Msg
+	}
+	return fmt.Sprintf("instance %s: %s: %s", e.Instance, e.Status, e.Msg)
 }
 
 // AuditRecord tells who asked an ingestor for what, and the outcome, with
@@ -338,11 +372,19 @@ func (c *Commands) Wait(ctx context.Context, ingestor, id string, poll time.Dura
 	defer c.withdraw(ctx, c.cmdPrefix(ingestor)+id+".json")
 	t := time.NewTicker(poll)
 	defer t.Stop()
+	// The instance has CommandTTL to start, then the time of the kind.
+	limit := time.NewTimer(CommandTTL + waitMargin)
+	defer limit.Stop()
+	started := false
 	var readErr error
 	for {
 		r, err := c.Result(ctx, ingestor, id)
 		if err == nil && r.Status != StatusRunning {
 			return r, nil
+		}
+		if err == nil && !started {
+			started = true
+			limit.Reset(kindDeadline[r.Kind] + waitMargin)
 		}
 		if err != nil && !errors.Is(err, objstore.ErrNotFound) && ctx.Err() == nil {
 			readErr = fmt.Errorf("last read error: %w", err)
@@ -350,10 +392,16 @@ func (c *Commands) Wait(ctx context.Context, ingestor, id string, poll time.Dura
 		select {
 		case <-ctx.Done():
 			return CommandResult{}, fmt.Errorf("instance %s did not answer: %w", ingestor, errors.Join(ctx.Err(), readErr))
+		case <-limit.C:
+			return CommandResult{}, fmt.Errorf("instance %s did not answer in time: %w", ingestor,
+				errors.Join(context.DeadlineExceeded, readErr))
 		case <-t.C:
 		}
 	}
 }
+
+// waitMargin is the time for the storage in the limits of Wait.
+const waitMargin = 5 * time.Second
 
 // Result reads the result of a command: objstore.ErrNotFound before the
 // ingestor claims it.
@@ -482,7 +530,8 @@ type ReloadReport struct {
 }
 
 // Runner runs the commands of one ingestor: it reads them each Poll and
-// runs them one at a time, each once.
+// runs them one at a time, each once. A compare can take minutes: it runs
+// beside the other commands (the Executor runs one compare at a time).
 type Runner struct {
 	C        *Commands
 	Ingestor string
@@ -504,10 +553,13 @@ type Runner struct {
 	done map[string]time.Time
 	// swept is the time of the last removal of old records.
 	swept time.Time
+	// beside are the compares that run.
+	beside sync.WaitGroup
 }
 
 // Run reads and runs the commands until ctx ends.
 func (r *Runner) Run(ctx context.Context) {
+	defer r.beside.Wait()
 	t := time.NewTicker(r.Poll)
 	defer t.Stop()
 	for {
@@ -556,7 +608,11 @@ func (r *Runner) Step(ctx context.Context, now time.Time) error {
 	return nil
 }
 
-// sweep removes the results older than 2 CommandTTL, the commands that
+// resultKeep is how long an ingestor keeps a result: longer than the
+// longest command.
+const resultKeep = 10 * time.Minute
+
+// sweep removes the results older than resultKeep, the commands that
 // Main left (it crashed) and the audit records older than AuditKeep. The
 // ids hold the time: it reads no objects.
 func (r *Runner) sweep(ctx context.Context, now time.Time) {
@@ -564,7 +620,7 @@ func (r *Runner) sweep(ctx context.Context, now time.Time) {
 		prefix string
 		keep   time.Duration
 	}{
-		{r.C.resPrefix(r.Ingestor), 2 * CommandTTL},
+		{r.C.resPrefix(r.Ingestor), resultKeep},
 		{r.C.cmdPrefix(r.Ingestor), 2 * CommandTTL},
 		{r.C.auditPrefix(r.Ingestor), AuditKeep},
 	} {
@@ -627,15 +683,24 @@ func (r *Runner) run(ctx context.Context, id string, now time.Time) bool {
 	} else if !ok {
 		return true
 	}
+	if cmd.Kind == KindCompare {
+		r.beside.Go(func() { r.do(ctx, cmd, out) })
+	} else {
+		r.do(ctx, cmd, out)
+	}
+	return true
+}
+
+// do runs a command that this process claimed.
+func (r *Runner) do(ctx context.Context, cmd Command, out CommandResult) {
 	run, cancel := context.WithTimeout(ctx, kindDeadline[cmd.Kind])
 	defer cancel()
-	err = r.exec(run, cmd, &out)
+	err := r.exec(run, cmd, &out)
 	status := StatusOK
 	if err != nil {
 		status = StatusFailed
 	}
 	r.finish(ctx, cmd, out, status, err)
-	return true
 }
 
 // runs tells whether this process runs the commands of kind.
@@ -724,6 +789,9 @@ func (r *Runner) finish(parent context.Context, cmd Command, out CommandResult, 
 	observeCommand(out.Kind, status, out.Done.Sub(out.Started))
 	if err != nil {
 		out.Error = err.Error()
+		if re, ok := errors.AsType[reasonError](err); ok {
+			out.Reason = re.reason
+		}
 	}
 	data, merr := json.Marshal(out)
 	if merr == nil {
@@ -794,15 +862,13 @@ func (m *Remote) Do(ctx context.Context, ing string, cmd Command) (CommandResult
 	if err != nil {
 		return CommandResult{}, err
 	}
-	wait, cancel := context.WithTimeout(ctx, CommandTTL+5*time.Second)
-	defer cancel()
-	out, err := m.C.Wait(wait, ing, id, m.Poll)
+	out, err := m.C.Wait(ctx, ing, id, m.Poll)
 	if err != nil {
 		return out, err
 	}
 	status = out.Status
 	if status != StatusOK {
-		return out, fmt.Errorf("instance %s: %s: %s", ing, out.Status, out.Error)
+		return out, &CommandError{Instance: ing, Status: out.Status, Reason: out.Reason, Msg: out.Error}
 	}
 	return out, nil
 }
@@ -918,11 +984,12 @@ func (m *Remote) Results() []*compose.Result {
 // shared_storage.disable_commands never gets one.
 func pickIngestor(s *Snapshot, req compose.SendRequest, settled time.Time) (string, error) {
 	dest := req.Target.Destination
-	fresh, off := "", ""
+	running, fresh, off := false, "", ""
 	for _, in := range s.Instances {
 		if in.Older || in.Health != registry.HealthUp || in.Details == nil || in.Details.Ingestor == nil {
 			continue
 		}
+		running = true
 		if req.Route != "proxy" && !hasDestination(in.Details.Ingestor, dest) {
 			continue
 		}
@@ -943,10 +1010,10 @@ func pickIngestor(s *Snapshot, req compose.SendRequest, settled time.Time) (stri
 	if off != "" {
 		return "", errCommandsOff(off)
 	}
-	if dest == "" {
+	if !running {
 		return "", errors.New("no running ingestor")
 	}
-	return "", fmt.Errorf("no running ingestor has the destination %q: %w", dest, forwarder.ErrNotFound)
+	return "", forwarder.ErrNotFound
 }
 
 func errCommandsOff(ingestor string) error {

@@ -239,14 +239,21 @@ func (s *Sender) target(req SendRequest) (config.Destination, error) {
 	return ResolveTarget(s.P, req.Target)
 }
 
+// ErrNoTarget is the error of a direct send without a destination.
+var ErrNoTarget = errors.New("target: give the name of a configured destination")
+
+// ErrUnknownTarget is the error of a send to a destination that is not in
+// the config.
+func ErrUnknownTarget(name string) error { return fmt.Errorf("unknown destination %q", name) }
+
 // ResolveTarget returns the config of a configured destination by name.
 func ResolveTarget(p *pipeline.Pipeline, t Target) (config.Destination, error) {
 	if t.Destination == "" {
-		return config.Destination{}, errors.New("target: give the name of a configured destination")
+		return config.Destination{}, ErrNoTarget
 	}
 	d, ok := p.Forward.Config(t.Destination)
 	if !ok {
-		return d, fmt.Errorf("unknown destination %q", t.Destination)
+		return d, ErrUnknownTarget(t.Destination)
 	}
 	return d, nil
 }

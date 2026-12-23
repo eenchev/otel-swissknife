@@ -139,7 +139,14 @@ Limits:
 
 - Set the same `storage.stats.levels` on Main and on the ingestors. Main reads only the steps that its own levels have.
 - The ingestor writes a step when it ends. Before that, the live record of the ingestor has the steps in progress with their top lists, and Main adds them. Thus the last step on Main is as old as the live record (`shared_storage.status_interval`). The live 5 minutes come from the live records ([Traffic on Main](#traffic-on-main)).
-- `DELETE /api/v1/stats/history` returns 400 on Main: each ingestor keeps its own history.
+
+### Remove the stats history
+
+`DELETE /api/v1/stats/history` on Main (MCP `delete_stats_history`) removes the stats history of the cluster, as in the standalone role. Only `shared_storage.settings_editors` and `traffic_editors` can do this.
+
+1. Main writes the time and the actor to `resets/v1/<tenant>/history.json`. From this moment, Main hides the steps from before that time.
+2. In the next `status_interval`, each ingestor and each analyzer removes its own history. Then it writes the mark `cleared.json` to its folder in `stats/v1/<tenant>/`. An instance that does not run does this at its next start.
+3. An instance that never runs again keeps its files in the storage. Main does not show them. To free the space, delete `stats/v1/<tenant>/<role>/<id>/` by hand.
 
 ## Commands from Main
 
@@ -157,15 +164,17 @@ Main has no destinations and does not call the other processes. On Main, these a
 
 1. Main selects one ingestor: the `instance` query parameter (on the Pipeline page, the ingestor list), or a running ingestor that has the destination (any running ingestor for the proxy route). It prefers a boot that runs for at least `shared_storage.settle_time` (default 1m): a new boot, which can flap, gets the command only when no other ingestor has the destination. Main never sends one action to many ingestors.
 2. Main writes the command to `cmd/v1/<tenant>/<ingestor_id>/<id>.json`, with the kind, the actor (the signed-in user of Main, `basic:<name>` or `oidc:<name>`, else `anonymous`; for the MCP server also [its client](mcp-roles.md#audit)) and the expiry (1 minute). With a [leader election](high-availability.md), the command also has the number of the leader, and an ingestor refuses a command of an earlier leader. Only Main writes commands. The kinds are a closed list: an ingestor refuses other kinds. A command has no endpoint and no config: the ingestor uses only its own config destinations, as in the standalone role.
-3. The ingestor reads its commands each `shared_storage.command_poll` (default 1s) and runs them one at a time. Before it runs a command, it writes the result `res/v1/<tenant>/<ingestor_id>/<id>.json` with the status `running`, only when no result exists. Thus a command runs at most one time, also when Main writes it again or the ingestor restarts. Each kind has a time limit to start (send 1 minute, test 30 seconds, batches 10 seconds, load and stop 10 seconds, replay and reload 30 seconds, compare 1 minute).
+3. The ingestor reads its commands each `shared_storage.command_poll` (default 1s) and runs them one at a time. Only a compare runs at the same time as the other commands, because it can take 2 minutes. Before it runs a command, it writes the result `res/v1/<tenant>/<ingestor_id>/<id>.json` with the status `running`, only when no result exists. Thus a command runs at most one time, also when Main writes it again or the ingestor restarts. Each kind has a time limit to start (send 1 minute, test 30 seconds, batches 10 seconds, load and stop 10 seconds, replay and reload 30 seconds, compare 2 minutes and 15 seconds).
 4. The ingestor writes the outcome (`ok`, `failed`, `refused` or `expired`) to the result, and an audit record to `audit/v1/<tenant>/<ingestor_id>/<id>.json`: id, kind, actor, target, status, times and the start of the error. The audit record has no payload and no credentials.
 5. Main reads the result, removes the command and shows the result, with the ingestor (`<destination> via ingestor <ingestor_id>`).
+
+When an action fails, Main gives the status code and the error text of the standalone role: 404 for an unknown destination or run, 409 for a second compare, else 400. The answer also has the field `ingestor`. The UI and the MCP tools show it after the text: `(ingestor <ingestor_id>)`.
 
 Each ingestor numbers its own runs. When two ingestors have a run with the same id, a stop without `instance` gets 409 and stops nothing. With `instance`, a stop also works for a run that started just now.
 
 When the storage fails, nothing runs two times. Main writes a command again only when it is not stored, and an ingestor recognizes its own `running` result when the answer to the write was lost. A stop of the ingestor also writes the outcome of the running command.
 
-An ingestor does not start a command after its expiry, and Main stops to wait after 1 minute. The ingestor removes the results and the commands that are older than 2 minutes, and the audit records that are older than 7 days. Set `shared_storage.disable_commands: true` on an ingestor that must not run commands for Main. Main then does not select this ingestor, and refuses a command that names it.
+An ingestor does not start a command after its expiry, and Main stops to wait when no ingestor starts it in this time. For a command that started, Main waits until the time limit of its kind. The ingestor removes the commands that are older than 2 minutes, the results that are older than 10 minutes, and the audit records that are older than 7 days. Set `shared_storage.disable_commands: true` on an ingestor that must not run commands for Main. Main then does not select this ingestor, and refuses a command that names it.
 
 An analyzer runs only one kind of command: `reload`. `shared_storage.disable_commands: true` turns it off.
 
@@ -186,11 +195,11 @@ To make an instance read its config file again, click **Reload the file** (`POST
 
 A load, a replay and a compare run on the ingestor that Main selects, with the destinations of that ingestor:
 
-1. For a replay or a compare, Main reads the items from the consolidated captures (the `capture`, `from`, `to` and `limit` of the spec) and puts them in the command. The items of one command are at most 24 MiB: use a smaller time range or `limit` for more items.
+1. For a replay or a compare, Main reads the items from the consolidated captures (the `capture`, `from`, `to` and `limit` of the spec) and puts them in the command. The items of one command are at most 24 MiB: use a smaller time range or `limit` for more items. The items that do not go in the command count as `skipped`.
 2. The ingestor runs the replay or the compare on these items. The run shows the capture of Main.
 3. A replay that repeats until stopped (`loops` 0, or more than 1000) must not run on when Main is gone, because then nobody can stop it. While such a replay runs, Main renews a lease (`cmd/v1/<tenant>/replay-lease.json`) each `status_interval`. When the ingestor sees no renewal for 3 times `status_interval` (at least 1 minute), it stops the replay and tells the reason in its `error`. A restart of Main that is shorter does not stop the replay. A replay that ends by itself needs no lease.
 4. A send, a load or a replay through the proxy pipeline goes to the ingress archive of the ingestor first, as the requests of the clients ([ingest](ingest.md#requests-that-the-ingestor-makes)). Thus the captures on Main can have its items.
-5. A load and a replay run on after the command. Each ingestor adds its runs to its live record each `status_interval`. `GET /api/v1/loads` and `GET /api/v1/replays` on Main list the runs of all ingestors, each with its `ingestor`. A stop goes to the ingestor of the run.
+5. A load and a replay run on after the command. Each ingestor adds its runs to its live record each `status_interval`. `GET /api/v1/loads` and `GET /api/v1/replays` on Main list the runs of all ingestors, each with its `ingestor`. A run that you start or stop shows at once: Main keeps the answer of the command until the live record has it. A stop goes to the ingestor of the run.
 
 The answers have the `ingestor` field. Use `?instance=<ingestor_id>` to select the ingestor.
 
@@ -317,7 +326,7 @@ On Main, the `DELETE` routes of the findings are a logical clear (see [Reset on 
 
 ## Reset on Main
 
-Main receives nothing and keeps no counters. Thus a reset on Main is logical: it changes only what Main shows. The ingestors and the analyzers keep their counters, their findings, the stats history and their self-metrics. Main keeps the resets in `resets/v1/<tenant>/resets.json` (a write with a version check), with the actor and the time of each reset. Only `shared_storage.settings_editors` and `traffic_editors` can reset.
+Main receives nothing and keeps no counters. Thus a reset on Main is logical: it changes only what Main shows. The ingestors and the analyzers keep their counters, their findings, the stats history and their self-metrics. To remove the stats history, see [Remove the stats history](#remove-the-stats-history). Main keeps the resets in `resets/v1/<tenant>/resets.json` (a write with a version check), with the actor and the time of each reset. Only `shared_storage.settings_editors` and `traffic_editors` can reset.
 
 | Category | Reset on Main |
 |---|---|

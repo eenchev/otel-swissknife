@@ -105,9 +105,6 @@ func TestClusterHistory(t *testing.T) {
 			if err != nil || us[0].Bytes == 0 || us[0].From.IsZero() {
 				t.Fatalf("usage: %+v %v", us, err)
 			}
-			if err := e.Clear(); !errors.Is(err, ErrHistoryReadOnly) {
-				t.Fatalf("clear: %v", err)
-			}
 		})
 	}
 }

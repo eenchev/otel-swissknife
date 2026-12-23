@@ -47,6 +47,7 @@ func (a *proc) openHistory(c config.StorageSettings, shared objstore.Store) (sto
 	case a.role == config.RoleMain:
 		h := cluster.NewHistory(shared, id.Tenant)
 		h.Live = func(ctx context.Context) ([]cluster.Live, error) { return a.dist.liveView.Get(ctx, time.Now()) }
+		a.dist.history = h
 		return h, nil
 	}
 	b, err := cluster.StatsBlobs(shared, id.Tenant, a.role, id.Ingestor)

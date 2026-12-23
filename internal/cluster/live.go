@@ -219,6 +219,8 @@ type LiveView struct {
 	ForgetAfter time.Duration
 	// Resets keeps the logical resets of Main; nil: no resets.
 	Resets *ResetStore
+	// History is the stats history of the ingestors; nil when it is off.
+	History *History
 	// Durable reads the committed findings of the partitions
 	// (docs/analyzer.md#durable-findings); nil: the findings come from the
 	// live records of the analyzers.

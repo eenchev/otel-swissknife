@@ -8,6 +8,8 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
 	"github.com/eenchev/otel-swissknife/internal/compare"
+	"github.com/eenchev/otel-swissknife/internal/config"
+	"github.com/eenchev/otel-swissknife/internal/forwarder"
 )
 
 func (s *Server) compareRoutes(h route) {
@@ -40,6 +42,14 @@ func (s *Server) remoteCompare(r *http.Request, spec compare.Spec) (compare.Resu
 	if s.Remote == nil {
 		return compare.Result{}, errNoCommands
 	}
+	ctx, instance := r.Context(), r.URL.Query().Get("instance")
+	err := spec.Check(func(name string) (config.Destination, bool) {
+		_, err := s.Remote.Target(ctx, instance, name)
+		return config.Destination{}, !errors.Is(err, forwarder.ErrNotFound)
+	})
+	if err != nil {
+		return compare.Result{}, badRequest(err)
+	}
 	raw, rs, err := specOf(spec)
 	if err != nil {
 		return compare.Result{}, err
@@ -49,12 +59,15 @@ func (s *Server) remoteCompare(r *http.Request, spec compare.Spec) (compare.Resu
 		limit = compare.DefaultLimit
 	}
 	cmd := cluster.Command{Kind: cluster.KindCompare, Spec: raw}
-	if cmd.Items, err = s.itemSet(rs, limit); err != nil {
+	var skipped int
+	if cmd.Items, skipped, err = s.itemSet(rs, limit); err != nil {
 		return compare.Result{}, err
 	}
-	rep, ing, err := s.remoteRun(r, cmd, rs.dest())
+	out, err := s.remoteRun(r, cmd, rs.dest())
 	if err != nil {
 		return compare.Result{}, err
 	}
-	return withIngestor[compare.Result](rep, ing)
+	res, err := withIngestor[compare.Result](out.Report, out.Ingestor)
+	res.Skipped += skipped
+	return res, err
 }

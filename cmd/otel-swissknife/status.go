@@ -49,6 +49,7 @@ func (a *proc) startView(cfg *config.Config, id storage.Identity) error {
 	if a.dist.liveView.Resets, err = cluster.NewResetStore(a.dist.store, id.Tenant); err != nil {
 		return err
 	}
+	a.dist.liveView.History = a.dist.history
 	if a.dist.liveView.Durable, err = findstore.NewReader(a.dist.store, a.dist.archive, id.Tenant); err != nil {
 		return err
 	}
@@ -113,6 +114,13 @@ func (a *proc) startStatus(cfg *config.Config, id storage.Identity) error {
 	if err != nil {
 		return err
 	}
+	if role != config.RoleMain && a.hist != nil {
+		rs, err := cluster.NewResetStore(st, id.Tenant)
+		if err != nil {
+			return err
+		}
+		a.dist.cleaner = &cluster.HistoryCleaner{Resets: rs, Role: role, Instance: id.Ingestor, Clear: a.hist.Clear}
+	}
 	s := &status{pub: pub, stop: make(chan struct{}), done: make(chan struct{}), instance: id.Ingestor, role: role}
 	a.dist.status = s
 	go func() {
@@ -156,6 +164,9 @@ func (a *proc) step(role string, id storage.Identity, tail config.ByteSize, ever
 	}
 	if a.dist.applier != nil {
 		task("settings", func(ctx context.Context) error { return a.dist.applier.Step(ctx, time.Now()) })
+	}
+	if a.dist.cleaner != nil {
+		task("stats_history", a.dist.cleaner.Step) // before the live record, which has the steps in progress
 	}
 	if a.dist.writer != nil {
 		task("backlog", a.readProgress)

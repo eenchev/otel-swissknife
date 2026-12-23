@@ -49,6 +49,13 @@ describe("api", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it("tells the ingestor of a failed action", async () => {
+    answer('{"error":"no such destination","ingestor":"ing-1"}', 404);
+    await expect(api("/test", { method: "POST" })).rejects.toThrow(
+      "no such destination (ingestor ing-1)",
+    );
+  });
+
   it("forgets the kept answers after a change", async () => {
     answer('{"n":1}');
     await api("/x");

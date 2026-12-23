@@ -278,7 +278,7 @@ func (e *Engine) pending(l Level, sig model.Signal, now time.Time) (int64, stats
 }
 
 func (e *Engine) pendingLocked(l Level, sig model.Signal, now time.Time) (int64, stats.Window) {
-	w := e.reg.Get(sig).Window(e.last, now.Unix()+1)
+	w := e.reg.Get(sig).Window(max(e.last, e.cleared), now.Unix()+1)
 	start := floorTo(e.last, l.Step)
 	for _, a := range e.acc {
 		if a.level == l {
