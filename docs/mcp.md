@@ -90,7 +90,7 @@ tls:                           # optional: serve MCP over HTTPS
   client_cert: require         # require or optional
 metrics:
   path: /metrics
-  disabled: false
+  enabled: true
   auth:                        # optional: credentials of the scraper
     tokens: []                 # bearer tokens, only for the metrics path
   groups:
@@ -243,7 +243,7 @@ Read tools (always available):
 | `get_storage` | What the store holds: the type, encryption, the writer identity, the items, segments, size and time range of each stored capture and of each of its partitions, the raw retention and the size of each step of the stats history (see [storage](storage.md#data-in-the-store)). |
 | `diff_captures` | Compare two captures or time windows: missing and new attributes and names, and changed cardinality (see [Capture diff](capture-diff.md)). |
 | `check_contract` | Check a capture against a [telemetry contract](contracts.md): pass, fail or skip for each rule, with the items that violate it. |
-| `get_contract_registry` | Show the Weaver registry that registry rules use (`contracts.registry`): paths and counts. |
+| `get_contract_registry` | Show the Weaver registry that registry rules use (`contracts.registries`): paths and counts. |
 | `get_capture_bundle` | A capture as one bundle, with stats and with sensitive values masked (see [Capture bundles](bundles.md)). |
 | `get_trace` | All spans of one trace, with the related logs. |
 | `get_profile_functions` | The functions of the captured profiles of one sample type, with the self and total values (see [Profiles](profiles.md)). |
@@ -306,7 +306,7 @@ Write tools (only for clients with the [`write` role](mcp-roles.md); not availab
 | `compare_destinations` | Send the same captured items to 2 to 8 destinations and compare the answers (see [Compare destinations](compare-destinations.md)). |
 | `send_otlp` | Send a composed OTLP request to a configured destination. |
 | `reload_instance` | Main only: make one ingestor or analyzer read its config file again (see [cluster status](cluster.md#commands-from-main)). |
-| `reload_config`, `save_config`, `set_config_autosave` | Reload or save the config file, and turn `config.autosave` on or off. |
+| `reload_config`, `save_config`, `set_config_autosave` | Reload or save the config file, and turn `config_file.autosave` on or off. |
 | `set_self_metric_groups` | Turn self-metric groups on or off. A group that is not in `groups` goes back to its default. |
 | `set_self_telemetry` | Change the log level or format, turn the OTLP export of the own logs or metrics on or off, or set the metrics interval. The export targets stay as the config has them. |
 | `reset_cardinality`, `reset_checks`, `reset_requests` | Forget the cardinality data, the check findings of a signal, and the request records of a signal. |
@@ -326,18 +326,20 @@ The tool list shows only the tools that work for the MCP server:
 
 | Right in the config of Main | Tools |
 |---|---|
-| `shared_storage.settings_editors` | `set_cluster_settings`, `set_ingestor_settings`, `set_analyzer_settings`, `set_analyzer_overrides`, `set_processors`, `set_sampling`, `set_limits`, `set_clock_skew_settings`, `set_duplicate_settings`, `update_settings`, `redact_pii`, `add_blackhole`, `update_destination`, `delete_destination` |
-| `shared_storage.traffic_editors` | `update_receiver`, `receiver_action`, `destination_action`, `reload_instance` |
+| `cluster.settings.editors` | `set_cluster_settings`, `set_ingestor_settings`, `set_analyzer_settings`, `set_analyzer_overrides`, `set_processors`, `set_sampling`, `set_limits`, `set_clock_skew_settings`, `set_duplicate_settings`, `update_settings`, `redact_pii`, `add_blackhole`, `update_destination`, `delete_destination` |
+| `cluster.settings.traffic_editors` | `update_receiver`, `receiver_action`, `destination_action`, `reload_instance` |
 
 To give the rights to the basic-auth user `mcp`:
 
 ```yaml
-runtime: { role: main }
+role: main
 shared_storage:
   type: s3
   s3: { bucket: otel-swissknife }
-  settings_editors: ["basic:admin", "basic:mcp"]
-  traffic_editors: ["basic:mcp"]
+cluster:
+  settings:
+    editors: ["basic:admin", "basic:mcp"]
+    traffic_editors: ["basic:mcp"]
 ```
 
 The list changes with the rights: a client sees the change after 1 minute or less. `read_only: true` and `tools.deny` remove tools also when the user has the right. When the MCP server cannot read the role or the rights, it shows all tools. The proxy checks each call. Thus the list is only a help for the agent, and it is not the protection.

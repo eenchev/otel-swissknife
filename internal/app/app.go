@@ -118,10 +118,10 @@ func (c *Core) defaultTelemetry() *selftel.Live {
 
 // Role is the runtime role of the process.
 func (c *Core) Role() string {
-	if c.Config == nil || c.Config.Runtime.Role == "" {
+	if c.Config == nil || c.Config.Role == "" {
 		return config.RoleStandalone
 	}
-	return c.Config.Runtime.Role
+	return c.Config.Role
 }
 
 // Change runs fn, which changes the live config, and then saves the

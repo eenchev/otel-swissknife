@@ -51,7 +51,7 @@ export function offItem(kind: string): OffItem {
   if (kind === "opamp") {
     return {
       title: "OpAMP server",
-      setting: "opamp.listen: 0.0.0.0:4320",
+      setting: "opamp.server.listen: 0.0.0.0:4320",
       then: "restart the proxy",
     };
   }
@@ -107,18 +107,18 @@ export function ReceiverCard({
   onDone: () => void;
   onCancel?: () => void;
 }): JSX.Element {
-  const [max, setMax] = useState(String(r.config.max_request_mib));
+  const [max, setMax] = useState(r.config.max_request_size);
   const [streams, setStreams] = useState(String(r.config.max_streams ?? ""));
   const [error, setError] = useState<string | null>(null);
   const cors = useCORS(r.config.cors);
-  const apply = (disabled: boolean): void => {
+  const apply = (enabled: boolean): void => {
     setError(null);
     const body = {
       listen: r.config.listen,
-      max_request_mib: Number(max),
+      max_request_size: max.trim(),
       max_streams: r.kind === "arrow" ? Number(streams) : undefined,
       cors: r.kind === "http" ? cors.body() : undefined,
-      disabled,
+      enabled,
     };
     api(ofIngestor(`/receivers/${r.kind}`), { method: "PUT", body }).then(onDone, (e: unknown) => {
       setError(message(e)); // the form stays open, to show it
@@ -162,7 +162,7 @@ function ReceiverForm(props: {
   max: string;
   setMax: (v: string) => void;
   error: string | null;
-  apply: (disabled: boolean) => void;
+  apply: (enabled: boolean) => void;
   streams?: { value: string; set: (v: string) => void };
   extra?: JSX.Element;
   onCancel?: () => void;
@@ -180,9 +180,9 @@ function ReceiverForm(props: {
           <input class="mono" value={r.config.listen} disabled title={FROM_FILE} />
         </label>
         <label class="field" hidden={udp}>
-          Max request (MiB)
+          Max request size
           <input
-            type="number"
+            placeholder="16MiB"
             value={max}
             onInput={(e) => {
               setMax(inputValue(e));
@@ -208,7 +208,7 @@ function ReceiverForm(props: {
         <button
           class="primary"
           onClick={() => {
-            apply(false);
+            apply(true);
           }}
         >
           {r.running ? "Apply" : "Start"}

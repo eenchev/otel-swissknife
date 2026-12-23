@@ -58,9 +58,10 @@ When `max_attribute_values` is set, the explorer shows the tag **high** on the a
 The self-metric `otel_swissknife_cardinality_over_limit{rule, metric, attribute}` names the metrics and the attributes over these limits. The value is the largest count of the finding. A series stays for 1 hour after the last data over the limit, or until you clear the finding. There are at most 100 series. It is in the [group](self-metrics.md#groups) `cardinality`, which is off by default:
 
 ```yaml
-self_metrics:
-  groups:
-    cardinality: true
+telemetry:
+  metrics:
+    groups:
+      cardinality: true
 ```
 
 In a distributed setup, set the limits on the analyzers and turn the group on on Main. The alert rule is in [alerts.yaml](../examples/limits/alerts.yaml).
@@ -93,7 +94,7 @@ limits:
 
 ## UI
 
-The **Destinations** stage of the **Pipeline** page has a **Backend limits** form. Type a value and click **Apply**. Click **Simulate this change** to test the limits on captured data first. The proxy uses the new limits for the next data. To keep the limits after a restart, save the config file in **Settings**, or turn on `config.autosave`. A reload of the config file (SIGHUP or the reload endpoint) sets the limits of the file again.
+The **Destinations** stage of the **Pipeline** page has a **Backend limits** form. Type a value and click **Apply**. Click **Simulate this change** to test the limits on captured data first. The proxy uses the new limits for the next data. To keep the limits after a restart, save the config file in **Settings**, or turn on `config_file.autosave`. A reload of the config file (SIGHUP or the reload endpoint) sets the limits of the file again.
 
 ## API
 

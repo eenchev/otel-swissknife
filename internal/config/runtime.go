@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net"
 	"reflect"
-	"slices"
 	"strings"
 	"time"
 
@@ -31,16 +30,11 @@ const (
 	RoleAnalyzer = "analyzer"
 )
 
-// Runtime is the role of the process. Change it with a restart only.
-type Runtime struct {
-	Role string `yaml:"role,omitempty" json:"role"`
-}
-
 // Headless tells whether the role has no UI and no API.
-func (r Runtime) Headless() bool { return r.Role == RoleIngestor || r.Role == RoleAnalyzer }
+func (c *Config) Headless() bool { return c.Role == RoleIngestor || c.Role == RoleAnalyzer }
 
 // Distributed tells whether the role uses the shared storage.
-func (r Runtime) Distributed() bool { return r.Role != RoleStandalone && r.Role != "" }
+func (c *Config) Distributed() bool { return c.Role != RoleStandalone && c.Role != "" }
 
 // SharedStorage is the storage that the distributed roles share: an
 // S3-compatible bucket, or a folder for tests and development. The roles
@@ -53,49 +47,15 @@ type SharedStorage struct {
 	// Partitions is the number of archive partitions. The first process
 	// that opens the archive writes it; later processes use that value.
 	Partitions int `yaml:"partitions,omitempty" json:"partitions,omitempty"`
-	// EncryptionKey (base64, 32 bytes) encrypts every object with
-	// AES-256-GCM before it leaves the process. All processes need the
-	// same key.
-	EncryptionKey string `yaml:"encryption_key,omitempty" json:"encryption_key,omitempty"`
-	// PreviousEncryptionKeys only decrypt: the keys before a rotation.
-	PreviousEncryptionKeys []string `yaml:"previous_encryption_keys,omitempty" json:"previous_encryption_keys,omitempty"`
-	// EncryptionAllowPlaintext reads objects without encryption while a
-	// key is set, to migrate.
-	EncryptionAllowPlaintext bool `yaml:"encryption_allow_plaintext,omitempty" json:"encryption_allow_plaintext,omitempty"`
-	// StatusInterval is the time between two status snapshots of the
-	// process (the heartbeat that Main reads). Default 10s.
-	StatusInterval Duration `yaml:"status_interval,omitempty" json:"status_interval,omitempty"`
-	// CommandPoll is how often an ingestor reads the commands of Main
-	// (the Send page of Main, docs/cluster.md). Default 1s.
-	CommandPoll Duration `yaml:"command_poll,omitempty" json:"command_poll,omitempty"`
-	// DisableCommands stops an ingestor from running the commands of Main.
-	DisableCommands bool `yaml:"disable_commands,omitempty" json:"disable_commands,omitempty"`
-	// SettleTime is how long a change of the live analyzers or of an
-	// ingestor must stay before the cluster acts on it: the analyzers move
-	// leases, Main sends its commands to a new ingestor boot. Default 1m.
-	SettleTime Duration `yaml:"settle_time,omitempty" json:"settle_time,omitempty"`
-	// ShowGone is how long Main still shows a process that stopped or
-	// went away in the diagram of the Cluster page. Default 1h.
-	ShowGone Duration `yaml:"show_gone,omitempty" json:"show_gone,omitempty"`
-	// DisableSettings stops an ingestor from applying the desired
-	// settings of Main (docs/cluster.md#settings-from-main).
-	DisableSettings bool `yaml:"disable_settings,omitempty" json:"disable_settings,omitempty"`
-	// SettingsEditors are the users of Main (basic:<name>, oidc:<email>
-	// or anonymous) that can change the desired settings of the
-	// ingestors. Empty: nobody, the settings are read-only.
-	SettingsEditors []string `yaml:"settings_editors,omitempty" json:"settings_editors,omitempty"`
-	// TrafficEditors can also switch receivers and destinations on or
-	// off and inject faults: changes that can stop production traffic.
-	TrafficEditors []string `yaml:"traffic_editors,omitempty" json:"traffic_editors,omitempty"`
-	// PreflightTimeout is how long Main waits for the running instances
-	// to check a candidate of the cluster-wide settings (default 10s).
-	PreflightTimeout Duration `yaml:"preflight_timeout,omitempty" json:"preflight_timeout,omitempty"`
+	// Encryption encrypts every object with AES-256-GCM before it leaves
+	// the process. All processes need the same key.
+	Encryption storage.Encryption `yaml:"encryption,omitempty" json:"encryption,omitzero"`
 }
 
 // Cipher is the client-side encryption of the shared storage; nil when
 // no key is set.
 func (s *SharedStorage) Cipher() (*storage.Cipher, error) {
-	return storage.NewCipher("shared_storage", s.EncryptionKey, s.PreviousEncryptionKeys, s.EncryptionAllowPlaintext)
+	return storage.NewCipher("shared_storage", s.Encryption)
 }
 
 // Ingest configures how an ingestor writes the requests to the shared
@@ -171,16 +131,16 @@ type Analyzer struct {
 }
 
 // AnalyzerTail sets the newest items that an analyzer writes for the live
-// tails of Main at each shared_storage.status_interval, for each signal.
+// tails of Main at each cluster.status_interval, for each signal.
 type AnalyzerTail struct {
-	Disabled bool     `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+	Disabled Disabled `yaml:"enabled,omitempty" json:"enabled"`
 	MaxItems int      `yaml:"max_items,omitempty" json:"max_items"`
 	MaxSize  ByteSize `yaml:"max_size,omitempty" json:"max_size"`
 }
 
 // Compaction sets how often and how much the analyzer compacts.
 type Compaction struct {
-	Disabled    bool     `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+	Disabled    Disabled `yaml:"enabled,omitempty" json:"enabled"`
 	Interval    Duration `yaml:"interval,omitempty" json:"interval"`
 	MaxSize     ByteSize `yaml:"max_size,omitempty" json:"max_size"`
 	MaxSegments int      `yaml:"max_segments,omitempty" json:"max_segments"`
@@ -229,14 +189,14 @@ func (an *Analyzer) validate() error {
 // DefaultPrometheusListen is the metrics listener of the headless roles.
 const DefaultPrometheusListen = "0.0.0.0:9464"
 
-// peekRole reads runtime.role before the full decode: the defaults
+// peekRole reads role before the full decode: the defaults
 // depend on the role.
 func peekRole(raw []byte) string {
 	var doc struct {
-		Runtime Runtime `yaml:"runtime"`
+		Role string `yaml:"role"`
 	}
 	_ = yaml.Unmarshal(raw, &doc) // the strict decode reports errors
-	return doc.Runtime.Role
+	return doc.Role
 }
 
 // DefaultFor returns the configuration of a role without a file. Only
@@ -244,7 +204,7 @@ func peekRole(raw []byte) string {
 // standalone and main roles have a UI.
 func DefaultFor(role string) *Config {
 	c := Default()
-	c.Runtime.Role = role
+	c.Role = role
 	switch role {
 	case RoleMain:
 		c.Receivers = Receivers{}
@@ -261,32 +221,35 @@ func DefaultFor(role string) *Config {
 // validateRole checks the role and the sections that each role may
 // have. A section that the role does not use is an error, not ignored.
 func (c *Config) validateRole() error {
-	switch c.Runtime.Role {
+	switch c.Role {
 	case "":
-		c.Runtime.Role = RoleStandalone
+		c.Role = RoleStandalone
 	case RoleStandalone, RoleMain, RoleIngestor, RoleAnalyzer:
 	default:
-		return errors.New("runtime.role must be standalone, main, ingestor or analyzer")
+		return errors.New("role must be standalone, main, ingestor or analyzer")
 	}
-	role := c.Runtime.Role
+	role := c.Role
 	if err := c.checkSections(); err != nil {
 		return err
 	}
-	if !c.Runtime.Distributed() {
+	if !c.Distributed() {
 		if c.SharedStorage != nil {
 			return errors.New("shared_storage: the standalone role does not use it")
+		}
+		if !reflect.ValueOf(c.Cluster).IsZero() {
+			return errors.New("cluster: the standalone role does not use it")
 		}
 		return nil
 	}
 	if c.SharedStorage == nil {
 		return fmt.Errorf("shared_storage is required for the %s role", role)
 	}
-	if err := c.SharedStorage.validate(); err != nil {
+	if err := errors.Join(c.SharedStorage.validate(), c.Cluster.validate()); err != nil {
 		return err
 	}
 	switch role {
 	case RoleMain:
-		if err := c.LeaderElection.validate(); err != nil {
+		if err := c.Cluster.LeaderElection.validate(); err != nil {
 			return err
 		}
 	case RoleIngestor:
@@ -301,14 +264,14 @@ func (c *Config) validateRole() error {
 
 // checkSections refuses a section that only another role uses.
 func (c *Config) checkSections() error {
-	role := c.Runtime.Role
+	role := c.Role
 	for _, s := range []struct {
 		section, role string
 		value         any
 	}{
 		{"ingest", RoleIngestor, c.Ingest},
 		{"analyzer", RoleAnalyzer, c.Analyzer},
-		{"leader_election", RoleMain, c.LeaderElection},
+		{"cluster.leader_election", RoleMain, c.Cluster.LeaderElection},
 	} {
 		if role != s.role && !reflect.ValueOf(s.value).IsZero() {
 			return fmt.Errorf("%s: only the %s role uses it, not the %s role", s.section, s.role, role)
@@ -324,11 +287,10 @@ func (c *Config) checkSections() error {
 // there; storage.raw and storage.stats still set the retention.
 func (c *Config) checkCaptureStore() error {
 	sc := c.Storage.Config
-	if sc.Type != "" || sc.S3 != nil || sc.SQLitePath != "" || sc.EncryptionKey != "" ||
-		len(sc.PreviousEncryptionKeys) > 0 || sc.EncryptionAllowPlaintext {
+	if sc.Type != "" || sc.S3 != nil || sc.SQLitePath != "" || sc.Encryption.IsSet() {
 		return fmt.Errorf("storage: the %s role keeps its captures in shared_storage (captures/v1/): "+
-			"remove storage.type, s3, sqlite_path and the encryption settings (use shared_storage.encryption_key)",
-			c.Runtime.Role)
+			"remove storage.type, s3, sqlite_path and encryption (use shared_storage.encryption)",
+			c.Role)
 	}
 	return nil
 }
@@ -336,21 +298,21 @@ func (c *Config) checkCaptureStore() error {
 // checkHeadless refuses the UI, API and management settings in the
 // ingestor and analyzer roles.
 func (c *Config) checkHeadless() error {
-	if !c.Runtime.Headless() {
+	if !c.Headless() {
 		return nil
 	}
-	role := c.Runtime.Role
+	role := c.Role
 	switch {
 	case !reflect.ValueOf(c.UI).IsZero():
 		return fmt.Errorf("ui: the %s role has no UI and no API; remove the ui section", role)
 	case !reflect.ValueOf(c.File).IsZero():
-		return fmt.Errorf("config: the %s role has no UI; autosave and the reload endpoint are off (SIGHUP reloads)",
+		return fmt.Errorf("config_file: the %s role has no UI; autosave and the reload endpoint are off (SIGHUP reloads)",
 			role)
-	case c.OpAMP.Listen != "":
-		return fmt.Errorf("opamp: the %s role has no management endpoints", role)
-	case c.OpAMP.Client.Enabled:
+	case c.OpAMP.Server.Listen != "":
+		return fmt.Errorf("opamp.server: the %s role has no management endpoints", role)
+	case c.OpAMP.Client.On():
 		return fmt.Errorf("opamp.client: the %s role takes its settings from Main; set it in the config of Main", role)
-	case c.Telemetry.Metrics.Prometheus.Listen == "" && !c.Telemetry.Metrics.Prometheus.Disabled:
+	case c.Telemetry.Metrics.Prometheus.Listen == "" && !bool(c.Telemetry.Metrics.Prometheus.Disabled):
 		return fmt.Errorf("telemetry.metrics.prometheus.listen: the %s role serves its metrics only there", role)
 	}
 	return nil
@@ -360,7 +322,7 @@ func (c *Config) checkHeadless() error {
 // analyzer roles, and the captures in the ingestor and analyzer roles:
 // Main owns the captures (docs/cluster.md).
 func (c *Config) checkNoData() error {
-	role := c.Runtime.Role
+	role := c.Role
 	if role != RoleMain && len(c.Captures) > 0 {
 		return fmt.Errorf("captures: the %s role takes its captures from Main; set them in the config of Main", role)
 	}
@@ -401,20 +363,6 @@ func (s *SharedStorage) validate() error {
 	if err := s.validateType(); err != nil {
 		return err
 	}
-	orDefault(&s.StatusInterval, Duration(10*time.Second))
-	orDefault(&s.CommandPoll, Duration(time.Second))
-	orDefault(&s.SettleTime, Duration(time.Minute))
-	orDefault(&s.ShowGone, Duration(time.Hour))
-	orDefault(&s.PreflightTimeout, Duration(10*time.Second))
-	if s.PreflightTimeout < 0 || s.PreflightTimeout > Duration(5*time.Minute) {
-		return errors.New("shared_storage.preflight_timeout must be from 0 (default 10s) to 5m")
-	}
-	if s.ShowGone < 0 || s.ShowGone > Duration(24*time.Hour) {
-		return errors.New("shared_storage.show_gone must be from 0 (default 1h) to 24h")
-	}
-	if s.SettleTime < 0 {
-		return errors.New("shared_storage.settle_time must not be negative")
-	}
 	if s.Partitions < 0 || s.Partitions > 1024 {
 		return errors.New("shared_storage.partitions must be from 1 to 1024 (0: default 8)")
 	}
@@ -438,12 +386,7 @@ func (s *SharedStorage) redacted() *SharedStorage {
 		s3.SecretKey = redactedValue
 		x.S3 = &s3
 	}
-	if x.EncryptionKey != "" {
-		x.EncryptionKey = redactedValue
-	}
-	if n := len(x.PreviousEncryptionKeys); n > 0 {
-		x.PreviousEncryptionKeys = slices.Repeat([]string{redactedValue}, n)
-	}
+	x.Encryption = redactedEncryption(x.Encryption)
 	return &x
 }
 
@@ -460,7 +403,7 @@ func checkListen(field, addr string) error {
 
 // validateUI checks the UI section of the roles that have a UI.
 func (c *Config) validateUI() error {
-	if c.Runtime.Headless() {
+	if c.Headless() {
 		return nil
 	}
 	return c.UI.validate()

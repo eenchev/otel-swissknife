@@ -20,8 +20,8 @@ ui:
     session_secret: zz-s1
     basic: {users: [{username: admin, password_hash: $2a$10$x}]}
     oidc: {client_id: osk, client_secret: zz-s2}
-opamp: {tokens: [zz-t1, "${file:/secrets/t}"]}
-capture: {storage: {s3: {access_key: ak, secret_key: zz-sk}, encryption_key: zz-ek, previous_encryption_keys: [zz-pk]}}
+opamp: {server: {tokens: [zz-t1, "${file:/secrets/t}"]}}
+storage: {s3: {access_key: ak, secret_key: zz-sk}, encryption: {key: zz-ek, previous_keys: [zz-pk]}}
 `
 	out, err := RedactYAML([]byte(src))
 	if err != nil {

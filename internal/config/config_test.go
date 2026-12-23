@@ -72,7 +72,7 @@ func TestBadConfig(t *testing.T) {
 		"destinations: [{name: a, endpoint: x}, {name: a, endpoint: y}]",
 		"destinations: [{name: a, endpoint: x, primary: true}, {name: b, endpoint: y, primary: true}]",
 		"destinations: [{name: a, endpoint: 'https://user:pass@collector:4318', protocol: http}]",
-		"destinations: [{name: a, loadbalance: {endpoints: ['http://u:p@c1:4318']}, protocol: http}]",
+		"destinations: [{name: a, load_balance: {endpoints: ['http://u:p@c1:4318']}, protocol: http}]",
 	} {
 		path := filepath.Join(t.TempDir(), "c.yaml")
 		_ = os.WriteFile(path, []byte(y), 0o600)
@@ -273,7 +273,7 @@ func TestArrow(t *testing.T) {
 		}
 	}
 	c, err := parse([]byte("receivers:\n  arrow: {listen: 127.0.0.1:4319}\n"))
-	if err != nil || c.Receivers.Arrow.Listen != "127.0.0.1:4319" || c.Receivers.Arrow.MaxRequestMiB != 16 {
+	if err != nil || c.Receivers.Arrow.Listen != "127.0.0.1:4319" || c.Receivers.Arrow.MaxRequestSize != 16<<20 {
 		t.Errorf("receiver: %v %+v", err, c.Receivers.Arrow)
 	}
 }

@@ -30,7 +30,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       {{- end }}
-    {{- if and .Values.mcp.enabled (not .Values.mcp.metrics.disabled) }}
+    {{- if and .Values.mcp.enabled .Values.mcp.metrics.enabled }}
     - port: mcp
       path: {{ .Values.mcp.metrics.path }}
       interval: {{ .Values.serviceMonitor.interval }}

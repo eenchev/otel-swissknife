@@ -34,7 +34,7 @@ const remoteTries = 3
 
 // opampClientAnswer is the state of the OpAMP client.
 type opampClientAnswer struct {
-	// Enabled is false when the config has no opamp.client.enabled.
+	// Enabled is false when the config has no opamp.client.
 	Enabled bool `json:"enabled"`
 	// Managed are the sections that the OpAMP server manages: they are
 	// read-only here. Sections are all sections that it can manage.
@@ -99,6 +99,7 @@ func (s *Server) unmanaged(ctx context.Context, set settingsSet, id string, next
 	}
 	has := next.Sections()
 	for _, f := range cluster.ChangedFields(cur.Settings, next) {
+		f = config.SectionOf(f)
 		if id != "" && !slices.Contains(has, f) {
 			continue
 		}

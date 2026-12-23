@@ -13,7 +13,7 @@ import {
 import { Pill, scrollRegion } from "./ui";
 
 function faultsOn(f: Faults | undefined): boolean {
-  if (!f || f.disabled) {
+  if (!f || f.enabled === false) {
     return false;
   }
   return Boolean(
@@ -22,14 +22,14 @@ function faultsOn(f: Faults | undefined): boolean {
 }
 
 function endpointText(c: DestConfig): string {
-  if (c.loadbalance) {
-    return c.loadbalance.dns ? "dns:" + c.loadbalance.dns : "load balanced";
+  if (c.load_balance) {
+    return c.load_balance.dns ? "dns:" + c.load_balance.dns : "load balanced";
   }
   return c.type === "blackhole" ? "black hole" : c.endpoint;
 }
 
 function Endpoint({ d }: { d: DestStatus }): JSX.Element {
-  const lb = d.config.loadbalance;
+  const lb = d.config.load_balance;
   const backends = d.backends ?? [];
   return (
     <td>

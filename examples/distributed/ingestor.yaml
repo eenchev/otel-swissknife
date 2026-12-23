@@ -17,23 +17,16 @@
 #   export KAFKA_PASSWORD=... S3_SECRET_KEY=... OSK_METRICS_TOKEN=...
 #   otel-swissknife --config examples/distributed/ingestor.yaml
 
-runtime:
-  role: ingestor
+role: ingestor
 
 shared_storage:
   type: s3
-  # Encrypts each object before upload; the same key in all roles.
-  encryption_key: ${OSK_SHARED_KEY}
+  encryption:
+    # Encrypts each object before upload; the same key in all roles.
+    key: ${OSK_SHARED_KEY}
+    # For a key rotation: the old keys, only to decrypt.
+    # previous_keys: ["${OSK_OLD_KEY}"]
   partitions: 8
-  # Reads the sends of Main (Send a sample) each second; the ingestor
-  # sends them with its own destinations (docs/cluster.md#commands-from-main).
-  command_poll: 1s
-  # An ingestor that runs no commands of Main, or that uses only this file
-  # and not the settings from Main:
-  # disable_commands: true
-  # disable_settings: true
-  # For a key rotation: the old keys, only to decrypt.
-  # previous_encryption_keys: ["${OSK_OLD_KEY}"]
   s3:
     endpoint: minio:9000
     bucket: otel-swissknife
@@ -42,6 +35,14 @@ shared_storage:
     secret_key: ${S3_SECRET_KEY}
     path_style: true
     sse: AES256
+
+cluster:
+  commands:
+    # Reads the sends of Main (Send a sample) each second; the ingestor
+    # sends them with its own destinations (docs/cluster.md#commands-from-main).
+    poll_interval: 1s
+    # enabled: false # run no commands of Main
+  # settings: { enabled: false } # use only this file, not the settings from Main
 
 receivers:
   grpc: { listen: 0.0.0.0:4317 }
@@ -67,17 +68,15 @@ ingest:
   results_interval: 1s # the answers of the destinations, for the analyzers
   segment: { max_size: 8MiB, max_events: 10000, max_age: 200ms }
 
-# Metrics of the health of this process only: Main exports the metrics of
-# the telemetry (docs/self-metrics.md#pipeline-metrics-on-main). The two
-# groups are off by default.
-self_metrics:
-  groups:
-    shared_storage: true   # requests to the shared storage
-    control_plane: true    # periodic tasks, commands and settings of Main
-
 telemetry:
   logs: { level: info, format: json }
   metrics:
+    # Metrics of the health of this process only: Main exports the metrics of
+    # the telemetry (docs/self-metrics.md#pipeline-metrics-on-main). The two
+    # groups are off by default.
+    groups:
+      shared_storage: true   # requests to the shared storage
+      control_plane: true    # periodic tasks, commands and settings of Main
     prometheus:
       listen: 0.0.0.0:9464
       path: /metrics

@@ -11,7 +11,6 @@ This page is about SwissKnife as an agent. To manage Collectors and SDKs with Sw
 ```yaml
 opamp:
   client:
-    enabled: true
     endpoint: wss://opamp.example.com/v1/opamp
     headers: { authorization: "Bearer ${env:OPAMP_SERVER_TOKEN}" }
     # tls: { ca_file: /certs/ca.crt, cert_file: /certs/tls.crt, key_file: /certs/tls.key }
@@ -20,11 +19,11 @@ opamp:
 
 | Key | Default | Function |
 |---|---|---|
-| `enabled` | `false` | Turns on the client. |
-| `endpoint` | none | The URL of the server, with its path: `ws://` or `wss://` for WebSocket, `http://` or `https://` for plain HTTP. Do not put a user or a password in the URL. |
+| `endpoint` | none | The URL of the server, with its path. It turns on the client: `ws://` or `wss://` for WebSocket, `http://` or `https://` for plain HTTP. Do not put a user or a password in the URL. |
 | `headers` | none | Headers of each connection, for example the credentials. Use `${env:NAME}` or `${file:/path}` ([credentials](credentials.md)). |
 | `tls` | none | The CA and the client certificate for `wss://` and `https://`. |
 | `poll_interval` | `30s` | The time between two polls of plain HTTP, and between two heartbeats of WebSocket. From 1 s to 1 h. |
+| `enabled` | `true` | `false` turns off the client and keeps its settings. |
 
 A change of these keys needs a restart. The client works in the `standalone` and `main` [roles](roles.md). The `ingestor` and `analyzer` roles refuse it: they get their settings from Main.
 
@@ -43,8 +42,7 @@ The remote config is YAML with sections of the SwissKnife config file. The serve
 | `limits` | The backend limits of the checks ([limits](limits.md)) |
 | `duplicates` | The duplicate detector ([duplicates](duplicates.md)) |
 | `clock_skew` | The clock skew detector ([clock skew](clock-skew.md)) |
-| `self_metrics` | The groups of the own metrics ([self-metrics](self-metrics.md)) |
-| `telemetry` | Only `logs.level`, `logs.format`, `logs.otlp_disabled`, `metrics.interval` and `metrics.otlp_disabled` |
+| `telemetry` | Only `logs.level`, `logs.format`, `logs.otlp.enabled`, `metrics.groups` ([self-metrics](self-metrics.md)), `metrics.interval` and `metrics.otlp.enabled` |
 
 An example of a remote config is [`examples/opamp/remote.yaml`](../examples/opamp/remote.yaml):
 
@@ -115,7 +113,7 @@ Main is the agent for the complete cluster. The server sees one agent, not one f
 `APPLIED` means that all running instances accepted the config and that it is published. It does not wait until each instance applied it.
 
 - The audit shows these publishes with the actor `opamp` ([publish and audit](cluster.md#publish-and-audit)).
-- Main uses `self_metrics` and `telemetry` also for itself.
+- Main uses `telemetry` also for itself.
 - An instance can have an [override](cluster.md#settings-from-main) of a managed section from before. The override stays on top of the settings of the server. You can remove it, but you cannot set a new one.
 - With [high availability](high-availability.md), only the leader connects. The next leader is the same agent, with the same identity and the same config.
 
@@ -127,7 +125,7 @@ Main is the agent for the complete cluster. The server sees one agent, not one f
 
 ## Metrics
 
-The group `opamp_client` of the [self-metrics](self-metrics.md) is off by default. Turn it on in `self_metrics.groups`.
+The group `opamp_client` of the [self-metrics](self-metrics.md) is off by default. Turn it on in `telemetry.metrics.groups`.
 
 | Metric | Meaning |
 |---|---|
@@ -147,10 +145,10 @@ The dashboards have a row for the group ([dashboards](dashboards.md)).
 
 ## Use SwissKnife as the server
 
-One SwissKnife can be the OpAMP server of another one. Start the server with `opamp.listen` ([OpAMP agents](opamp.md)) and set `opamp.client.endpoint` of the other one to `ws://<server>:4320/v1/opamp`. The **Agents** page then shows the agent `otel-swissknife`. For this agent, **Remote config** takes the sections of this page and not a Collector config.
+One SwissKnife can be the OpAMP server of another one. Start the server with `opamp.server.listen` ([OpAMP agents](opamp.md)) and set `opamp.client.endpoint` of the other one to `ws://<server>:4320/v1/opamp`. The **Agents** page then shows the agent `otel-swissknife`. For this agent, **Remote config** takes the sections of this page and not a Collector config.
 
 ## Troubleshooting
 
 - **The card shows "not connected"**: read the error on the card. Make sure that `endpoint` has the full path, usually `/v1/opamp`.
 - **The error is about a redirect**: set the final URL in `endpoint`.
-- **`FAILED` with "did not answer"**: an ingestor or an analyzer runs but did not answer the check in `shared_storage.preflight_timeout`. The client tries again.
+- **`FAILED` with "did not answer"**: an ingestor or an analyzer runs but did not answer the check in `cluster.settings.preflight_timeout`. The client tries again.

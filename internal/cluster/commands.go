@@ -981,7 +981,7 @@ func (m *Remote) Results() []*compose.Result {
 // req (any running ingestor for the proxy route). It prefers a boot that
 // started before settled; a newer boot gets the command only when no
 // settled boot has the destination. An ingestor with
-// shared_storage.disable_commands never gets one.
+// cluster.commands.enabled: false never gets one.
 func pickIngestor(s *Snapshot, req compose.SendRequest, settled time.Time) (string, error) {
 	dest := req.Target.Destination
 	running, fresh, off := false, "", ""
@@ -1017,11 +1017,11 @@ func pickIngestor(s *Snapshot, req compose.SendRequest, settled time.Time) (stri
 }
 
 func errCommandsOff(ingestor string) error {
-	return fmt.Errorf("ingestor %s does not take commands (shared_storage.disable_commands)", ingestor)
+	return fmt.Errorf("ingestor %s does not take commands (cluster.commands.enabled: false)", ingestor)
 }
 
 // commandsOff tells whether the current boot of the ingestor has
-// shared_storage.disable_commands.
+// cluster.commands.enabled: false.
 func (s *Snapshot) commandsOff(ingestor string) bool {
 	for _, in := range s.Instances {
 		if in.Instance != ingestor || in.Older || in.Details == nil {

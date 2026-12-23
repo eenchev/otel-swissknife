@@ -68,7 +68,7 @@ storage:
 - When `access_key` is empty, the proxy uses the `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (or `MINIO_*`) environment variables, or the IAM role of the instance.
 - The UI and the API show the secret key as `<redacted>`.
 - The objects use the same format as the files of the file store.
-- `sse` asks the server to encrypt each object at rest. Without it, the default encryption of the bucket applies. For encryption before the data leaves the process, use `encryption_key` (see [encryption](#encryption)). You can use both.
+- `sse` asks the server to encrypt each object at rest. Without it, the default encryption of the bucket applies. For encryption before the data leaves the process, use `encryption.key` (see [encryption](#encryption)). You can use both.
 
 ## Instance identity
 
@@ -77,12 +77,11 @@ Each process has an identity. The store uses it to keep the data of each writer 
 | Field | Value |
 |---|---|
 | `tenant_id` | `default`. There is one tenant for now. |
-| `ingestor_id` | `storage.instance_id`. When it is empty, the id in `<data_dir>/instance-id`. The first start writes this file with a random id. Without `data_dir`, each start makes a new random id. The proxy never uses the host name as the id. |
+| `ingestor_id` | `instance_id`. When it is empty, the id in `<data_dir>/instance-id`. The first start writes this file with a random id. Without `data_dir`, each start makes a new random id. The proxy never uses the host name as the id. |
 | `boot_id` | A new id at each start: the UTC start time and a random part, for example `20261221T064500Z-a1b2c3`. |
 
 ```yaml
-storage:
-  instance_id: ingest-eu-1 # 1 to 64 letters, digits, - or _
+instance_id: ingest-eu-1 # 1 to 64 letters, digits, - or _
 ```
 
 - The log shows the identity at startup (`instance identity`).
@@ -119,8 +118,6 @@ captures/<id>/<ingestor_id>/<boot_id>/seg-<first seq>-<last seq>.jsonl.gz
 
 ## Migration
 
-Before 0.1.9, the store settings were in `capture` (`capture.data_dir`, `capture.save_interval`, `capture.retention` and `capture.storage`). Move them to the top-level `storage` section: `data_dir` and `save_interval` stay the same, `retention` is now `raw`, and the keys of `capture.storage` go directly into `storage`. The proxy does not start with the old keys.
-
 Before partitions (0.1.9 and older), the `file` and `s3` stores kept `captures/<id>/manifest.json` and its segments. The proxy reads this layout as a partition without instance (`legacy` in the logs). It does not write to it. The retention removes it when all its items are older than `max_age`, or to meet `max_size`.
 
 Before partitions, SQLite had the tables `captures` and `items` without instance and boot ids (schema version 0). At the first start, the proxy moves the data into the new tables, in one transaction, as the partition without instance. Back up the database before the upgrade: an older release cannot read the new schema.
@@ -136,7 +133,8 @@ The `file` and `s3` stores can encrypt the segments and the manifests with AES-2
 ```yaml
 storage:
   data_dir: /var/lib/otel-swissknife
-  encryption_key: ${env:OSK_STORAGE_KEY} # base64, 32 bytes
+  encryption:
+    key: ${env:OSK_STORAGE_KEY} # base64, 32 bytes
 ```
 
 Make a key with `openssl rand -base64 32`.
@@ -148,11 +146,11 @@ Make a key with `openssl rand -base64 32`.
 
 To change the key (rotation):
 
-1. Put the old key in `previous_encryption_keys` and the new key in `encryption_key`.
+1. Put the old key in `encryption.previous_keys` and the new key in `encryption.key`.
 2. Restart the proxy. It reads the data with the old key. At the start, it writes all its files again with the new key: the captures (also the partitions of older starts) and the stats history. The log then shows `wrote the stored data again with the current encryption settings`.
 3. Remove the old key. If more than one instance uses the store, first restart each instance with the two keys.
 
-To turn encryption on for data that has no encryption, also set `encryption_allow_plaintext: true` for one start, then remove it. Without it, the proxy does not load data without encryption when a key is set. Thus nobody can add data without encryption to the store. To turn encryption off, move the key from `encryption_key` to `previous_encryption_keys` for one start.
+To turn encryption on for data that has no encryption, also set `encryption.allow_plaintext: true` for one start, then remove it. Without it, the proxy does not load data without encryption when a key is set. Thus nobody can add data without encryption to the store. To turn encryption off, move the key from `encryption.key` to `encryption.previous_keys` for one start.
 
 SQLite has no encryption. Use an encrypted disk for SQLite.
 

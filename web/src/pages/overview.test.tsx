@@ -4,7 +4,7 @@ import type { ReceiverStatus, SignalSummary } from "../lib/types";
 import { Overview, Receivers, SignalCard, enabled } from "./overview";
 
 function rec(kind: string, running: boolean, error?: string): ReceiverStatus {
-  return { kind, running, error, config: { listen: "", max_request_mib: 16 } };
+  return { kind, running, error, config: { listen: "", max_request_size: "16MiB" } };
 }
 
 describe("enabled", () => {

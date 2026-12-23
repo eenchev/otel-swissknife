@@ -5,24 +5,24 @@ In a [distributed setup](roles.md), Main can run as more than one replica. One r
 One replica is the default, with no election. The ingestors and the analyzers do not need Main: they receive, forward and capture telemetry also while no Main leads.
 
 ```yaml
-runtime:
-  role: main
+role: main
 shared_storage:
   type: s3
   s3: { bucket: otel-swissknife }
-leader_election:
-  enabled: true
-  check_interval: 2s      # renew or look at the lease (500ms to 1m)
-  check_timeout: 1s       # limit of one request (100ms to less than check_interval)
-  failure_threshold: 3    # missed checks before a standby takes over (2 to 20)
-  standby:
-    status: 503           # 200 to 599
-    page: ""              # empty: a short HTML page; ${file:/path} reads a file
-    content_type: text/html; charset=utf-8
-  # pod_label: otel-swissknife.io/leader   # Kubernetes; the Helm chart sets it
+cluster:
+  leader_election:
+    enabled: true
+    check_interval: 2s      # renew or look at the lease (500ms to 1m)
+    check_timeout: 1s       # limit of one request (100ms to less than check_interval)
+    failure_threshold: 3    # missed checks before a standby takes over (2 to 20)
+    standby:
+      status: 503           # 200 to 599
+      page: ""              # empty: a short HTML page; ${file:/path} reads a file
+      content_type: text/html; charset=utf-8
+    # pod_label: otel-swissknife.io/leader   # Kubernetes; the Helm chart sets it
 ```
 
-Give all replicas the same configuration, but not the same `storage.instance_id`. Without `storage.instance_id`, each process makes its own id.
+Give all replicas the same configuration, but not the same `instance_id`. Without `instance_id`, each process makes its own id.
 
 ## Election
 
@@ -129,7 +129,7 @@ A standby has a metrics endpoint, on the same address, path and [authentication]
 | `otel_swissknife_leader_changes_total` | New leaders that this replica saw |
 | `otel_swissknife_leader_errors_total` | Failed requests for the lease |
 
-They are in the group `leader_election`. They exist only with `leader_election.enabled`. For an alert, use `sum(otel_swissknife_leader_leading) < 1`.
+They are in the group `leader_election`. They exist only with `cluster.leader_election.enabled`. For an alert, use `sum(otel_swissknife_leader_leading) < 1`.
 
 The [Cluster page](cluster.md#diagram) and `GET /api/v1/cluster/instances` show each replica (`details.main.standby` and `details.main.leader_epoch`).
 
@@ -143,8 +143,8 @@ main:
   replicas: 2
 ```
 
-- With more than one replica, the chart sets `leader_election.enabled` and `leader_election.pod_label`. Put your other settings in `main.config.leader_election`.
-- With `main.existingConfigMap`, the chart cannot change the config. Set `leader_election.enabled: true` and `leader_election.pod_label: otel-swissknife.io/leader` in that ConfigMap. If not, all replicas lead, and the Service has no endpoint.
+- With more than one replica, the chart sets `cluster.leader_election.enabled` and `cluster.leader_election.pod_label`. Put your other settings in `main.config.cluster.leader_election`.
+- With `main.existingConfigMap`, the chart cannot change the config. Set `cluster.leader_election.enabled: true` and `cluster.leader_election.pod_label: otel-swissknife.io/leader` in that ConfigMap. If not, all replicas lead, and the Service has no endpoint.
 - The leader puts the label `otel-swissknife.io/leader: "true"` on its own pod. The Service of Main selects this label. Thus the Service, the Ingress, the MCP server and OpAMP always go to the leader.
 - For this label, the chart adds a Role that permits `patch` on the pods of the namespace, and it mounts the service account token in the pods of Main. Give Main its own `serviceAccount`, so that the other roles do not get this right.
 - All pods are ready, also the standbys. Thus a rollout and the health in Argo CD or Flux operate as usual.

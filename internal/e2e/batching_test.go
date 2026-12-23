@@ -32,7 +32,7 @@ type batchesPage struct {
 // each backend's answer to that batch.
 func TestCompressionAndBatching(t *testing.T) {
 	backend := start(t, "async")
-	batch := &config.Batch{Enabled: true, MaxItems: 4, Timeout: config.Duration(time.Minute)}
+	batch := &config.Batch{MaxItems: 4, Timeout: config.Duration(time.Minute)}
 	dests := make([]config.Destination, 0, 6)
 	for _, c := range []string{"gzip", "zstd", "snappy"} {
 		g := grpcDest("grpc-"+c, backend.grpcAddr)
@@ -110,7 +110,7 @@ func TestCompressionAndBatching(t *testing.T) {
 func TestBatchTimeout(t *testing.T) {
 	backend := start(t, "async")
 	d := grpcDest("grpc", backend.grpcAddr)
-	d.Batch = &config.Batch{Enabled: true, Timeout: config.Duration(50 * time.Millisecond)}
+	d.Batch = &config.Batch{Timeout: config.Duration(50 * time.Millisecond)}
 	proxy := start(t, "primary", d)
 	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces()); err != nil {
 		t.Fatal(err) // the primary answers after the batch is sent

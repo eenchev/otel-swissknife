@@ -21,7 +21,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
 
-// The proxy's Weaver registry comes from contracts.registry, also on a
+// The proxy's Weaver registry comes from contracts.registries, also on a
 // config reload; API contracts use it and cannot name a path.
 func TestContractRegistry(t *testing.T) {
 	reg, err := filepath.Abs("../semconv/testdata/registry")
@@ -54,14 +54,14 @@ func TestContractRegistry(t *testing.T) {
 	check := func(c string) (int, []byte) {
 		return postJSON(t, base+"/contracts/check", map[string]any{"contract": c, "capture": "tail-traces"})
 	}
-	if code, out := check(rule); code != http.StatusBadRequest || !strings.Contains(string(out), "contracts.registry") {
+	if code, out := check(rule); code != http.StatusBadRequest || !strings.Contains(string(out), "contracts.registries") {
 		t.Fatalf("no registry: %d %s", code, out)
 	}
 	if code, out := check(`rules: [{signal: traces, registry: {path: /etc}}]`); code != http.StatusBadRequest ||
 		!strings.Contains(string(out), "not allowed") {
 		t.Fatalf("path: %d %s", code, out)
 	}
-	if err := os.WriteFile(path, []byte(src+"contracts:\n  registry: ["+reg+"]\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(src+"contracts:\n  registries: ["+reg+"]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if code, out := postJSON(t, base+"/config/reload", map[string]any{}); code != http.StatusOK {

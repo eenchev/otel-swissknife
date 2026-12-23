@@ -14,7 +14,7 @@ import (
 
 // opampAgents is the agent list of the OpAMP server.
 type opampAgents struct {
-	// Enabled is false when the config has no opamp.listen.
+	// Enabled is false when the config has no opamp.server.listen.
 	Enabled bool          `json:"enabled"`
 	Address string        `json:"address,omitempty"`
 	Agents  []opamp.Agent `json:"agents"`
@@ -40,7 +40,7 @@ func (s *Server) opampRoutes(h route) {
 		"last config that it sent and the sections of the config that it manages", s.opampClient))
 }
 
-var errOpAMPOff = httpError{http.StatusNotFound, "the OpAMP server is off (set opamp.listen)"}
+var errOpAMPOff = httpError{http.StatusNotFound, "the OpAMP server is off (set opamp.server.listen)"}
 
 func (s *Server) opampAgents(*http.Request) (opampAgents, error) {
 	if s.OpAMP == nil {

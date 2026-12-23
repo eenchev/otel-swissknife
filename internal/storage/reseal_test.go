@@ -34,9 +34,9 @@ func TestKeyRotationOfOlderBoots(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, step := range []struct{ change, after Config }{
-		{Config{EncryptionKey: k1, EncryptionAllowPlaintext: true}, Config{EncryptionKey: k1}},
-		{Config{EncryptionKey: k2, PreviousEncryptionKeys: []string{k1}}, Config{EncryptionKey: k2}},
-		{Config{PreviousEncryptionKeys: []string{k2}}, Config{}},
+		{Config{Encryption: Encryption{Key: k1, AllowPlaintext: true}}, Config{Encryption: Encryption{Key: k1}}},
+		{Config{Encryption: Encryption{Key: k2, PreviousKeys: []string{k1}}}, Config{Encryption: Encryption{Key: k2}}},
+		{Config{Encryption: Encryption{PreviousKeys: []string{k2}}}, Config{}},
 	} {
 		for _, c := range []Config{step.change, step.after} {
 			st, h := open(c, fmt.Sprintf("b%d", i+1))

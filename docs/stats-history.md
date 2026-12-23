@@ -37,7 +37,7 @@ The history goes in the same store as the captures (see [storage](storage.md)):
 | `sqlite` | The `history` table of the same database |
 | No store | In memory. The history goes away at a restart. |
 
-The `encryption_key` of the file and S3 stores also encrypts the history files.
+The `encryption.key` of the file and S3 stores also encrypts the history files.
 
 ## What a step has
 

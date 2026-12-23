@@ -124,8 +124,8 @@ func cors(w http.ResponseWriter, req *http.Request, c *config.CORS) bool {
 	headers := append([]string{"Content-Type", "Content-Encoding", "Authorization"}, c.AllowedHeaders...)
 	w.Header().Set("Access-Control-Allow-Methods", http.MethodPost)
 	w.Header().Set("Access-Control-Allow-Headers", strings.Join(headers, ", "))
-	if c.MaxAge > 0 {
-		w.Header().Set("Access-Control-Max-Age", strconv.Itoa(c.MaxAge))
+	if age := int(c.MaxAge.D().Seconds()); age > 0 {
+		w.Header().Set("Access-Control-Max-Age", strconv.Itoa(age))
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return true

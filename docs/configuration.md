@@ -4,9 +4,36 @@
 
 The proxy uses one YAML file (`--config`). The proxy refuses unknown keys. It expands `${env:VAR}` to the value of an environment variable and `${file:/path}` to the content of a file. Use them for credentials. See [credentials](credentials.md). [`examples/config.yaml`](../examples/config.yaml) shows all sections.
 
-`runtime.role` sets the [role](roles.md) of the process. The default is `standalone`, with no shared storage. The distributed roles need `shared_storage`; only the `ingestor` role uses the `ingest` section ([distributed ingestion](ingest.md)), only the `analyzer` role uses the `analyzer` section ([analyzer processing](analyzer.md)), and only the `main` role uses `leader_election` ([high availability](high-availability.md)). `shared_storage.status_interval` sets the heartbeat of the [cluster status](cluster.md). `shared_storage.command_poll` (default 1s) and `shared_storage.disable_commands` control how an ingestor runs the commands of Main ([Commands from Main](cluster.md#commands-from-main)). `shared_storage.settle_time` (default 1m) is how long a change of the live analyzers or of an ingestor boot must stay before the cluster acts on it ([Many analyzers](analyzer.md#many-analyzers)). On Main, `shared_storage.settings_editors` and `shared_storage.traffic_editors` list the users that can change the desired settings of the ingestors and the analyzers; `shared_storage.disable_settings` makes an ingestor or an analyzer use only its config file ([Settings from Main](cluster.md#settings-from-main)). `shared_storage.preflight_timeout` (default 10s, at most 5m) is how long Main waits for the running ingestors or analyzers to check cluster-wide settings before it publishes them ([Preflight](cluster.md#preflight)). On Main, `shared_storage.show_gone` (default 1h, at most 24h) is how long the [diagram](cluster.md#diagram) shows a process that stopped or went away. A role change needs a restart.
+The file uses the same rules in all sections:
 
-The [OpAMP server](opamp.md) (`opamp`) is off by default. `--opamp-listen` sets its listen address. Set the other OpAMP settings in the file. The opt-in [OpAMP client](opamp-client.md) (`opamp.client`) takes a part of the config from an OpAMP server.
+- **`enabled`** turns a part on or off. A part that you configure is on: `enabled: false` turns it off and keeps its settings. Two parts are off until you turn them on: `cluster.leader_election` (set `enabled: true`), and `opamp.server` (set `listen`).
+- **Sizes** have a unit: `512KiB`, `16MiB`, `2GiB`.
+- **Times** have a unit: `500ms`, `30s`, `10m`, `7d` for the retention.
+- One thing has one name in all sections, also in the API. The retry and sampling keys have the names of the OpenTelemetry Collector.
+
+| Section | Function |
+|---|---|
+| `role`, `instance_id` | The [role](roles.md) of the process and its [identity](storage.md#partitions). A change needs a restart. |
+| `receivers`, `destinations`, `response_mode`, `processors`, `sampling` | The [pipeline](forwarding.md) |
+| `captures`, `buffers`, `storage` | The [captures](capture.md), the memory for the live tails and the requests, and the [capture store](storage.md) |
+| `limits`, `duplicates`, `clock_skew`, `contracts`, `service_attributes` | The [checks](checks.md) and the detectors |
+| `ui`, `config_file`, `telemetry` | The [UI](ui-auth.md), the save and the [reload](config-reload.md) of this file, and the [own logs and metrics](operations.md#self-observability) |
+| `opamp` | The [OpAMP server](opamp.md) (`opamp.server`) and the opt-in [OpAMP client](opamp-client.md) (`opamp.client`) |
+| `shared_storage`, `cluster` | The distributed [roles](roles.md): their storage, and how they work together |
+| `ingest`, `analyzer` | Only for the [ingestor](ingest.md) and the [analyzer](analyzer.md) |
+
+The section `cluster` has these keys:
+
+| Key | Default | Function |
+|---|---|---|
+| `status_interval` | `10s` | The heartbeat of the [cluster status](cluster.md) |
+| `settle_time` | `1m` | How long a change of the live analyzers or of an ingestor boot must stay before the cluster acts on it ([many analyzers](analyzer.md#many-analyzers)) |
+| `show_gone` | `1h` | Main: how long the [diagram](cluster.md#diagram) shows a process that stopped or went away, at most 24h |
+| `commands.enabled`, `commands.poll_interval` | `true`, `1s` | How an ingestor or an analyzer runs the [commands of Main](cluster.md#commands-from-main) |
+| `settings.enabled` | `true` | `false`: an ingestor or an analyzer uses only its config file ([settings from Main](cluster.md#settings-from-main)) |
+| `settings.editors`, `settings.traffic_editors` | none | Main: the users that can change the settings of the ingestors and the analyzers |
+| `settings.preflight_timeout` | `10s` | Main: how long it waits for the running processes to [check](cluster.md#preflight) cluster-wide settings, at most 5m |
+| `leader_election` | off | More than one Main ([high availability](high-availability.md)) |
 
 Flags set the usual settings: `--grpc-listen`, `--http-listen`, `--arrow-listen`, `--ui-listen`, `--response-mode`, `--data-dir`, `--log-level`, `--log-format`, `--metrics-path`, `--metrics-listen`, `--role`, `--opamp-listen`, and `--forward <url>`, which you can use more than one time. `--otelcol-validate PATH` and `--otelcol-validate-timeout` turn on the `otelcol validate` run of the Collector lint ([Collector config lint](collector-lint.md)). The config file has no key for it. A flag is stronger than the file. `--version` shows the version.
 
@@ -35,7 +62,7 @@ At start, the proxy loads the configuration file. You can then edit the settings
 
 - UI edits apply immediately, but they are not saved at first. The Settings page (on Main: **Cluster** > **Logs and metrics**) shows the configuration as modified, with a diff against the file. It has the buttons **Save to config file** and **Reload from file**.
 - Save writes the YAML atomically (a temporary file, then a rename). It keeps the previous version as `<config>.bak`. It edits the YAML node tree. Thus comments, the sequence of keys and `${env:VAR}` references do not change. The proxy never writes expanded secret values into the file. If the file has YAML aliases (`*name`) or merge keys (`<<`), Save writes a copy of the values, with their references, in place of each of them.
-- **Autosave** (off by default): Use the switch in the UI or `config: { autosave: true }` in the file. Then the proxy saves each change immediately after it applies the change. When you change the autosave setting, the proxy saves immediately, thus the file keeps the setting. Autosave never writes over edits that a person made to the file on disk. If this conflict occurs, autosave stops and the UI shows the reason until you save or reload. When an autosave fails, the live change stays.
+- **Autosave** (off by default): Use the switch in the UI or `config_file: { autosave: true }` in the file. Then the proxy saves each change immediately after it applies the change. When you change the autosave setting, the proxy saves immediately, thus the file keeps the setting. Autosave never writes over edits that a person made to the file on disk. If this conflict occurs, autosave stops and the UI shows the reason until you save or reload. When an autosave fails, the live change stays.
 - If the file changed on disk after the proxy loaded it, Save shows the conflict. You can then write over the file or reload it.
 - **Download (secrets redacted)** gives you the file as Save writes it, with the UI changes, the comments and the `${env:VAR}` references. The download replaces each secret value with `<redacted>`: header values, passwords, password hashes, client and session secrets, tokens and the S3 secret key. A `${env:VAR}` or `${file:/path}` reference is not a secret, thus it stays. Save always keeps the secrets in the file on disk. The diff on the Settings page also shows `<redacted>` in place of the secrets.
 - Read-only file (for example a Kubernetes ConfigMap): Save is not available, and the UI shows the reason. **Download (secrets redacted)** gives you the edited configuration. Put the secrets back, or use `${env:VAR}` references. Apply it yourself, for example to the Helm values. Until then, the changes stay only until a restart.

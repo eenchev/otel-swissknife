@@ -47,7 +47,7 @@ func TestSaveKeepsTokenRef(t *testing.T) {
 	if got := c.Receivers.HTTP.Tokens; len(got) != 1 || got[0] != "s3cret" {
 		t.Fatalf("tokens %v", got)
 	}
-	c.Receivers.HTTP.MaxRequestMiB = 8
+	c.Receivers.HTTP.MaxRequestSize = 8
 	if err := f.Save(c, "", false); err != nil {
 		t.Fatal(err)
 	}

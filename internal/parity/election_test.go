@@ -26,11 +26,14 @@ func (d *deployment) replicaWith(id, store, more string) *process {
 	d.t.Helper()
 	ui := freeAddr(d.t)
 	return d.run(id, "http://"+ui, fmt.Sprintf(`
-runtime: {role: main}
-shared_storage: {type: file, dir: %q, partitions: 2, status_interval: 1s, settings_editors: [anonymous]}
-leader_election: {enabled: true, %s, standby: {status: 418, page: "wait for %s", content_type: text/plain}}
+role: main
+shared_storage: {type: file, dir: %q, partitions: 2}
+cluster:
+  status_interval: 1s
+  settings: {editors: [anonymous]}
+  leader_election: {enabled: true, %s, standby: {status: 418, page: "wait for %s", content_type: text/plain}}
 ui: {listen: %q}
-storage: {instance_id: %s}
+instance_id: %s
 captures:
   - {id: all, name: all, signal: traces, persist: true, limits: {max_items: 5000}}
 `, store, quick, id, ui, id)+more)
@@ -180,8 +183,9 @@ func TestSingleMainHasNoElection(t *testing.T) {
 	store := filepath.Join(d.shared(), "store")
 	ui := freeAddr(t)
 	a := d.run("main", "http://"+ui, fmt.Sprintf(`
-runtime: {role: main}
-shared_storage: {type: file, dir: %q, partitions: 2, status_interval: 1s}
+role: main
+shared_storage: {type: file, dir: %q, partitions: 2}
+cluster: {status_interval: 1s}
 ui: {listen: %q}
 `, store, ui))
 	if !d.leads(a) {

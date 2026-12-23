@@ -1,7 +1,7 @@
 {
   "uid": "otel-swissknife",
   "title": "OTEL SwissKnife",
-  "description": "Self-metrics of otel-swissknife. Each row is one self-metric group (self_metrics.groups); a row of a group that is off stays empty. See docs/self-metrics.md and docs/dashboards.md.",
+  "description": "Self-metrics of otel-swissknife. Each row is one self-metric group (telemetry.metrics.groups); a row of a group that is off stays empty. See docs/self-metrics.md and docs/dashboards.md.",
   "tags": [
     "otel-swissknife"
   ],
@@ -4680,7 +4680,7 @@
     {
       "type": "row",
       "id": 129,
-      "title": "leader_election: replicas of Main (needs leader_election.enabled)",
+      "title": "leader_election: replicas of Main (needs cluster.leader_election.enabled)",
       "collapsed": true,
       "gridPos": {
         "h": 1,
@@ -5600,7 +5600,7 @@
     {
       "type": "row",
       "id": 68,
-      "title": "opamp: OpAMP agents (needs opamp.listen)",
+      "title": "opamp: OpAMP agents (needs opamp.server.listen)",
       "collapsed": true,
       "gridPos": {
         "h": 1,

@@ -10,7 +10,6 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/api"
 	"github.com/eenchev/otel-swissknife/internal/cluster"
-	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/pii"
 	"github.com/eenchev/otel-swissknife/internal/stats"
@@ -54,7 +53,7 @@ func TestMainResets(t *testing.T) {
 	ts := mainAPI(t, sh, func(s *api.Server) {
 		s.Live = cluster.NewLiveView(ls, 0, time.Minute)
 		s.Live.Resets = rs
-		s.Config.SharedStorage = &config.SharedStorage{SettingsEditors: []string{"anonymous"}}
+		s.Config.Cluster.Settings.Editors = []string{"anonymous"}
 	})
 	if code, out := postJSON(t, ts.URL+"/api/v1/stats/traces/reset", nil); code != http.StatusOK {
 		t.Fatalf("stats reset: %d %s", code, out)

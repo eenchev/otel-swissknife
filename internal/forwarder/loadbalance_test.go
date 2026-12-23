@@ -171,8 +171,8 @@ func TestLBRetryNoDuplicates(t *testing.T) {
 	d := &Destination{cfg: config.Destination{
 		Name: "lb", Timeout: config.Duration(time.Second),
 		Retry: config.Retry{
-			Enabled: &on, Initial: config.Duration(time.Millisecond), Max: config.Duration(time.Millisecond),
-			MaxElapsed: config.Duration(5 * time.Second),
+			Enabled: &on, InitialInterval: config.Duration(time.Millisecond), MaxInterval: config.Duration(time.Millisecond),
+			MaxElapsedTime: config.Duration(5 * time.Second),
 		},
 	}, sender: l}
 	d.ctx, d.cancel = context.WithCancel(context.Background())

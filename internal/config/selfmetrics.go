@@ -26,7 +26,7 @@ type MetricGroup struct {
 // GroupCore is the group that is always on.
 const GroupCore = "core"
 
-// GroupLeaderElection is the group of a Main with leader_election.
+// GroupLeaderElection is the group of a Main with cluster.leader_election.
 const GroupLeaderElection = "leader_election"
 
 // GroupOpAMPClient is the group of a process with opamp.client.
@@ -74,7 +74,7 @@ var MetricGroups = []MetricGroup{
 			"backlog (partitions, leases, pending events and bytes, oldest pending event) and the capture catalog sync.",
 		[]string{RoleMain},
 	},
-	{GroupLeaderElection, true, false, "Main role with leader_election: if the replica leads, the leader epoch, " +
+	{GroupLeaderElection, true, false, "Main role with cluster.leader_election: if the replica leads, the leader epoch, " +
 		"the lease age, new leaders and lease errors. Also on a standby.", []string{RoleMain}},
 	{"shared_storage", false, false, "Distributed roles: the requests to the shared storage by operation and " +
 		"result, their duration, the bytes and the requests in flight.", distributed},
@@ -103,10 +103,10 @@ func (s SelfMetrics) Validate() error {
 	for _, name := range slices.Sorted(maps.Keys(s.Groups)) {
 		i := slices.IndexFunc(MetricGroups, func(g MetricGroup) bool { return g.Name == name })
 		if i < 0 {
-			return fmt.Errorf("self_metrics.groups: unknown group %q", name)
+			return fmt.Errorf("telemetry.metrics.groups: unknown group %q", name)
 		}
 		if MetricGroups[i].Always && !s.Groups[name] {
-			return fmt.Errorf("self_metrics.groups: the %s group is always on", name)
+			return fmt.Errorf("telemetry.metrics.groups: the %s group is always on", name)
 		}
 	}
 	return nil

@@ -15,12 +15,13 @@ receivers:
 ui:
   listen: 127.0.0.1:8080
 opamp:
-  listen: 0.0.0.0:4320
-  # The agents send "Authorization: Bearer <token>".
-  tokens: ["${env:OPAMP_TOKEN}"]
-  # tls: { cert_file: /certs/tls.crt, key_file: /certs/tls.key }
-  max_agents: 1000
-  forget_after: 1h
+  server:
+    listen: 0.0.0.0:4320
+    # The agents send "Authorization: Bearer <token>".
+    tokens: ["${env:OPAMP_TOKEN}"]
+    # tls: { cert_file: /certs/tls.crt, key_file: /certs/tls.key }
+    max_agents: 1000
+    forget_after: 1h
 destinations:
   - name: backend
     endpoint: collector:4317

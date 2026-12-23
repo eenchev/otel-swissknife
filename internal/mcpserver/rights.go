@@ -14,8 +14,8 @@ import (
 // tool only when the user of proxy.username has the right for it. The proxy
 // checks each call: the list is only a help for the agent.
 const (
-	rightSettings = "settings" // shared_storage.settings_editors
-	rightTraffic  = "traffic"  // shared_storage.traffic_editors
+	rightSettings = "settings" // cluster.settings.editors
+	rightTraffic  = "traffic"  // cluster.settings.traffic_editors
 )
 
 // mainRights are the tools that need a right on Main.

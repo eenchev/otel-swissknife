@@ -13,7 +13,7 @@ receivers:
   http:
     listen: 127.0.0.1:4318
     # Browser apps of this origin can send OTLP/HTTP (docs/receiver-auth.md).
-    cors: { allowed_origins: ["https://standalone.otel-swissknife.interesting.services"], max_age: 600 }
+    cors: { allowed_origins: ["https://standalone.otel-swissknife.interesting.services"], max_age: 10m }
   # demofeed sends the data of a "notification" service (docs/arrow.md).
   arrow: { listen: 127.0.0.1:4319 }
   # The in-process broker of demofeed, with made-up order events of an
@@ -27,7 +27,8 @@ ui:
   listen: 127.0.0.1:8080
 # The fake agents of demofeed connect here (docs/opamp.md).
 opamp:
-  listen: 127.0.0.1:4320
+  server:
+    listen: 127.0.0.1:4320
 response_mode: primary
 
 # The captures are in an SQLite database (persist: true), so a restart keeps them
@@ -45,19 +46,10 @@ destinations:
   # A second backend that fails some sends, to show retries and errors.
   - name: vendor
     type: blackhole
-    retry: { initial: 1s, max: 10s, max_elapsed: 1m }
+    retry: { initial_interval: 1s, max_interval: 10s, max_elapsed_time: 1m }
     compression: gzip
-    batch: { enabled: true, timeout: 500ms }
+    batch: { timeout: 500ms }
     faults: { latency: 30ms, jitter: 20ms, error_percent: 5, error_code: unavailable, partial_percent: 5, partial_rejected: 1 }
-
-# The self-metric groups that are off by default, so the Settings page shows them on
-# (docs/self-metrics.md).
-self_metrics:
-  groups:
-    destination_histograms: true
-    runtime: true
-    api: true
-    cardinality: true
 
 # Backend limits (docs/limits.md). The SQL text of a demo span is longer
 # than max_attribute_value_length, and the metric payment.amount has the id
@@ -157,6 +149,13 @@ captures:
 # (docs/operations.md).
 telemetry:
   metrics:
+    # The self-metric groups that are off by default, so the Settings page shows them on
+    # (docs/self-metrics.md).
+    groups:
+      destination_histograms: true
+      runtime: true
+      api: true
+      cardinality: true
     otlp: { endpoint: "http://127.0.0.1:4318", protocol: http/protobuf }
     interval: 30s
 
@@ -165,4 +164,4 @@ telemetry:
 # demo workflow mounts it. Insights > Contracts shows it next to Check
 # contract (docs/contracts.md).
 contracts:
-  registry: [examples/contracts/registry]
+  registries: [examples/contracts/registry]

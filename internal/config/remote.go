@@ -25,7 +25,6 @@ type Remote struct {
 	Limits            *Limits          `yaml:"limits"`
 	Duplicates        *Duplicates      `yaml:"duplicates"`
 	ClockSkew         *ClockSkew       `yaml:"clock_skew"`
-	SelfMetrics       *SelfMetrics     `yaml:"self_metrics"`
 	Telemetry         *RemoteTelemetry `yaml:"telemetry"`
 }
 
@@ -33,14 +32,21 @@ type Remote struct {
 // config can set. The export targets stay as the config file has them.
 type RemoteTelemetry struct {
 	Logs struct {
-		Level        *string `yaml:"level"`
-		Format       *string `yaml:"format"`
-		OTLPDisabled *bool   `yaml:"otlp_disabled"`
+		Level  *string      `yaml:"level"`
+		Format *string      `yaml:"format"`
+		OTLP   RemoteExport `yaml:"otlp"`
 	} `yaml:"logs"`
 	Metrics struct {
-		Interval     *Duration `yaml:"interval"`
-		OTLPDisabled *bool     `yaml:"otlp_disabled"`
+		Groups   *map[string]bool `yaml:"groups"`
+		Interval *Duration        `yaml:"interval"`
+		OTLP     RemoteExport     `yaml:"otlp"`
 	} `yaml:"metrics"`
+}
+
+// RemoteExport is the part of an export target that a remote config can
+// set.
+type RemoteExport struct {
+	Enabled *bool `yaml:"enabled"`
 }
 
 // remoteSection is one section that a remote config can set.
@@ -65,8 +71,34 @@ func sectionOf[T any](name string, ingestor, analyzer bool, field func(*DesiredS
 	}
 }
 
+// telemetrySection is one section of the config file and two fields of
+// DesiredSettings: the metric groups are a field of their own there.
+var telemetrySection = remoteSection{
+	name: "telemetry", ingestor: true, analyzer: true,
+	has: func(d *DesiredSettings) bool { return d.Telemetry != nil || d.SelfMetrics != nil },
+	copy: func(dst, src *DesiredSettings) {
+		dst.Telemetry, dst.SelfMetrics = src.Telemetry, src.SelfMetrics
+	},
+	restore: func(dst, src *Config) {
+		to, from := &dst.Telemetry, &src.Telemetry
+		to.Logs.Level, to.Logs.Format = from.Logs.Level, from.Logs.Format
+		to.Metrics.Interval, to.Metrics.SelfMetrics = from.Metrics.Interval, from.Metrics.SelfMetrics
+		to.SetExports(from.LogsExport(), from.MetricsExport())
+	},
+}
+
+// SectionOf is the section of the config file with a field of
+// DesiredSettings. The names are the same, but the metric groups
+// (self_metrics) are in the section telemetry.
+func SectionOf(field string) string {
+	if field == "self_metrics" {
+		return telemetrySection.name
+	}
+	return field
+}
+
 // remoteSections are the sections of a remote config, with the names of
-// the config file, which are also the names in DesiredSettings.
+// the config file.
 var remoteSections = []remoteSection{
 	sectionOf("response_mode", true, false, func(d *DesiredSettings) **string { return &d.ResponseMode },
 		func(dst, src *Config) { dst.ResponseMode = src.ResponseMode }),
@@ -82,15 +114,7 @@ var remoteSections = []remoteSection{
 		func(dst, src *Config) { dst.Duplicates = src.Duplicates }),
 	sectionOf("clock_skew", false, true, func(d *DesiredSettings) **ClockSkew { return &d.ClockSkew },
 		func(dst, src *Config) { dst.ClockSkew = src.ClockSkew }),
-	sectionOf("self_metrics", true, true, func(d *DesiredSettings) **SelfMetrics { return &d.SelfMetrics },
-		func(dst, src *Config) { dst.SelfMetrics = src.SelfMetrics }),
-	sectionOf("telemetry", true, true, func(d *DesiredSettings) **TelemetryTuning { return &d.Telemetry },
-		func(dst, src *Config) {
-			dst.Telemetry.Logs.Level, dst.Telemetry.Logs.Format = src.Telemetry.Logs.Level, src.Telemetry.Logs.Format
-			dst.Telemetry.Logs.OTLPDisabled = src.Telemetry.Logs.OTLPDisabled
-			dst.Telemetry.Metrics.Interval = src.Telemetry.Metrics.Interval
-			dst.Telemetry.Metrics.OTLPDisabled = src.Telemetry.Metrics.OTLPDisabled
-		}),
+	telemetrySection,
 }
 
 // RemoteSections are the names of the sections that a remote config can
@@ -133,7 +157,7 @@ func ParseRemote(text []byte) (DesiredSettings, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(b))
 	dec.KnownFields(true)
 	if err := dec.Decode(&r); err != nil && !errors.Is(err, io.EOF) {
-		return DesiredSettings{}, err
+		return DesiredSettings{}, plainError(err)
 	}
 	return r.settings(), nil
 }
@@ -196,18 +220,17 @@ func (r Remote) settings() DesiredSettings {
 		ResponseMode: r.ResponseMode, Processors: r.Processors, Sampling: r.Sampling,
 		Limits: r.Limits, Duplicates: r.Duplicates, ClockSkew: r.ClockSkew,
 	}
-	d.ServiceAttributes, d.SelfMetrics = r.ServiceAttributes, r.SelfMetrics
+	d.ServiceAttributes = r.ServiceAttributes
 	if t := r.Telemetry; t != nil {
-		not := func(b *bool) *bool {
-			if b == nil {
-				return nil
-			}
-			v := !*b
-			return &v
+		if g := t.Metrics.Groups; g != nil {
+			d.SelfMetrics = &SelfMetrics{Groups: *g}
 		}
-		d.Telemetry = &TelemetryTuning{
-			LogLevel: t.Logs.Level, LogFormat: t.Logs.Format, LogsExport: not(t.Logs.OTLPDisabled),
-			MetricsExport: not(t.Metrics.OTLPDisabled), MetricsInterval: t.Metrics.Interval,
+		tuning := TelemetryTuning{
+			LogLevel: t.Logs.Level, LogFormat: t.Logs.Format, LogsExport: t.Logs.OTLP.Enabled,
+			MetricsExport: t.Metrics.OTLP.Enabled, MetricsInterval: t.Metrics.Interval,
+		}
+		if tuning != (TelemetryTuning{}) || d.SelfMetrics == nil {
+			d.Telemetry = &tuning
 		}
 	}
 	return d

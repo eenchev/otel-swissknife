@@ -53,7 +53,7 @@ type distributed struct {
 	remote *cluster.Remote
 	// desired keeps the desired settings of the ingestors; applier
 	// applies them in an ingestor (nil in the other roles, and with
-	// shared_storage.disable_settings).
+	// cluster.settings.enabled: false).
 	desired *cluster.DesiredStore
 	applier *cluster.Applier
 	// preflight keeps the candidates of the cluster-wide settings: Main
@@ -115,8 +115,8 @@ func openStore(c *config.SharedStorage) (objstore.Store, error) {
 // gets the archive writer, and its boundary goes on the receivers before
 // they start; the other roles do not receive telemetry.
 func (a *proc) startRole(cfg *config.Config, id storage.Identity, st objstore.Store) error {
-	role := cfg.Runtime.Role
-	if !cfg.Runtime.Distributed() {
+	role := cfg.Role
+	if !cfg.Distributed() {
 		return nil
 	}
 	if role != config.RoleIngestor {
@@ -134,7 +134,7 @@ func (a *proc) startRole(cfg *config.Config, id storage.Identity, st objstore.St
 		return err
 	}
 	slog.Info("shared storage open", "role", role, "type", cfg.SharedStorage.Type, "partitions", ar.Partitions(),
-		"tenant_id", id.Tenant, "encrypted", cfg.SharedStorage.EncryptionKey != "")
+		"tenant_id", id.Tenant, "encrypted", cfg.SharedStorage.Encryption.Key != "")
 	warnOneHost(cfg)
 	switch role {
 	case config.RoleAnalyzer:
@@ -147,16 +147,16 @@ func (a *proc) startRole(cfg *config.Config, id storage.Identity, st objstore.St
 			return err
 		}
 		peers := liveAnalyzers(reg, id.Ingestor)
-		if err := a.startAnalyzer(cfg.Analyzer, cfg.SharedStorage.SettleTime.D(), id, peers); err != nil {
+		if err := a.startAnalyzer(cfg.Analyzer, cfg.Cluster.SettleTime.D(), id, peers); err != nil {
 			return err
 		}
-		a.startSettings(cfg.SharedStorage, id, a.dist.anDesired, a.dist.anPreflight)
-		a.startCommands(cmds, id, cfg.SharedStorage, cluster.KindReload)
+		a.startSettings(&cfg.Cluster, id, a.dist.anDesired, a.dist.anPreflight)
+		a.startCommands(cmds, id, &cfg.Cluster, cluster.KindReload)
 	case config.RoleMain:
 		if a.term != nil {
 			cmds.Epoch = a.term.el.Stats().Epoch
 		}
-		a.dist.remote = &cluster.Remote{C: cmds, Poll: commandWait, Settle: cfg.SharedStorage.SettleTime.D()}
+		a.dist.remote = &cluster.Remote{C: cmds, Poll: commandWait, Settle: cfg.Cluster.SettleTime.D()}
 		return a.startView(cfg, id)
 	}
 
@@ -179,17 +179,17 @@ func (a *proc) startRole(cfg *config.Config, id storage.Identity, st objstore.St
 	a.dist.deliveries = ingest.NewDeliveries(w, in.ResultsInterval.D())
 	a.pipe.SetDeliveries(a.dist.deliveries)
 	b.SetDeliveries(a.dist.deliveries)
-	a.startCommands(cmds, id, cfg.SharedStorage)
-	a.startSettings(cfg.SharedStorage, id, a.dist.desired, a.dist.preflight)
+	a.startCommands(cmds, id, &cfg.Cluster)
+	a.startSettings(&cfg.Cluster, id, a.dist.desired, a.dist.preflight)
 	return nil
 }
 
 // startSettings applies the desired settings of Main in an ingestor or an
 // analyzer, and checks the candidates of the preflight.
-func (a *proc) startSettings(c *config.SharedStorage, id storage.Identity, d *cluster.DesiredStore,
+func (a *proc) startSettings(c *config.Cluster, id storage.Identity, d *cluster.DesiredStore,
 	pf *cluster.PreflightStore,
 ) {
-	if c.DisableSettings {
+	if c.Settings.Disabled {
 		return
 	}
 	a.dist.applier = &cluster.Applier{Store: d, Instance: id.Ingestor, Apply: a.applyDesired}
@@ -198,7 +198,7 @@ func (a *proc) startSettings(c *config.SharedStorage, id storage.Identity, d *cl
 	}
 	// The validator runs for the life of the process; it reads only the
 	// preflight namespace, never the traffic path.
-	go v.Run(context.Background(), c.CommandPoll.D())
+	go v.Run(context.Background(), c.Commands.PollInterval.D())
 }
 
 // checkDesired checks the desired settings of a preflight, without
@@ -243,13 +243,14 @@ const commandWait = 200 * time.Millisecond
 // startCommands runs the commands of Main (docs/cluster.md): all kinds in
 // an ingestor, which sends each request to its own destinations, and only
 // these kinds in an analyzer.
-func (a *proc) startCommands(c *cluster.Commands, id storage.Identity, ss *config.SharedStorage, only ...string) {
-	if ss.DisableCommands {
+func (a *proc) startCommands(c *cluster.Commands, id storage.Identity, cl *config.Cluster, only ...string) {
+	if cl.Commands.Disabled {
 		return
 	}
 	r := &cluster.Runner{
-		C: c, Ingestor: id.Ingestor, Boot: id.Boot, Exec: app.NewExecutor(a.ready.Load), Poll: ss.CommandPoll.D(), Only: only,
-		LeaseTTL: cluster.RunLease(ss.StatusInterval.D()),
+		C: c, Ingestor: id.Ingestor, Boot: id.Boot, Exec: app.NewExecutor(a.ready.Load),
+		Poll: cl.Commands.PollInterval.D(), Only: only,
+		LeaseTTL: cluster.RunLease(cl.StatusInterval.D()),
 		LeaderEpoch: func(ctx context.Context) (uint64, error) {
 			return leader.Epoch(ctx, a.dist.store, id.Tenant, config.RoleMain)
 		},
@@ -302,7 +303,7 @@ func (a *proc) startAnalyzer(
 		MaxPartitions: c.MaxPartitions, Peers: peers, Settle: settle, Dedup: c.DedupWindow,
 		CommitEvery:  c.CheckpointInterval.D(),
 		Rare:         rareLook * c.PollInterval.D(),
-		CompactEvery: c.Compaction.Interval.D(), NoCompact: c.Compaction.Disabled, MaxAge: c.Retention.MaxAge.D(),
+		CompactEvery: c.Compaction.Interval.D(), NoCompact: bool(c.Compaction.Disabled), MaxAge: c.Retention.MaxAge.D(),
 		Compact:         archive.CompactLimits{MaxBytes: int64(c.Compaction.MaxSize), MaxSegments: c.Compaction.MaxSegments},
 		CompactParallel: c.Compaction.Parallelism,
 		Results:         sets,
@@ -426,7 +427,7 @@ func serveOps(p config.Prometheus, handler http.Handler) (*http.Server, error) {
 // ingestors and the analyzers in the API of Main; they stay nil in the
 // other roles.
 func (d *distributed) mainSettings(cfg *config.Config, s *api.Server) {
-	if cfg.Runtime.Role != config.RoleMain {
+	if cfg.Role != config.RoleMain {
 		return
 	}
 	s.Desired, s.Preflight, s.AnalyzerDesired, s.AnalyzerPreflight = d.desired, d.preflight, d.anDesired, d.anPreflight

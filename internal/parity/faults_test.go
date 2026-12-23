@@ -252,9 +252,11 @@ func (d *deployment) worker(role, id, store string, receives bool) string {
 	d.t.Helper()
 	ops, otlp := freeAddr(d.t), freeAddr(d.t)
 	c := fmt.Sprintf(`
-runtime: {role: %s}
-shared_storage: {type: file, dir: %q, partitions: 2, status_interval: 1s, settle_time: 1s, command_poll: 100ms}
-storage: {data_dir: %q, instance_id: %s}
+role: %s
+shared_storage: {type: file, dir: %q, partitions: 2}
+cluster: {status_interval: 1s, settle_time: 1s, commands: {poll_interval: 100ms}}
+storage: {data_dir: %q}
+instance_id: %s
 telemetry: {metrics: {prometheus: {listen: %q}}}
 `, role, store, d.t.TempDir(), id, ops)
 	if receives {

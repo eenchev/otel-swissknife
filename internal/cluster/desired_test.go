@@ -46,7 +46,7 @@ func TestDesiredStoreVersions(t *testing.T) {
 	if (errs[0] == nil) == (errs[1] == nil) {
 		t.Fatalf("concurrent writes: %v", errs)
 	}
-	own := config.DesiredSettings{Receivers: map[string]config.ReceiverTuning{"http": {Disabled: new(true)}}}
+	own := config.DesiredSettings{Receivers: map[string]config.ReceiverTuning{"http": {Disabled: new(config.Disabled(true))}}}
 	if _, err := ds.Write(t.Context(), "ing-a", 0, own, "basic:ann", []string{"ing-a"}, now.Add(2*time.Second)); err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +266,7 @@ func TestRevision(t *testing.T) {
 	if d, _, err := ds.Read(t.Context(), ""); err != nil || d.Revision != c.Revision {
 		t.Fatalf("read %+v %v, want %s", d, err, c.Revision)
 	}
-	own := config.DesiredSettings{Receivers: map[string]config.ReceiverTuning{"http": {Disabled: new(true)}}}
+	own := config.DesiredSettings{Receivers: map[string]config.ReceiverTuning{"http": {Disabled: new(config.Disabled(true))}}}
 	in := write("ing-a", 0, own)
 	if in.Revision == c.Revision {
 		t.Fatal("the overrides must change the revision")

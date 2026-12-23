@@ -130,9 +130,9 @@ func (g *gen) sending(m map[string]any, d *config.Destination, mode string) {
 	}
 	retry := map[string]any{"enabled": d.Retry.On(d.Primary)}
 	if d.Retry.On(d.Primary) {
-		retry["initial_interval"] = d.Retry.Initial.String()
-		retry["max_interval"] = d.Retry.Max.String()
-		retry["max_elapsed_time"] = d.Retry.MaxElapsed.String()
+		retry["initial_interval"] = d.Retry.InitialInterval.String()
+		retry["max_interval"] = d.Retry.MaxInterval.String()
+		retry["max_elapsed_time"] = d.Retry.MaxElapsedTime.String()
 	}
 	m["retry_on_failure"] = retry
 	if mode == config.ModePrimary && d.Primary {

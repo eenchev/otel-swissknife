@@ -38,7 +38,7 @@ function blank(): DestConfig {
 // cleanRetry drops empty back-off times, so the proxy uses its defaults.
 export function cleanRetry(r: DestConfig["retry"]): DestConfig["retry"] {
   const out: DestConfig["retry"] = { enabled: r.enabled };
-  for (const k of ["initial", "max", "max_elapsed"] as const) {
+  for (const k of ["initial_interval", "max_interval", "max_elapsed_time"] as const) {
     const v = r[k]?.trim();
     if (v) {
       out[k] = v;
@@ -48,7 +48,7 @@ export function cleanRetry(r: DestConfig["retry"]): DestConfig["retry"] {
 }
 
 function lbForm(spec: DestConfig | null): LBForm {
-  const lb = spec?.loadbalance;
+  const lb = spec?.load_balance;
   return {
     on: !!lb,
     routing: lb?.routing ?? "trace_id",
@@ -79,7 +79,7 @@ export function toBody(
     return {
       name: f.name,
       type: "kafka",
-      disabled: f.disabled,
+      enabled: f.enabled,
       signals: f.signals,
       primary: f.primary,
       timeout: f.timeout,
@@ -99,7 +99,7 @@ export function toBody(
     return {
       name: f.name,
       type: "blackhole",
-      disabled: f.disabled,
+      enabled: f.enabled,
       signals: f.signals,
       primary: f.primary,
       timeout: f.timeout,
@@ -115,7 +115,7 @@ export function toBody(
     faults: cleanFaults(f.faults),
     batch: cleanBatch(f.batch),
   };
-  delete body.loadbalance;
+  delete body.load_balance;
   if (typeof body.forward_headers === "string") {
     body.forward_headers = splitList(body.forward_headers, ",");
   }
@@ -132,8 +132,8 @@ export function toBody(
       return "Load balancing needs endpoints or a DNS name";
     }
   }
-  body.loadbalance = balance;
-  if (spec?.loadbalance && body.endpoint === spec.endpoint) {
+  body.load_balance = balance;
+  if (spec?.load_balance && body.endpoint === spec.endpoint) {
     body.endpoint = "";
   }
   return body;
@@ -141,15 +141,15 @@ export function toBody(
 
 // shortTimes writes the durations of the API short: 2m, not 2m0s.
 export function shortTimes(d: DestConfig): DestConfig {
-  const { initial, max, max_elapsed: elapsed } = d.retry;
+  const { initial_interval: first, max_interval: max, max_elapsed_time: elapsed } = d.retry;
   return {
     ...d,
     timeout: shortDuration(d.timeout),
     retry: {
       ...d.retry,
-      ...(initial && { initial: shortDuration(initial) }),
-      ...(max && { max: shortDuration(max) }),
-      ...(elapsed && { max_elapsed: shortDuration(elapsed) }),
+      ...(first && { initial_interval: shortDuration(first) }),
+      ...(max && { max_interval: shortDuration(max) }),
+      ...(elapsed && { max_elapsed_time: shortDuration(elapsed) }),
     },
   };
 }

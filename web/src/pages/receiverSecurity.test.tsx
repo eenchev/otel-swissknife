@@ -17,7 +17,7 @@ const recv = (
   kind,
   running: true,
   address: "127.0.0.1:4318",
-  config: { listen: "127.0.0.1:4318", max_request_mib: 16, cors: cors as never },
+  config: { listen: "127.0.0.1:4318", max_request_size: "16MiB", cors: cors as never },
   security,
 });
 
@@ -74,7 +74,6 @@ describe("receiver security", () => {
     expect(body.cors).toEqual({
       allowed_origins: ["*"],
       allowed_headers: ["X-A", "X-B"],
-      max_age: 0,
     });
   });
 

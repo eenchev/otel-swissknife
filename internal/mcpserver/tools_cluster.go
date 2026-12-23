@@ -112,7 +112,7 @@ var clusterWriteTools = []tool{
 		path: "/cluster/settings",
 		desc: "Main only: publish the next cluster-wide settings version (give the version you read; 409: read " +
 			"again): response_mode, processors, sampling, service_attributes, self_metrics, telemetry. " +
-			"Needs shared_storage.settings_editors. The " +
+			"Needs cluster.settings.editors. The " +
 			"running ingestors check it first; 422 names the ones that failed, nothing is published. Publish " +
 			"anyway: force true, preflight <id>.",
 		params: []param{bodyParam("version (the current version), settings, and for a publish anyway force and preflight.")},
@@ -123,7 +123,7 @@ var clusterWriteTools = []tool{
 		desc: "Main only: publish the next version of the overrides of one ingestor. settings: receivers " +
 			"{kind: fields}, destinations {name: fields}, blackholes {name: fields} to add, self_metrics, " +
 			"telemetry. The fields are those of update_receiver and update_destination, which publish one change. Switches " +
-			"and faults can stop traffic: they need shared_storage.traffic_editors.",
+			"and faults can stop traffic: they need cluster.settings.traffic_editors.",
 		params: []param{
 			{name: paramInstance, typ: tString, in: inPath, required: true, desc: "The ingestor id."},
 			bodyParam("version (the current version) and settings."),

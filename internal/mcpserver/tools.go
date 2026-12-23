@@ -390,7 +390,7 @@ var readTools = []tool{
 	},
 	{
 		name: "list_opamp_agents", title: "OpAMP agents", method: http.MethodGet, path: "/opamp/agents",
-		desc: "The Collectors and SDKs that connect to the proxy's OpAMP server (opamp.listen): instance id, " +
+		desc: "The Collectors and SDKs that connect to the proxy's OpAMP server (opamp.server.listen): instance id, " +
 			"service name and version, host, OS, capabilities, health, connected or not, last seen and the status " +
 			"of the last remote config. enabled is false when the OpAMP server is off.",
 	},
@@ -539,7 +539,7 @@ var readTools = []tool{
 		name: "get_contract_registry", title: "Get the contract registry", method: http.MethodGet,
 		path: "/contracts/registry",
 		desc: "Show the Weaver semantic convention registry that registry rules of check_contract use " +
-			"(contracts.registry in the config): its paths and its numbers of attributes, metrics, events and spans.",
+			"(contracts.registries in the config): its paths and its numbers of attributes, metrics, events and spans.",
 	},
 	{
 		name: "test_destination", title: "Test a destination", method: http.MethodPost, path: "/destinations/{name}/test",
@@ -599,10 +599,10 @@ var writeTools = []tool{
 	{
 		name: "update_destination", title: "Change a destination", write: true,
 		method: http.MethodPut, path: "/destinations/{name}",
-		desc: "Change the settings of a destination: signals, timeout, queue, retry (enabled, initial, max, " +
-			"max_elapsed), compression, batch, faults, and loadbalance.routing and loadbalance.dns_interval. " +
-			"The endpoint, the backend list, the DNS name and the credentials cannot change. Send the whole " +
-			"config: get it first with list_destinations.",
+		desc: "Change the settings of a destination: signals, timeout, queue, retry (enabled, " +
+			"initial_interval, max_interval, max_elapsed_time), compression, batch, faults, " +
+			"load_balance.routing and load_balance.dns_interval. The endpoint, the backend list, " +
+			"the DNS name and the credentials cannot change. Send the whole config: get it first with list_destinations.",
 		params: []param{nameParam(), {
 			name: argBody, typ: tObject, in: inWhole, required: true,
 			desc: "The whole destination config.",
@@ -626,11 +626,11 @@ var writeTools = []tool{
 	{
 		name: "update_receiver", title: "Change a receiver", write: true, destructive: true,
 		method: http.MethodPut, path: "/receivers/{kind}",
-		desc: "Change the settings of a receiver: max_request_mib, max_streams (arrow) and cors (http). " +
+		desc: "Change the settings of a receiver: max_request_size, max_streams (arrow) and cors (http). " +
 			"The listen address, the TLS and the tokens come from the config file and do not change.",
 		params: []param{
 			{name: argKind, typ: tString, in: inPath, required: true, desc: "The receiver kind, such as grpc, http or arrow."},
-			bodyParam("The receiver: {\"listen\": \"<current address>\", \"max_request_mib\": 16, " +
+			bodyParam("The receiver: {\"listen\": \"<current address>\", \"max_request_size\": \"16MiB\", " +
 				"\"cors\": {\"allowed_origins\": [\"*\"]}}. The kafka receiver has topics, encoding, group_id and " +
 				"initial_offset."),
 			changedIngestor(),

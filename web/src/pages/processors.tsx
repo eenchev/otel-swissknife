@@ -81,9 +81,9 @@ function StepHead(props: StepProps & { contextNames: string[] }): JSX.Element {
         </span>
       )}
       <Check
-        checked={!p.disabled}
+        checked={p.enabled !== false}
         onChange={(on) => {
-          onChange({ ...p, disabled: !on });
+          onChange({ ...p, enabled: on });
         }}
       >
         enabled

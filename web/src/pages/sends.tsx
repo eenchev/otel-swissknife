@@ -125,7 +125,7 @@ function StepsTable({ steps }: { steps: StepStatus[] }): JSX.Element {
                 {st.name} <span class="hint">({st.type})</span>
               </td>
               <td class="small">
-                {st.disabled
+                {st.enabled === false
                   ? "disabled"
                   : `${String(st.items)} items · ${String(st.dropped)} dropped · ${String(st.errors)} errors`}
                 {st.last_error && <div class="text-bad">{st.last_error}</div>}

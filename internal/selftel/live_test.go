@@ -34,9 +34,9 @@ func TestLive(t *testing.T) {
 	default:
 		t.Error("no change signal for the new interval")
 	}
-	var c config.Telemetry
+	c := config.Telemetry{Logs: config.LogsTelemetry{OTLP: &config.Destination{}}}
 	want.Apply(&c)
-	if SettingsOf(c) != want || !c.Logs.OTLPDisabled {
+	if SettingsOf(c) != want || !c.Logs.OTLP.Disabled {
 		t.Errorf("apply %+v", c)
 	}
 	for _, bad := range []Settings{{LogLevel: "loud"}, {LogFormat: "xml"}, {MetricsInterval: config.Duration(2 * time.Hour)}} {
@@ -45,7 +45,8 @@ func TestLive(t *testing.T) {
 		}
 	}
 	d := &config.Destination{Endpoint: "c:4317"}
-	l, _ = NewLive(config.Telemetry{Logs: config.LogsTelemetry{OTLP: d, OTLPDisabled: true}, Metrics: config.MetricsTelemetry{OTLP: d}})
+	off := &config.Destination{Endpoint: "c:4317", Disabled: true}
+	l, _ = NewLive(config.Telemetry{Logs: config.LogsTelemetry{OTLP: off}, Metrics: config.MetricsTelemetry{OTLP: d}})
 	if l.logsOn() || !l.metricsOn() {
 		t.Error("switches")
 	}

@@ -24,7 +24,7 @@ func (e preflightError) Error() string { return e.msg }
 
 // preflightTimeout is the wait for the answers.
 func (s *Server) preflightTimeout() time.Duration {
-	if d := s.sharedStorage().PreflightTimeout.D(); d > 0 {
+	if d := s.clusterConfig().Settings.PreflightTimeout.D(); d > 0 {
 		return d
 	}
 	return 10 * time.Second

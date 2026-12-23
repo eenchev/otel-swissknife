@@ -103,7 +103,7 @@ application has no flags for them). Empty when there is nothing to write.
 {{/*
 The pod count: replicas of the distributed roles, else 1. Each
 pod needs its own instance id and its own volume, thus more than one pod
-cannot have persistence or a fixed storage.instance_id. A DaemonSet has one
+cannot have persistence or a fixed instance_id. A DaemonSet has one
 pod for each node, thus the same rule applies.
 */}}
 {{- define "otel-swissknife.replicas" -}}
@@ -111,23 +111,23 @@ pod for each node, thus the same rule applies.
 {{- if ne .Values.role "standalone" }}{{ $n = int (.Values.replicas | default 1) }}{{ end }}
 {{- $many := or (gt $n 1) (eq (include "otel-swissknife.kind" .) "DaemonSet") }}
 {{- if and $many .Values.persistence.enabled }}{{ fail (printf "%s.replicas: more than one replica cannot share one persistence volume" .Values.role) }}{{ end }}
-{{- if and $many (dig "storage" "instance_id" "" (.Values.config | default dict)) }}{{ fail (printf "%s.replicas: more than one replica cannot share one storage.instance_id" .Values.role) }}{{ end }}
+{{- if and $many (dig "instance_id" "" (.Values.config | default dict)) }}{{ fail (printf "%s.replicas: more than one replica cannot share one instance_id" .Values.role) }}{{ end }}
 {{- $n -}}
 {{- end }}
 
 {{/*
-"true" when Main has more than one replica, or config.leader_election.enabled:
+"true" when Main has more than one replica, or config.cluster.leader_election.enabled:
 the pods elect a leader, and the leader sets a label on its own pod
 (docs/high-availability.md).
 */}}
 {{- define "otel-swissknife.elected" -}}
-{{- $on := dig "leader_election" "enabled" false (.Values.config | default dict) }}
+{{- $on := dig "cluster" "leader_election" "enabled" false (.Values.config | default dict) }}
 {{- if and (eq .Values.role "main") (or $on (gt (int (.Values.replicas | default 1)) 1)) }}true{{ end -}}
 {{- end }}
 
 {{/* The label of the pod that leads. */}}
 {{- define "otel-swissknife.leaderLabel" -}}
-{{- dig "leader_election" "pod_label" "otel-swissknife.io/leader" (.Values.config | default dict) -}}
+{{- dig "cluster" "leader_election" "pod_label" "otel-swissknife.io/leader" (.Values.config | default dict) -}}
 {{- end }}
 
 {{/* The workload of the role: Deployment, or DaemonSet for ingestor.kind. */}}
@@ -191,12 +191,14 @@ serviceAccount has .ownServiceAccount.
 {{- end }}
 {{- if $shared }}{{ $_ := set $c "shared_storage" $shared }}{{ end }}
 {{- $many := gt (int ($vals.replicas | default 1)) 1 }}
-{{- if and (eq $role "main") (or $many (dig "leader_election" "enabled" false $c)) }}
+{{- if and (eq $role "main") (or $many (dig "cluster" "leader_election" "enabled" false $c)) }}
 {{- $defaults := dict "enabled" true "pod_label" "otel-swissknife.io/leader" }}
-{{- if and $many (not (dig "leader_election" "enabled" true $c)) }}
-{{- fail "main.replicas > 1 needs the leader election: remove main.config.leader_election.enabled: false" }}
+{{- if and $many (not (dig "cluster" "leader_election" "enabled" true $c)) }}
+{{- fail "main.replicas > 1 needs the leader election: remove main.config.cluster.leader_election.enabled: false" }}
 {{- end }}
-{{- $_ := set $c "leader_election" (mergeOverwrite $defaults ($c.leader_election | default dict)) }}
+{{- $cluster := $c.cluster | default dict }}
+{{- $_ := set $cluster "leader_election" (mergeOverwrite $defaults ($cluster.leader_election | default dict)) }}
+{{- $_ := set $c "cluster" $cluster }}
 {{- end }}
 {{- $_ := set $vals "config" $c }}
 {{- else if or (omit $v.main "enabled" "replicas") (gt (int ($v.main.replicas | default 1)) 1) (ne (int $v.ingestor.replicas) 1) $v.ingestor.headlessService (eq (toString $v.ingestor.kind) "DaemonSet") (ne (int $v.analyzer.replicas) 1) }}
@@ -361,7 +363,7 @@ files that the chart mounts, never values.
 {{- end -}}
 {{- $_ := set $auth "oauth" $oauth -}}
 {{- end -}}
-{{- $cfg := dict "listen" (printf "0.0.0.0:%v" $m.port) "path" $m.path "read_only" $m.readOnly "proxy" $proxy "auth" $auth "metrics" (dict "path" $m.metrics.path "disabled" $m.metrics.disabled) -}}
+{{- $cfg := dict "listen" (printf "0.0.0.0:%v" $m.port) "path" $m.path "read_only" $m.readOnly "proxy" $proxy "auth" $auth "metrics" (dict "path" $m.metrics.path "enabled" $m.metrics.enabled) -}}
 {{- if $m.metrics.tokensSecret.name -}}
 {{- $_ := set $cfg.metrics "auth" (dict "tokens" (list (printf "${file:/secrets/mcp-metrics/%s}" $m.metrics.tokensSecret.key))) -}}
 {{- end -}}

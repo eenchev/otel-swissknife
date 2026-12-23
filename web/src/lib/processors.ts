@@ -10,7 +10,8 @@ export interface Processor {
   context?: string;
   statements?: string[];
   conditions?: string[];
-  disabled?: boolean;
+  // On, but for false.
+  enabled?: boolean;
 }
 
 export interface StepStatus extends Processor {
@@ -41,8 +42,8 @@ export interface PreviewResult {
 
 // toConfig strips the live counters off a status.
 export function toConfig(s: StepStatus): Processor {
-  const { name, type, signal, context, statements, conditions, disabled } = s;
-  return { name, type, signal, context, statements, conditions, disabled };
+  const { name, type, signal, context, statements, conditions, enabled } = s;
+  return { name, type, signal, context, statements, conditions, enabled };
 }
 
 // lines splits a text area into non-empty OTTL lines.

@@ -7,20 +7,20 @@ import (
 )
 
 func TestBatchDefaultsAndLimits(t *testing.T) {
-	d := Destination{Name: "b", Type: TypeBlackhole, Batch: &Batch{Enabled: true}}
+	d := Destination{Name: "b", Type: TypeBlackhole, Batch: &Batch{}}
 	if err := d.Normalize(); err != nil {
 		t.Fatal(err)
 	}
-	if b := d.Batch; !b.Active() || b.MaxItems != BatchDefaultItems || b.MaxBytes != BatchDefaultBytes || b.Timeout != BatchDefaultWait {
+	if b := d.Batch; !b.Active() || b.MaxItems != BatchDefaultItems || b.MaxSize != BatchDefaultBytes || b.Timeout != BatchDefaultWait {
 		t.Errorf("defaults %+v", b)
 	}
-	if (&Batch{}).Active() || (*Batch)(nil).Active() {
+	if (&Batch{Disabled: true}).Active() || (*Batch)(nil).Active() {
 		t.Error("off batch is active")
 	}
 	for _, b := range []Batch{
 		{MaxItems: BatchMaxItems + 1},
-		{MaxBytes: 10},
-		{MaxBytes: BatchMaxBytes + 1},
+		{MaxSize: 10},
+		{MaxSize: BatchMaxBytes + 1},
 		{Timeout: Duration(time.Microsecond)},
 		{Timeout: Duration(2 * time.Minute)},
 	} {

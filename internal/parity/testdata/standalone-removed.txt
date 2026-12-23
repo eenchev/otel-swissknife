@@ -19,3 +19,106 @@ mcp set_analyzer_settings # a standalone proxy does not list the cluster tools (
 mcp set_cluster_settings # a standalone proxy does not list the cluster tools (they answered 404)
 mcp set_ingestor_settings # a standalone proxy does not list the cluster tools (they answered 404)
 response POST /api/v1/pii/redact version # only Main filled it; the field revision replaces it
+config capture # now in buffers
+config capture.* # now in buffers
+config config # now config_file
+config config.autosave # now config_file
+config config.reload # now config_file
+config config.reload.method # now config_file
+config config.reload.no_auth # now config_file
+config config.reload.path # now config_file
+config contracts.registry # now contracts.registries
+config destinations.batch.max_bytes # now max_size
+config destinations.disabled # now enabled, with the opposite value
+config destinations.faults.disabled # now enabled, with the opposite value
+config destinations.loadbalance* # now load_balance
+config destinations.retry.initial # now initial_interval
+config destinations.retry.max # now max_interval
+config destinations.retry.max_elapsed # now max_elapsed_time
+config leader_election* # now cluster.leader_election; only Main uses it
+config opamp.forget_after # now in opamp.server
+config opamp.listen # now in opamp.server
+config opamp.max_agents # now in opamp.server
+config opamp.tls* # now in opamp.server
+config opamp.tokens # now in opamp.server
+config processors.disabled # now enabled, with the opposite value
+config receivers.arrow.disabled # now enabled, with the opposite value
+config receivers.arrow.max_request_mib # now max_request_size, a size with a unit
+config receivers.grpc.disabled # now enabled, with the opposite value
+config receivers.grpc.max_request_mib # now max_request_size, a size with a unit
+config receivers.http.disabled # now enabled, with the opposite value
+config receivers.http.max_request_mib # now max_request_size, a size with a unit
+config receivers.jaeger_binary.disabled # now enabled, with the opposite value
+config receivers.jaeger_binary.max_request_mib # now max_request_size, a size with a unit
+config receivers.jaeger_compact.disabled # now enabled, with the opposite value
+config receivers.jaeger_compact.max_request_mib # now max_request_size, a size with a unit
+config receivers.kafka.disabled # now enabled, with the opposite value
+config runtime* # now role
+config self_metrics* # now telemetry.metrics.groups
+config storage.encryption_allow_plaintext # now in storage.encryption
+config storage.encryption_key # now in storage.encryption
+config storage.instance_id # now instance_id
+config storage.previous_encryption_keys # now in storage.encryption
+config telemetry.logs.otlp.batch.max_bytes # now max_size
+config telemetry.logs.otlp.disabled # now enabled, with the opposite value
+config telemetry.logs.otlp.faults.disabled # now enabled, with the opposite value
+config telemetry.logs.otlp.loadbalance* # now load_balance
+config telemetry.logs.otlp.retry.initial # now initial_interval
+config telemetry.logs.otlp.retry.max # now max_interval
+config telemetry.logs.otlp.retry.max_elapsed # now max_elapsed_time
+config telemetry.logs.otlp_disabled # now otlp.enabled
+config telemetry.metrics.otlp.batch.max_bytes # now max_size
+config telemetry.metrics.otlp.disabled # now enabled, with the opposite value
+config telemetry.metrics.otlp.faults.disabled # now enabled, with the opposite value
+config telemetry.metrics.otlp.loadbalance* # now load_balance
+config telemetry.metrics.otlp.retry.initial # now initial_interval
+config telemetry.metrics.otlp.retry.max # now max_interval
+config telemetry.metrics.otlp.retry.max_elapsed # now max_elapsed_time
+config telemetry.metrics.otlp_disabled # now otlp.enabled
+config telemetry.metrics.prometheus.disabled # now enabled, with the opposite value
+request POST /api/v1/compose/send processors.disabled # now enabled, with the opposite value
+request POST /api/v1/destinations disabled # now enabled, with the opposite value
+request POST /api/v1/destinations loadbalance # now load_balance
+request POST /api/v1/destinations retry.initial # now initial_interval
+request POST /api/v1/destinations retry.max # now max_interval
+request POST /api/v1/destinations retry.max_elapsed # now max_elapsed_time
+request POST /api/v1/loads processors.disabled # now enabled, with the opposite value
+request POST /api/v1/processors/preview processors.disabled # now enabled, with the opposite value
+request PUT /api/v1/destinations/{name} disabled # now enabled, with the opposite value
+request PUT /api/v1/destinations/{name} loadbalance # now load_balance
+request PUT /api/v1/destinations/{name} retry.initial # now initial_interval
+request PUT /api/v1/destinations/{name} retry.max # now max_interval
+request PUT /api/v1/destinations/{name} retry.max_elapsed # now max_elapsed_time
+request PUT /api/v1/processors processors.disabled # now enabled, with the opposite value
+request PUT /api/v1/receivers/{kind} disabled # now enabled, with the opposite value
+request PUT /api/v1/receivers/{kind} max_request_mib # now max_request_size, a size with a unit
+response GET /api/v1/destinations destinations.config.disabled # now enabled, with the opposite value
+response GET /api/v1/destinations destinations.config.loadbalance # now load_balance
+response GET /api/v1/loads/{id} spec.processors.disabled # now enabled, with the opposite value
+response GET /api/v1/processors processors.disabled # now enabled, with the opposite value
+response GET /api/v1/receivers receivers.config.disabled # now enabled, with the opposite value
+response GET /api/v1/receivers receivers.config.max_request_mib # now max_request_size, a size with a unit
+response GET /api/v1/stats/overview destinations.config.disabled # now enabled, with the opposite value
+response GET /api/v1/stats/overview destinations.config.loadbalance # now load_balance
+response GET /api/v1/stats/overview receivers.config.disabled # now enabled, with the opposite value
+response GET /api/v1/stats/overview receivers.config.max_request_mib # now max_request_size, a size with a unit
+response POST /api/v1/destinations config.disabled # now enabled, with the opposite value
+response POST /api/v1/destinations config.loadbalance # now load_balance
+response POST /api/v1/destinations config.retry.initial # now initial_interval
+response POST /api/v1/destinations config.retry.max # now max_interval
+response POST /api/v1/destinations config.retry.max_elapsed # now max_elapsed_time
+response POST /api/v1/loads spec.processors.disabled # now enabled, with the opposite value
+response POST /api/v1/loads/{id}/stop spec.processors.disabled # now enabled, with the opposite value
+response POST /api/v1/pii/redact processors.disabled # now enabled, with the opposite value
+response POST /api/v1/pii/redact step.disabled # now enabled, with the opposite value
+response POST /api/v1/processors/preview processors.disabled # now enabled, with the opposite value
+response POST /api/v1/receivers/{kind}/{action} receivers.config.disabled # now enabled, with the opposite value
+response POST /api/v1/receivers/{kind}/{action} receivers.config.max_request_mib # now max_request_size, a size with a unit
+response PUT /api/v1/destinations/{name} config.disabled # now enabled, with the opposite value
+response PUT /api/v1/destinations/{name} config.loadbalance # now load_balance
+response PUT /api/v1/destinations/{name} config.retry.initial # now initial_interval
+response PUT /api/v1/destinations/{name} config.retry.max # now max_interval
+response PUT /api/v1/destinations/{name} config.retry.max_elapsed # now max_elapsed_time
+response PUT /api/v1/processors processors.disabled # now enabled, with the opposite value
+response PUT /api/v1/receivers/{kind} receivers.config.disabled # now enabled, with the opposite value
+response PUT /api/v1/receivers/{kind} receivers.config.max_request_mib # now max_request_size, a size with a unit

@@ -23,21 +23,28 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/capture"
 	"github.com/eenchev/otel-swissknife/internal/confval"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
 // Config is the whole configuration file.
 type Config struct {
-	// Runtime is the role of the process (docs/roles.md).
-	Runtime Runtime `yaml:"runtime,omitempty" json:"runtime"`
+	// Role is the role of the process (docs/roles.md). Change it with a
+	// restart only.
+	Role string `yaml:"role,omitempty" json:"role"`
+	// InstanceID identifies the process in the storage and in a cluster.
+	// Empty: the id in <storage.data_dir>/instance-id, which the first
+	// start makes, or a new id at each start without a data_dir.
+	InstanceID string `yaml:"instance_id,omitempty" json:"instance_id,omitempty"`
 	// SharedStorage is the storage of the distributed roles; the
 	// standalone role does not use it.
 	SharedStorage *SharedStorage `yaml:"shared_storage,omitempty" json:"shared_storage,omitempty"`
-	// LeaderElection runs more than one replica of Main; off by default.
-	LeaderElection LeaderElection `yaml:"leader_election,omitempty" json:"leader_election"`
-	Receivers      Receivers      `yaml:"receivers" json:"receivers"`
-	UI             UI             `yaml:"ui" json:"ui"`
+	// Cluster sets how the distributed roles work together
+	// (docs/cluster.md).
+	Cluster   Cluster   `yaml:"cluster,omitempty" json:"cluster"`
+	Receivers Receivers `yaml:"receivers" json:"receivers"`
+	UI        UI        `yaml:"ui" json:"ui"`
 	// File is about the config file itself.
-	File FileSettings `yaml:"config" json:"config"`
+	File FileSettings `yaml:"config_file" json:"config_file"`
 	// ResponseMode decides what inbound clients get back:
 	//   primary - (default) wait for the destination marked primary: true
 	//             (the first one if none is marked) and return its answer:
@@ -52,13 +59,12 @@ type Config struct {
 	Destinations      []Destination `yaml:"destinations" json:"destinations"`
 	// Processors is the ordered chain of OTTL transforms and filters that
 	// every forwarded request goes through.
-	Processors []Processor          `yaml:"processors,omitempty" json:"processors"`
-	Capture    CaptureSettings      `yaml:"capture" json:"capture"`
-	Storage    StorageSettings      `yaml:"storage" json:"storage"`
-	Captures   []capture.Definition `yaml:"captures" json:"captures"`
-	Telemetry  Telemetry            `yaml:"telemetry" json:"telemetry"`
-	// SelfMetrics switches the groups of the self-metrics on and off.
-	SelfMetrics SelfMetrics `yaml:"self_metrics,omitempty" json:"self_metrics"`
+	Processors []Processor `yaml:"processors,omitempty" json:"processors"`
+	// Buffers are the sizes of the buffers in memory.
+	Buffers   Buffers              `yaml:"buffers" json:"buffers"`
+	Storage   StorageSettings      `yaml:"storage" json:"storage"`
+	Captures  []capture.Definition `yaml:"captures" json:"captures"`
+	Telemetry Telemetry            `yaml:"telemetry" json:"telemetry"`
 	// Limits are the backend limits that the checks look for.
 	Limits Limits `yaml:"limits,omitempty" json:"limits"`
 	// Sampling is the opt-in head and tail sampling of forwarded traces.
@@ -67,7 +73,8 @@ type Config struct {
 	ClockSkew ClockSkew `yaml:"clock_skew,omitempty" json:"clock_skew"`
 	// Duplicates sets the window of the duplicate detector.
 	Duplicates Duplicates `yaml:"duplicates,omitempty" json:"duplicates"`
-	// OpAMP is the opt-in OpAMP server for Collectors and SDKs.
+	// OpAMP is the opt-in OpAMP server for Collectors and SDKs, and the
+	// opt-in OpAMP client.
 	OpAMP OpAMP `yaml:"opamp,omitempty" json:"opamp"`
 	// Contracts are the settings of the contract checks.
 	Contracts Contracts `yaml:"contracts,omitempty" json:"contracts"`
@@ -81,9 +88,9 @@ type Config struct {
 
 // Contracts are the settings of the contract checks of the API and UI.
 type Contracts struct {
-	// Registry lists the OpenTelemetry Weaver registry directories (or
+	// Registries lists the OpenTelemetry Weaver registry directories (or
 	// files) that registry rules without a path use.
-	Registry []string `yaml:"registry,omitempty" json:"registry,omitempty"`
+	Registries []string `yaml:"registries,omitempty" json:"registries,omitempty"`
 }
 
 // Telemetry configures the troubleshooter's own logs and metrics.
@@ -94,27 +101,55 @@ type Telemetry struct {
 
 // LogsTelemetry configures the tool's own logs: they always go to the console (stderr); OTLP is optional.
 type LogsTelemetry struct {
-	Level  string       `yaml:"level" json:"level"`   // debug, info, warn, error
-	Format string       `yaml:"format" json:"format"` // text or json
-	OTLP   *Destination `yaml:"otlp,omitempty" json:"otlp,omitempty"`
-	// OTLPDisabled stops the OTLP export of the logs; the UI can change it.
-	OTLPDisabled bool `yaml:"otlp_disabled,omitempty" json:"otlp_disabled,omitempty"`
+	Level  string `yaml:"level" json:"level"`   // debug, info, warn, error
+	Format string `yaml:"format" json:"format"` // text or json
+	// OTLP is the target of the OTLP export. The UI can switch it on and
+	// off (enabled).
+	OTLP *Destination `yaml:"otlp,omitempty" json:"otlp,omitempty"`
 }
 
 // MetricsTelemetry configures the tool's own metrics: a Prometheus endpoint on the UI port, and optional
 // OTLP push.
 type MetricsTelemetry struct {
-	Prometheus Prometheus   `yaml:"prometheus" json:"prometheus"`
-	OTLP       *Destination `yaml:"otlp,omitempty" json:"otlp,omitempty"`
-	Interval   Duration     `yaml:"interval" json:"interval"`
-	// OTLPDisabled stops the OTLP push of the metrics; the UI can change it.
-	OTLPDisabled bool `yaml:"otlp_disabled,omitempty" json:"otlp_disabled,omitempty"`
+	// SelfMetrics switches the groups of the metrics on and off.
+	SelfMetrics `yaml:",inline"`
+	Prometheus  Prometheus `yaml:"prometheus" json:"prometheus"`
+	// OTLP is the target of the OTLP push. The UI can switch it on and off
+	// (enabled).
+	OTLP     *Destination `yaml:"otlp,omitempty" json:"otlp,omitempty"`
+	Interval Duration     `yaml:"interval" json:"interval"`
+}
+
+// exportOn tells if the export to a target is on; it is also on without a
+// target.
+func exportOn(target *Destination) bool { return target == nil || !bool(target.Disabled) }
+
+// setExport switches the export to a target. It copies the target: other
+// configs can share it.
+func setExport(target **Destination, on bool) {
+	if exportOn(*target) != on && *target != nil {
+		d := **target
+		d.Disabled = Disabled(!on)
+		*target = &d
+	}
+}
+
+// LogsExport tells if the OTLP export of the logs is on.
+func (t *Telemetry) LogsExport() bool { return exportOn(t.Logs.OTLP) }
+
+// MetricsExport tells if the OTLP push of the metrics is on.
+func (t *Telemetry) MetricsExport() bool { return exportOn(t.Metrics.OTLP) }
+
+// SetExports switches the OTLP exports of the logs and the metrics.
+func (t *Telemetry) SetExports(logs, metrics bool) {
+	setExport(&t.Logs.OTLP, logs)
+	setExport(&t.Metrics.OTLP, metrics)
 }
 
 // Prometheus configures the /metrics endpoint.
 type Prometheus struct {
-	Disabled bool   `yaml:"disabled" json:"disabled"`
-	Path     string `yaml:"path" json:"path"`
+	Disabled Disabled `yaml:"enabled" json:"enabled"`
+	Path     string   `yaml:"path" json:"path"`
 	// Listen is a separate listener for the metrics, /livez and /readyz;
 	// the metrics are then not on the UI port. The ingestor and analyzer
 	// roles have no UI port: they have only this listener.
@@ -185,9 +220,11 @@ func (r *Receivers) Listeners() map[string]*Listener {
 
 // Listener is one OTLP listener. An empty Listen disables it.
 type Listener struct {
-	Disabled      bool   `yaml:"disabled" json:"disabled"`
-	Listen        string `yaml:"listen" json:"listen"`
-	MaxRequestMiB int    `yaml:"max_request_mib" json:"max_request_mib"`
+	Disabled Disabled `yaml:"enabled" json:"enabled"`
+	Listen   string   `yaml:"listen" json:"listen"`
+	// MaxRequestSize is the largest request, also after decompression
+	// (default 16MiB).
+	MaxRequestSize ByteSize `yaml:"max_request_size" json:"max_request_size"`
 	// MaxStreams limits the open streams of the Arrow receiver (only
 	// there); -1 is no limit.
 	MaxStreams int `yaml:"max_streams,omitempty" json:"max_streams,omitempty"`
@@ -236,16 +273,18 @@ func (r *ReloadEndpoint) validate() error {
 	}
 	r.Method = strings.ToUpper(r.Method)
 	if !methodRe.MatchString(r.Method) {
-		return fmt.Errorf("config.reload.method must be an HTTP method, got %q", r.Method)
+		return fmt.Errorf("config_file.reload.method must be an HTTP method, got %q", r.Method)
 	}
-	return checkPath("config.reload.path", r.Path)
+	return checkPath("config_file.reload.path", r.Path)
 }
 
-// CaptureSettings configures the buffers of the captures. Storage has
-// the persistence.
-type CaptureSettings struct {
-	TailSize       int `yaml:"tail_size" json:"tail_size"`
-	RequestLogSize int `yaml:"request_log_size" json:"request_log_size"`
+// Buffers are the sizes of the buffers in memory. Each capture has its own
+// limits.
+type Buffers struct {
+	// TailItems is how many items the live tail of each signal keeps.
+	TailItems int `yaml:"tail_items" json:"tail_items"`
+	// Requests is how many requests the request log keeps.
+	Requests int `yaml:"requests" json:"requests"`
 }
 
 // Default returns the configuration used without a file.
@@ -267,7 +306,7 @@ func Load(path string) (*Config, error) { return LoadWith(path, Flags{}) }
 // Flags are the command-line flags, which are stronger than the file. A
 // reload of the file applies them again.
 type Flags struct {
-	// Role is used in place of runtime.role of the file; empty keeps it.
+	// Role is used in place of role of the file; empty keeps it.
 	Role string
 	// Apply changes the config of the file before its validation (nil: no
 	// change).
@@ -313,7 +352,7 @@ func (f Flags) parse(raw []byte) (*Config, error) {
 		}
 		return nil, err
 	}
-	cfg.Runtime.Role = role
+	cfg.Role = role
 	if f.Apply != nil {
 		if err := f.Apply(cfg); err != nil {
 			return nil, err
@@ -330,9 +369,25 @@ func decodeStrict(raw []byte, cfg *Config) error {
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
 	if err := dec.Decode(cfg); err != nil && !errors.Is(err, io.EOF) {
-		return err
+		return plainError(err)
 	}
 	return nil
+}
+
+// notFound is the text of the YAML package for an unknown key.
+var notFound = regexp.MustCompile(`field (\S+) not found in type \S+`)
+
+// plainError names an unknown key without the Go type.
+func plainError(err error) error {
+	var t *yaml.TypeError
+	if !errors.As(err, &t) {
+		return err
+	}
+	lines := make([]string, len(t.Errors))
+	for i, l := range t.Errors {
+		lines[i] = notFound.ReplaceAllString(l, `unknown key "$1"`)
+	}
+	return errors.New(strings.Join(lines, "; "))
 }
 
 // AddForwards adds a destination for each URL, such as grpc://host:4317,
@@ -395,11 +450,14 @@ func forwardOf(raw string) (Destination, error) {
 	return d, nil
 }
 
+// DefaultMaxRequest is the default of Listener.MaxRequestSize.
+const DefaultMaxRequest = ByteSize(16 << 20)
+
 // defaults sets the request size limits and the Arrow stream limit.
 func (r *Receivers) defaults() {
-	orDefault(&r.GRPC.MaxRequestMiB, 16)
-	orDefault(&r.HTTP.MaxRequestMiB, 16)
-	orDefault(&r.Arrow.MaxRequestMiB, 16)
+	for _, l := range []*Listener{&r.GRPC, &r.HTTP, &r.Arrow} {
+		orDefault(&l.MaxRequestSize, DefaultMaxRequest)
+	}
 	if r.Arrow.MaxStreams == 0 {
 		r.Arrow.MaxStreams = 32 // arrow.DefaultMaxStreams; -1 is no limit
 	}
@@ -408,7 +466,8 @@ func (r *Receivers) defaults() {
 // validateStorage checks the storage section. The distributed roles keep
 // their captures in the shared storage (checkCaptureStore).
 func (c *Config) validateStorage() error {
-	if !c.Runtime.Distributed() {
+	c.Storage.InstanceID = c.InstanceID
+	if !c.Distributed() {
 		return c.Storage.validate()
 	}
 	if err := c.checkCaptureStore(); err != nil {
@@ -435,8 +494,8 @@ func (c *Config) Validate() error {
 		c.ServiceAttributes = nil
 	}
 	c.Receivers.defaults()
-	orDefault(&c.Capture.TailSize, 1000)
-	orDefault(&c.Capture.RequestLogSize, 500)
+	orDefault(&c.Buffers.TailItems, 1000)
+	orDefault(&c.Buffers.Requests, 500)
 	if err := c.validateStorage(); err != nil {
 		return err
 	}
@@ -452,7 +511,7 @@ func (c *Config) Validate() error {
 		}
 	}
 	if err := errors.Join(c.Receivers.validate(), c.Limits.Validate(), c.Sampling.Validate(), c.ClockSkew.Validate(),
-		c.Duplicates.Validate(), c.OpAMP.Validate(), c.SelfMetrics.Validate()); err != nil {
+		c.Duplicates.Validate(), c.OpAMP.Validate()); err != nil {
 		return err
 	}
 	if err := c.Telemetry.validate(); err != nil {
@@ -490,7 +549,7 @@ func (t *Telemetry) validate() error {
 	if t.Logs.Format != "text" && t.Logs.Format != "json" {
 		return errors.New("telemetry.logs.format must be text or json")
 	}
-	if err := t.Metrics.Prometheus.validate(); err != nil {
+	if err := errors.Join(t.Metrics.Validate(), t.Metrics.Prometheus.validate()); err != nil {
 		return err
 	}
 	orDefault(&t.Metrics.Interval, Duration(30*time.Second))
@@ -540,6 +599,17 @@ func (c *Config) validateDestinations() error {
 
 const redactedValue = "<redacted>"
 
+// redactedEncryption hides the keys.
+func redactedEncryption(e storage.Encryption) storage.Encryption {
+	if e.Key != "" {
+		e.Key = redactedValue
+	}
+	if n := len(e.PreviousKeys); n > 0 {
+		e.PreviousKeys = slices.Repeat([]string{redactedValue}, n)
+	}
+	return e
+}
+
 // Redacted returns a copy safe to show in the UI.
 func (c *Config) Redacted() *Config {
 	cp := *c
@@ -576,12 +646,7 @@ func (c *Config) Redacted() *Config {
 		cp.Storage.S3 = &x
 	}
 	cp.SharedStorage = c.SharedStorage.redacted()
-	if c.Storage.EncryptionKey != "" {
-		cp.Storage.EncryptionKey = redactedValue
-	}
-	if n := len(c.Storage.PreviousEncryptionKeys); n > 0 {
-		cp.Storage.PreviousEncryptionKeys = slices.Repeat([]string{redactedValue}, n)
-	}
+	cp.Storage.Encryption = redactedEncryption(c.Storage.Encryption)
 	for _, l := range cp.Receivers.Listeners() {
 		if n := len(l.Tokens); n > 0 {
 			l.Tokens = slices.Repeat([]string{redactedValue}, n)
@@ -623,5 +688,5 @@ type Processor struct {
 	Context    string   `yaml:"context,omitempty" json:"context,omitempty"`
 	Statements []string `yaml:"statements,omitempty" json:"statements,omitempty"`
 	Conditions []string `yaml:"conditions,omitempty" json:"conditions,omitempty"`
-	Disabled   bool     `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+	Disabled   Disabled `yaml:"enabled,omitempty" json:"enabled"`
 }

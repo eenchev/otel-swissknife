@@ -5,7 +5,7 @@ import { ago, fmtTime } from "../lib/format";
 export const PAGE_SIZE = 50;
 
 // STATUS_POLL is the shortest refresh of the Cluster page: the default
-// heartbeat (shared_storage.status_interval). Main reads the registry at
+// heartbeat (cluster.status_interval). Main reads the registry at
 // most this often, so a faster poll shows nothing new.
 export const STATUS_POLL = 10_000;
 

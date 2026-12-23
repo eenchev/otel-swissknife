@@ -8,13 +8,13 @@
 #   export S3_SECRET_KEY=... OSK_METRICS_TOKEN=...
 #   otel-swissknife --config examples/distributed/analyzer.yaml
 
-runtime:
-  role: analyzer
+role: analyzer
 
 shared_storage:
   type: s3
-  # Encrypts each object before upload; the same key in all roles.
-  encryption_key: ${OSK_SHARED_KEY}
+  encryption:
+    # Encrypts each object before upload; the same key in all roles.
+    key: ${OSK_SHARED_KEY}
   s3:
     endpoint: minio:9000
     bucket: otel-swissknife
@@ -30,7 +30,7 @@ analyzer:
   # The analyzers share the partitions by themselves: with two analyzers
   # and 8 partitions, each takes 4. When one is gone, the other takes all
   # 8 and gives 4 back when it returns. A change counts after
-  # shared_storage.settle_time (default 1m). max_partitions only limits.
+  # cluster.settle_time (default 1m). max_partitions only limits.
   # max_partitions: 8
   retention: { max_age: 24h }
   # Merges small processed segments, for fewer objects in the storage.
@@ -49,17 +49,15 @@ analyzer:
 storage:
   raw: { max_age: 24h }
 
-# Metrics of the health of this process only: Main exports the metrics of
-# the telemetry (docs/self-metrics.md#pipeline-metrics-on-main). The two
-# groups are off by default.
-self_metrics:
-  groups:
-    shared_storage: true   # requests to the shared storage
-    control_plane: true    # periodic tasks, commands and settings of Main
-
 telemetry:
   logs: { level: info, format: json }
   metrics:
+    # Metrics of the health of this process only: Main exports the metrics of
+    # the telemetry (docs/self-metrics.md#pipeline-metrics-on-main). The two
+    # groups are off by default.
+    groups:
+      shared_storage: true   # requests to the shared storage
+      control_plane: true    # periodic tasks, commands and settings of Main
     prometheus:
       listen: 0.0.0.0:9464
       path: /metrics

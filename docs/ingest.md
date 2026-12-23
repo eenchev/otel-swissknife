@@ -21,10 +21,9 @@ flowchart LR
 ## Configuration
 
 ```yaml
-runtime:
-  role: ingestor
+role: ingestor
+instance_id: ingestor-a       # the source identity in each event
 storage:
-  instance_id: ingestor-a       # the source identity in each event
   data_dir: /var/lib/otel-swissknife
 shared_storage:
   type: s3                      # s3 | file (tests and development)

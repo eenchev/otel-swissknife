@@ -6,13 +6,13 @@
 #   export S3_SECRET_KEY=... OSK_ADMIN_PASSWORD=... OSK_METRICS_TOKEN=...
 #   otel-swissknife --config examples/distributed/main.yaml
 
-runtime:
-  role: main
+role: main
 
 shared_storage:
   type: s3
-  # Encrypts each object before upload; the same key in all roles.
-  encryption_key: ${OSK_SHARED_KEY}
+  encryption:
+    # Encrypts each object before upload; the same key in all roles.
+    key: ${OSK_SHARED_KEY}
   s3:
     endpoint: minio:9000
     bucket: otel-swissknife
@@ -21,34 +21,37 @@ shared_storage:
     secret_key: ${S3_SECRET_KEY}
     path_style: true
     sse: AES256
-  # The users that can change the desired settings of the ingestors and the
-  # analyzers (docs/cluster.md#settings-from-main): transforms, sampling,
-  # service attributes, logs and own metrics. traffic_editors can also change
-  # receivers, switch destinations, add black holes, inject faults and make a
-  # process read its config file again. Empty: read-only. The MCP server
-  # shows the tools for these changes when its user is in the lists, for
-  # example "basic:mcp" (docs/mcp.md#tools-and-rights).
-  settings_editors: ["basic:admin"]
-  traffic_editors: []
-  # How long Main waits for the running ingestors to check cluster-wide
-  # settings before it publishes them (docs/cluster.md#preflight).
-  preflight_timeout: 10s
+
+cluster:
   # How long the diagram of the Cluster page shows a process that stopped or
   # went away (docs/cluster.md#diagram). Default 1h, at most 24h.
   show_gone: 1h
+  settings:
+    # The users that can change the desired settings of the ingestors and the
+    # analyzers (docs/cluster.md#settings-from-main): transforms, sampling,
+    # service attributes, logs and own metrics. traffic_editors can also change
+    # receivers, switch destinations, add black holes, inject faults and make a
+    # process read its config file again. Empty: read-only. The MCP server
+    # shows the tools for these changes when its user is in the lists, for
+    # example "basic:mcp" (docs/mcp.md#tools-and-rights).
+    editors: ["basic:admin"]
+    traffic_editors: []
+    # How long Main waits for the running ingestors to check cluster-wide
+    # settings before it publishes them (docs/cluster.md#preflight).
+    preflight_timeout: 10s
 
-# More than one Main (docs/high-availability.md): start each replica with
-# this file. One leads, the others are standbys: they answer with the page
-# below in place of the UI. Let the load balancer check GET /leaderz.
-leader_election:
-  enabled: true
-  check_interval: 2s     # the leader renews its lease, a standby looks at it
-  check_timeout: 1s      # limit of one request to the storage
-  failure_threshold: 3   # a takeover after 3 x (2s + 1s)
-  standby:
-    status: 503          # any status from 200 to 599
-    content_type: text/plain; charset=utf-8
-    page: This Main is a standby. Use the address of the load balancer.
+  # More than one Main (docs/high-availability.md): start each replica with
+  # this file. One leads, the others are standbys: they answer with the page
+  # below in place of the UI. Let the load balancer check GET /leaderz.
+  leader_election:
+    enabled: true
+    check_interval: 2s     # the leader renews its lease, a standby looks at it
+    check_timeout: 1s      # limit of one request to the storage
+    failure_threshold: 3   # a takeover after 3 x (2s + 1s)
+    standby:
+      status: 503          # any status from 200 to 599
+      content_type: text/plain; charset=utf-8
+      page: This Main is a standby. Use the address of the load balancer.
 
 # Main owns the captures: it writes them to the shared catalog, and each
 # analyzer applies them (docs/cluster.md). The captures that you make in
@@ -75,22 +78,19 @@ ui:
 # (docs/opamp-client.md). Only the Main that leads connects.
 # opamp:
 #   client:
-#     enabled: true
 #     endpoint: wss://opamp.example.com/v1/opamp
 #     headers: { authorization: "Bearer ${OSK_OPAMP_TOKEN}" }
-
-# Main exports the metrics of the telemetry of all ingestors and analyzers,
-# with the label instance_id (docs/self-metrics.md#pipeline-metrics-on-main).
-self_metrics:
-  groups:
-    destination_histograms: true   # latency, payload and batch histograms
-    shared_storage: true           # requests to the shared storage
-    control_plane: true            # periodic tasks, commands and publishes
-    api: true                      # API requests by area
 
 telemetry:
   logs: { level: info, format: json }
   metrics:
+    # Main exports the metrics of the telemetry of all ingestors and analyzers,
+    # with the label instance_id (docs/self-metrics.md#pipeline-metrics-on-main).
+    groups:
+      destination_histograms: true   # latency, payload and batch histograms
+      shared_storage: true           # requests to the shared storage
+      control_plane: true            # periodic tasks, commands and publishes
+      api: true                      # API requests by area
     prometheus:
       path: /metrics               # on the UI port
       auth: { tokens: ["${OSK_METRICS_TOKEN}"] }

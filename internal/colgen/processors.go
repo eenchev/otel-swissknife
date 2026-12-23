@@ -96,7 +96,7 @@ func batchKey(b *config.Batch) string {
 	if !b.Active() {
 		return ""
 	}
-	return fmt.Sprintf("%d/%d/%s", b.MaxItems, b.MaxBytes, b.Timeout)
+	return fmt.Sprintf("%d/%d/%s", b.MaxItems, b.MaxSize, b.Timeout)
 }
 
 func allSameBatch(ds []*config.Destination) bool {
@@ -118,8 +118,8 @@ func (g *gen) batch(d *config.Destination) string {
 		m["timeout"] = d.Batch.Timeout.String()
 	}
 	g.Processors[id] = m
-	if d.Batch.MaxBytes > 0 {
-		g.destNote(d.Name, "batch limit of %s. The batch processor has no byte limit.", d.Batch.MaxBytes)
+	if d.Batch.MaxSize > 0 {
+		g.destNote(d.Name, "batch limit of %s. The batch processor has no byte limit.", d.Batch.MaxSize)
 	}
 	return id
 }

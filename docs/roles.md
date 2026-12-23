@@ -1,10 +1,9 @@
 # Runtime roles
 
-One binary has four roles. `runtime.role` sets the role. A role change needs a restart.
+One binary has four roles. `role` sets the role. A role change needs a restart.
 
 ```yaml
-runtime:
-  role: standalone   # standalone | main | ingestor | analyzer
+role: standalone   # standalone | main | ingestor | analyzer
 ```
 
 | Role | Receivers | Forwards | Analyzes, captures | UI and API | Shared storage |
@@ -30,8 +29,7 @@ Main has the Cluster page, the cluster API and the MCP tools. The other pages of
 The `main`, `ingestor` and `analyzer` roles need `shared_storage`. The `standalone` role refuses it.
 
 ```yaml
-runtime:
-  role: ingestor
+role: ingestor
 shared_storage:
   type: s3                # s3 | file
   partitions: 8           # 1 to 1024; the first process writes the layout
@@ -46,20 +44,20 @@ shared_storage:
 To encrypt the shared storage, set one or both:
 
 ```yaml
-runtime:
-  role: analyzer
+role: analyzer
 shared_storage:
   type: s3
-  encryption_key: ${S3_DATA_KEY}  # AES-256-GCM before upload; base64, 32 bytes; the same in all roles
-  # previous_encryption_keys: []  # decrypt only, for a key rotation
-  # encryption_allow_plaintext: false
+  encryption:
+    key: ${S3_DATA_KEY}  # AES-256-GCM before upload; base64, 32 bytes; the same in all roles
+    # previous_keys: []  # decrypt only, for a key rotation
+    # allow_plaintext: false
   s3:
     bucket: otel-swissknife
     sse: aws:kms                  # server-side: AES256 or aws:kms
     sse_kms_key_id: alias/osk
 ```
 
-`encryption_key` encrypts every object (segments, manifests, payloads, leases, checkpoints, status snapshots) with the same format and key rules as the [capture store](storage.md#encryption). All roles of a setup need the same key. Put a new key in `encryption_key` and the old key in `previous_encryption_keys` to rotate: old objects stay readable. `sse` uses the encryption of the S3 server. The UI, the API and the logs show the keys as `<redacted>`.
+`encryption.key` encrypts every object (segments, manifests, payloads, leases, checkpoints, status snapshots) with the same format and key rules as the [capture store](storage.md#encryption). All roles of a setup need the same key. Put a new key in `encryption.key` and the old key in `encryption.previous_keys` to rotate: old objects stay readable. `sse` uses the encryption of the S3 server. The UI, the API and the logs show the keys as `<redacted>`.
 
 Use `type: file` with `dir` only for tests and development: all processes must see the same folder. SQLite is never shared storage. A process with `type: file` logs a warning at start. Give each role its own S3 credentials with the least privilege (see [shared storage](shared-storage.md#security)).
 
@@ -72,7 +70,7 @@ In the distributed roles, the captures and the stats history are in `shared_stor
 
 An analyzer saves all its captures, also the ones without `persist: true`, before it moves a checkpoint ([analyzer](analyzer.md#delivery-guarantee)). There is no fallback to the memory.
 
-The retentions are separate: `storage.raw` (`max_age`, `max_size`) caps the captured items, and `analyzer.retention.max_age` caps the raw archive. `storage.stats` sets the stats history. `storage.data_dir` keeps only the instance id (`<data_dir>/instance-id`). The distributed roles refuse `storage.type`, `storage.s3`, `storage.sqlite_path` and the `storage` encryption settings: `shared_storage.encryption_key` encrypts the captures too. The standalone role keeps its own capture store ([storage](storage.md)).
+The retentions are separate: `storage.raw` (`max_age`, `max_size`) caps the captured items, and `analyzer.retention.max_age` caps the raw archive. `storage.stats` sets the stats history. `storage.data_dir` keeps only the instance id (`<data_dir>/instance-id`). The distributed roles refuse `storage.type`, `storage.s3`, `storage.sqlite_path` and the `storage` encryption settings: `shared_storage.encryption.key` encrypts the captures too. The standalone role keeps its own capture store ([storage](storage.md)).
 
 ## Settings that each role accepts
 
@@ -83,10 +81,11 @@ The proxy refuses a setting that the role does not use. It does not ignore it.
 | `receivers` | yes | no | yes | no |
 | `destinations` | yes | no | yes | no |
 | `captures` | yes | yes | no | no (from Main) |
-| `ui`, `config` (autosave, reload endpoint) | yes | yes | no | no |
+| `ui`, `config_file` (autosave, reload endpoint) | yes | yes | no | no |
 | `opamp` (server and [client](opamp-client.md)) | yes | yes | no | no |
 | `ingest` | no | no | yes | no |
-| `shared_storage` | no | yes | yes | yes |
+| `analyzer` | no | no | no | yes |
+| `shared_storage`, `cluster` | no | yes | yes | yes |
 
 The default receivers (OTLP/gRPC on 4317, OTLP/HTTP on 4318) are on only in the `standalone` and `ingestor` roles. In the `main` and `analyzer` roles, the receivers stay off, also when the UI tries to start one.
 
@@ -100,7 +99,7 @@ telemetry:
     prometheus:
       listen: 0.0.0.0:9464   # the default of the headless roles
       path: /metrics
-      # disabled: true       # no metrics; /livez and /readyz stay
+      # enabled: false       # no metrics; /livez and /readyz stay
 ```
 
 The metrics listener has no UI routes. The metrics have no secrets and no telemetry payloads. By default, the listener has no authentication. To protect it, set `auth` (bearer tokens or basic auth) and `tls` (HTTPS and mTLS) below `prometheus`: see [Authentication of the metrics path](self-metrics.md#authentication-of-the-metrics-path). `/livez` and `/readyz` stay open for the probes.
@@ -111,7 +110,7 @@ Each log line of a distributed process has `process_role` and `process_instance`
 
 In the `standalone` and `main` roles, `listen` is optional. When it is set, the metrics move from the UI port to this listener. `/livez` and `/readyz` are on both.
 
-`otel_swissknife_role{role="..."}` is 1 for the role of the process. Each role has its own Grafana dashboard in `dashboards/distributed/`, with only the rows of the metric groups that the role has ([Grafana dashboards](dashboards.md)). `self_metrics.groups` turns the groups on and off in each role, as in the standalone role ([self-metrics](self-metrics.md)).
+`otel_swissknife_role{role="..."}` is 1 for the role of the process. Each role has its own Grafana dashboard in `dashboards/distributed/`, with only the rows of the metric groups that the role has ([Grafana dashboards](dashboards.md)). `telemetry.metrics.groups` turns the groups on and off in each role, as in the standalone role ([self-metrics](self-metrics.md)).
 
 ## Load balancing
 
@@ -125,7 +124,7 @@ The ingestors share nothing but the shared storage. Each ingestor writes only it
 
 [collector-loadbalancing.yaml](../examples/distributed/collector-loadbalancing.yaml) is a Collector config, and [values.yaml](../examples/distributed/values.yaml) has the chart values of a distributed release with three ingestors.
 
-Each ingestor needs its own instance id. Do not give one `storage.instance_id` or one data volume to more than one ingestor. Without these, each pod makes a new instance id at start.
+Each ingestor needs its own instance id. Do not give one `instance_id` or one data volume to more than one ingestor. Without these, each pod makes a new instance id at start.
 
 The trace affinity stops at the ingestor. In the archive, the events of one trace can be in different partitions and different streams ([ordering](ingest.md#ordering)).
 
@@ -146,7 +145,7 @@ When `otel_swissknife_analyzer_lag_seconds` grows, add analyzers up to the parti
 
 ### Load-balanced destinations of an ingestor
 
-An ingestor forwards like the standalone app, also with a [`loadbalance` destination](forwarding.md#load-balancing) (static `endpoints` or `dns`, routing by `trace_id`, `service` or `round_robin`). The archive keeps each request as the ingestor received it, before the split. The client gets an answer only after the archive commit.
+An ingestor forwards like the standalone app, also with a [`load_balance` destination](forwarding.md#load-balancing) (static `endpoints` or `dns`, routing by `trace_id`, `service` or `round_robin`). The archive keeps each request as the ingestor received it, before the split. The client gets an answer only after the archive commit.
 
 ## Tests of the distributed setup
 

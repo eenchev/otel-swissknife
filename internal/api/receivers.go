@@ -47,7 +47,7 @@ func (s *Server) receiverAction(r *http.Request) (app.ReceiverList, error) {
 		if k == nil {
 			return app.ReceiverList{}, httpError{http.StatusNotFound, "the config file has no Kafka receiver"}
 		}
-		k.Disabled = disabled
+		k.Disabled = config.Disabled(disabled)
 		if err := s.Receivers.ApplyKafka(k); err != nil {
 			return app.ReceiverList{}, badRequest(err)
 		}
@@ -57,7 +57,7 @@ func (s *Server) receiverAction(r *http.Request) (app.ReceiverList, error) {
 		return app.ReceiverList{}, errReceiverKind
 	}
 	l := s.Receivers.Config(kind)
-	l.Disabled = disabled
+	l.Disabled = config.Disabled(disabled)
 	if err := s.Receivers.Apply(kind, l); err != nil {
 		return app.ReceiverList{}, badRequest(err)
 	}

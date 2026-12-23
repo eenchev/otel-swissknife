@@ -14,12 +14,12 @@ import (
 // that the standalone API can change. Its address, TLS, tokens and
 // brokers stay locked.
 type ReceiverTuning struct {
-	Disabled *bool `json:"disabled,omitempty"`
-	// MaxRequestMiB, MaxStreams (Arrow) and CORS (OTLP/HTTP; without
+	Disabled *Disabled `json:"enabled,omitempty"`
+	// MaxRequestSize, MaxStreams (Arrow) and CORS (OTLP/HTTP; without
 	// origins it is off) are for the listeners.
-	MaxRequestMiB *int  `json:"max_request_mib,omitempty"`
-	MaxStreams    *int  `json:"max_streams,omitempty"`
-	CORS          *CORS `json:"cors,omitempty"`
+	MaxRequestSize *ByteSize `json:"max_request_size,omitempty"`
+	MaxStreams     *int      `json:"max_streams,omitempty"`
+	CORS           *CORS     `json:"cors,omitempty"`
 	// The Kafka receiver.
 	Topics        *KafkaTopics `json:"topics,omitempty"`
 	Encoding      *string      `json:"encoding,omitempty"`
@@ -31,7 +31,7 @@ type ReceiverTuning struct {
 // fields that the standalone API can change. Its type, endpoint, headers,
 // TLS, load-balancing backends and brokers stay locked.
 type DestinationTuning struct {
-	Disabled       *bool           `json:"disabled,omitempty"`
+	Disabled       *Disabled       `json:"enabled,omitempty"`
 	Signals        *[]model.Signal `json:"signals,omitempty"`
 	Primary        *bool           `json:"primary,omitempty"`
 	ForwardHeaders *[]string       `json:"forward_headers,omitempty"`
@@ -136,7 +136,7 @@ func (t ReceiverTuning) ApplyListener(l *Listener) error {
 		return fmt.Errorf("receivers: topics, encoding, group_id and initial_offset are only for the %s receiver", TypeKafka)
 	}
 	set(&l.Disabled, t.Disabled)
-	set(&l.MaxRequestMiB, t.MaxRequestMiB)
+	set(&l.MaxRequestSize, t.MaxRequestSize)
 	set(&l.MaxStreams, t.MaxStreams)
 	if t.CORS != nil {
 		l.CORS = nil
@@ -150,8 +150,8 @@ func (t ReceiverTuning) ApplyListener(l *Listener) error {
 
 // ApplyKafka changes the Kafka receiver.
 func (t ReceiverTuning) ApplyKafka(k *KafkaReceiver) error {
-	if t.MaxRequestMiB != nil || t.MaxStreams != nil || t.CORS != nil {
-		return fmt.Errorf("receivers: the %s receiver has no max_request_mib, max_streams or cors", TypeKafka)
+	if t.MaxRequestSize != nil || t.MaxStreams != nil || t.CORS != nil {
+		return fmt.Errorf("receivers: the %s receiver has no max_request_size, max_streams or cors", TypeKafka)
 	}
 	set(&k.Disabled, t.Disabled)
 	set(&k.Topics, t.Topics)
@@ -164,7 +164,7 @@ func (t ReceiverTuning) ApplyKafka(k *KafkaReceiver) error {
 // ListenerChange adds the difference of two configs of a listener.
 func (t ReceiverTuning) ListenerChange(cur, want Listener) ReceiverTuning {
 	t.Disabled = changed(t.Disabled, cur.Disabled, want.Disabled)
-	t.MaxRequestMiB = changed(t.MaxRequestMiB, cur.MaxRequestMiB, want.MaxRequestMiB)
+	t.MaxRequestSize = changed(t.MaxRequestSize, cur.MaxRequestSize, want.MaxRequestSize)
 	t.MaxStreams = changed(t.MaxStreams, cur.MaxStreams, want.MaxStreams)
 	t.CORS = changed(t.CORS, *cmp.Or(cur.CORS, &CORS{}), *cmp.Or(want.CORS, &CORS{}))
 	return t
@@ -239,7 +239,7 @@ func (t DestinationTuning) Change(cur, want Destination) DestinationTuning {
 	t.Compression = changed(t.Compression, cmp.Or(cur.Compression, "none"), cmp.Or(want.Compression, "none"))
 	t.Retry = changed(t.Retry, cur.Retry, want.Retry)
 	t.Queue = changed(t.Queue, cur.Queue, want.Queue)
-	t.Batch = changed(t.Batch, *cmp.Or(cur.Batch, &Batch{}), *cmp.Or(want.Batch, &Batch{}))
+	t.Batch = changed(t.Batch, *cmp.Or(cur.Batch, &Batch{Disabled: true}), *cmp.Or(want.Batch, &Batch{Disabled: true}))
 	t.Faults = changed(t.Faults, *cmp.Or(cur.Faults, &Faults{}), *cmp.Or(want.Faults, &Faults{}))
 	if cur.LoadBalance != nil && want.LoadBalance != nil {
 		t.Routing = changed(t.Routing, cur.LoadBalance.Routing, want.LoadBalance.Routing)

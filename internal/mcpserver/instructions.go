@@ -50,11 +50,11 @@ func instructions(a access, readOnly bool) string {
 func (a access) rightsText() string {
 	switch {
 	case !a.Settings:
-		return " The user of this server cannot change the settings of the instances (shared_storage.settings_editors " +
+		return " The user of this server cannot change the settings of the instances (cluster.settings.editors " +
 			"and traffic_editors of Main): the tools for that are not in the list."
 	case !a.Traffic:
 		return " The user of this server can publish settings, but not change receivers, switch destinations or " +
-			"reload an instance (shared_storage.traffic_editors of Main)."
+			"reload an instance (cluster.settings.traffic_editors of Main)."
 	}
 	return ""
 }

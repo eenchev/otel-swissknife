@@ -16,7 +16,7 @@ destinations:
       timeout_percent: 5     # wait until the timeout of the destination
       partial_percent: 10    # change a success into a partial success
       partial_rejected: 1    # rejected items (maximum: the items in the request)
-      disabled: false        # stop the faults and keep the settings
+      enabled: true         # false: stop the faults and keep the settings
 ```
 
 The proxy applies the faults in this sequence:

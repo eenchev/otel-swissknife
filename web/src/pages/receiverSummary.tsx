@@ -28,7 +28,7 @@ export function summaryRows(r: ReceiverStatus): [string, string][] {
   }
   const rows: [string, string][] = [["Listen", r.config.listen]];
   if (!r.kind.startsWith("jaeger_")) {
-    rows.push(["Max request", `${String(r.config.max_request_mib)} MiB`]);
+    rows.push(["Max request", r.config.max_request_size]);
   }
   if (r.kind === "arrow" && r.config.max_streams !== undefined) {
     rows.push([
@@ -44,11 +44,11 @@ export function summaryRows(r: ReceiverStatus): [string, string][] {
 }
 
 // toggleBody is the PUT body that stops or starts a receiver with its settings.
-function toggleBody(r: ReceiverStatus, disabled: boolean): unknown {
+function toggleBody(r: ReceiverStatus, enabled: boolean): unknown {
   if (r.kind === "kafka" && r.kafka) {
-    return { ...cleanKafka(r.kafka), disabled };
+    return { ...cleanKafka(r.kafka), enabled };
   }
-  return { ...r.config, disabled };
+  return { ...r.config, enabled };
 }
 
 function StatePill({ r }: { r: ReceiverStatus }): JSX.Element {
@@ -70,9 +70,9 @@ export function ReceiverSummary(props: {
 }): JSX.Element {
   const { r } = props;
   const [error, setError] = useState<string | null>(null);
-  const toggle = (disabled: boolean): void => {
+  const toggle = (enabled: boolean): void => {
     setError(null);
-    api(ofIngestor(`/receivers/${r.kind}`), { method: "PUT", body: toggleBody(r, disabled) }).then(
+    api(ofIngestor(`/receivers/${r.kind}`), { method: "PUT", body: toggleBody(r, enabled) }).then(
       props.onDone,
       (e: unknown) => {
         setError(message(e));
@@ -105,13 +105,13 @@ export function ReceiverSummary(props: {
                   label: "Stop",
                   danger: true,
                   onClick: () => {
-                    toggle(true);
+                    toggle(false);
                   },
                 }
               : {
                   label: "Start",
                   onClick: () => {
-                    toggle(false);
+                    toggle(true);
                   },
                 },
           ]}

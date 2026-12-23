@@ -70,17 +70,17 @@ storage:
 		t.Errorf("redacted %+v", r)
 	}
 	k := "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-	cfg, err = parse([]byte("storage: { data_dir: /tmp/x, encryption_key: " + k +
-		", previous_encryption_keys: [" + k + "] }\n"))
+	cfg, err = parse([]byte("storage: { data_dir: /tmp/x, encryption: {key: " + k +
+		", previous_keys: [" + k + "]} }\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := cfg.Redacted().Storage; r.EncryptionKey != redactedValue || r.PreviousEncryptionKeys[0] != redactedValue ||
-		cfg.Storage.EncryptionKey != k {
+	if r := cfg.Redacted().Storage; r.Encryption.Key != redactedValue || r.Encryption.PreviousKeys[0] != redactedValue ||
+		cfg.Storage.Encryption.Key != k {
 		t.Errorf("redacted keys %+v", r)
 	}
 	for _, bad := range []string{
-		"storage: { encryption_key: short }",
+		"storage: { encryption: { key: short } }",
 		"storage: { type: sqlite }",
 		"storage: { stats: { resolutions: [{ step: 10m, keep: 1d }] } }",
 		"capture: { data_dir: /tmp/x }",
@@ -96,7 +96,7 @@ storage:
 }
 
 func TestReloadEndpoint(t *testing.T) {
-	cfg, err := parse([]byte("config:\n  reload: { method: put }\n"))
+	cfg, err := parse([]byte("config_file:\n  reload: { method: put }\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestReloadEndpoint(t *testing.T) {
 		t.Errorf("reload %+v", r)
 	}
 	for _, bad := range []string{"path: /api/v1/reload", "path: reload", "method: \"PO ST\""} {
-		if _, err := parse([]byte("config:\n  reload: { " + bad + " }\n")); err == nil {
+		if _, err := parse([]byte("config_file:\n  reload: { " + bad + " }\n")); err == nil {
 			t.Errorf("%s accepted", bad)
 		}
 	}

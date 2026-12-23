@@ -25,17 +25,18 @@ Env refs such as `${env:BACKEND}` or `${BACKEND}` are for the agent: the agent r
 
 ## Turn on the server
 
-The OpAMP server is off by default. Set `opamp.listen` to start it. The usual port is 4320. You can also use the flag `--opamp-listen`.
+The OpAMP server is off by default. Set `opamp.server.listen` to start it. The usual port is 4320. You can also use the flag `--opamp-listen`.
 
 ```yaml
 opamp:
-  listen: 0.0.0.0:4320
-  # Optional: the agents must send one of these bearer tokens.
-  tokens: ["${env:OPAMP_TOKEN}"]
-  # Optional: wss:// and https://, with optional mTLS (as ui.tls).
-  # tls: { cert_file: /certs/tls.crt, key_file: /certs/tls.key }
-  max_agents: 1000     # the most agents in the list (default 1000)
-  forget_after: 1h     # remove agents that are disconnected for this time (default 1h)
+  server:
+    listen: 0.0.0.0:4320
+    # Optional: the agents must send one of these bearer tokens.
+    tokens: ["${env:OPAMP_TOKEN}"]
+    # Optional: wss:// and https://, with optional mTLS (as ui.tls).
+    # tls: { cert_file: /certs/tls.crt, key_file: /certs/tls.key }
+    max_agents: 1000     # the most agents in the list (default 1000)
+    forget_after: 1h     # remove agents that are disconnected for this time (default 1h)
 ```
 
 - The agents connect to the path `/v1/opamp`. The server accepts WebSocket (`ws://`, `wss://`) and plain HTTP (`http://`, `https://`) on the same port.

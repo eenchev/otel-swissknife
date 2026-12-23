@@ -28,16 +28,15 @@ destinations:
     endpoint: collector.prod:4317
     protocol: grpc
     batch:
-      enabled: true
       max_items: 8192       # default 8192, at most 1000000
-      max_bytes: 4MiB       # default 4MiB, from 1KiB to 64MiB
+      max_size: 4MiB        # default 4MiB, from 1KiB to 64MiB
       timeout: 500ms        # default 500ms, from 1ms to 1m
 ```
 
 - With batching, the proxy keeps the requests for a destination and sends them together as one request.
-- The proxy sends a batch when it has `max_items` items (spans, data points or log records), or `max_bytes` bytes, or `timeout` after its first request.
-- When a request makes a batch larger than `max_items` or `max_bytes`, the proxy sends the batch first. The request starts a new batch. Thus a batch is never larger than the limits, except a batch of one large request.
-- The proxy does not split or drop a large request. A request that is larger than `max_items` or `max_bytes` goes alone in its batch, at once and without changes. If the backend refuses it (for example gRPC `RESOURCE_EXHAUSTED` or HTTP 413), the request fails as without batching. The recent batches show it as a batch with one request.
+- The proxy sends a batch when it has `max_items` items (spans, data points or log records), or `max_size` bytes, or `timeout` after its first request.
+- When a request makes a batch larger than `max_items` or `max_size`, the proxy sends the batch first. The request starts a new batch. Thus a batch is never larger than the limits, except a batch of one large request.
+- The proxy does not split or drop a large request. A request that is larger than `max_items` or `max_size` goes alone in its batch, at once and without changes. If the backend refuses it (for example gRPC `RESOURCE_EXHAUSTED` or HTTP 413), the request fails as without batching. The recent batches show it as a batch with one request.
 - A batch has requests of one signal only.
 - A batch has only requests with the same values of the `forward_headers`. Thus the data of each tenant or token goes with its own headers.
 - The proxy joins the original protobuf bytes of the requests. It encodes the batch again only when a request has no original bytes (for example, after a transform).

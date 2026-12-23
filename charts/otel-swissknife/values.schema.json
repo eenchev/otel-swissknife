@@ -497,7 +497,7 @@
           "additionalProperties": false,
           "properties": {
             "path": { "type": "string", "pattern": "^/" },
-            "disabled": { "type": "boolean" },
+            "enabled": { "type": "boolean" },
             "groups": { "type": "object", "additionalProperties": false, "properties": { "runtime": { "type": "boolean" } } },
             "tokensSecret": {
               "type": "object",

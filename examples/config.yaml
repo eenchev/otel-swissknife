@@ -1,7 +1,7 @@
 # Example OTEL SwissKnife config. Every field is optional; see docs/configuration.md.
 receivers:
   grpc: { listen: 0.0.0.0:4317 }
-  http: { listen: 0.0.0.0:4318, max_request_mib: 16 }
+  http: { listen: 0.0.0.0:4318, max_request_size: 16MiB }
   # Optional bearer tokens, TLS and CORS on a receiver. See docs/receiver-auth.md.
   # http: { listen: 0.0.0.0:4318, tokens: ["${env:OTLP_TOKEN}"], cors: { allowed_origins: ["*"] } }
   # Optional OTel Arrow receiver (also takes OTLP/gRPC). See docs/arrow.md.
@@ -9,10 +9,10 @@ receivers:
   # Optional Kafka consumer of OTLP messages. See docs/kafka.md.
   # kafka: { brokers: [kafka:9092], encoding: otlp_proto }
 # Optional OpAMP server for Collectors and SDKs (Agents page). See docs/opamp.md.
-# opamp: { listen: 0.0.0.0:4320, tokens: ["${env:OPAMP_TOKEN}"] }
+# opamp: { server: { listen: 0.0.0.0:4320, tokens: ["${env:OPAMP_TOKEN}"] } }
 # Optional OpAMP client: an OpAMP server sends a part of this config. See
 # docs/opamp-client.md.
-# opamp: { client: { enabled: true, endpoint: "wss://opamp.example.com/v1/opamp", headers: { authorization: "Bearer ${env:OPAMP_SERVER_TOKEN}" } } }
+# opamp: { client: { endpoint: "wss://opamp.example.com/v1/opamp", headers: { authorization: "Bearer ${env:OPAMP_SERVER_TOKEN}" } } }
 ui:
   listen: 127.0.0.1:8080
   # Optional sign-in to the UI and the API (basic, OIDC or both). See
@@ -29,7 +29,7 @@ ui:
   list_rate_limit: 50
 # autosave: write UI changes to receivers and destinations back to this
 # file at once (false: they wait for "Save to config file").
-config:
+config_file:
   autosave: false
   # Addresses and credentials come only from this file. To change them,
   # edit the file and reload: SIGHUP, or this endpoint. See
@@ -64,26 +64,26 @@ destinations:
     protocol: http/protobuf
     headers:
       authorization: Bearer ${env:MIRROR_TOKEN}
-    retry: { initial: 1s, max: 30s, max_elapsed: 5m } # mirrors retry by default
+    retry: { initial_interval: 1s, max_interval: 30s, max_elapsed_time: 5m } # mirrors retry by default
     compression: zstd # optional: none (default), gzip, zstd or snappy
-    batch: { enabled: true, timeout: 500ms } # optional; see docs/batching.md
+    batch: { timeout: 500ms } # optional; see docs/batching.md
   - name: drain
     type: blackhole # sends nothing, always answers OK; make it primary to test an exporter without a backend
-    disabled: true
+    enabled: false
   - name: to-kafka
     type: kafka # writes OTLP messages to Kafka topics; see docs/kafka.md
-    disabled: true
+    enabled: false
     kafka: { brokers: [kafka:9092], topics: { traces: debug_spans } }
   - name: sharded
-    disabled: true
+    enabled: false
     protocol: grpc
     tls: { insecure: true }
-    loadbalance:
+    load_balance:
       dns: collectors-headless.observability.svc:4317
       routing: trace_id # trace_id, service or round_robin
 
-capture:
-  tail_size: 1000 # live tail per signal
+buffers:
+  tail_items: 1000 # live tail per signal
 
 storage:
   data_dir: /var/lib/otel-swissknife # enables persistence of captures marked persist
@@ -95,19 +95,6 @@ storage:
       - { step: 1m, keep: 7d }
       - { step: 1h, keep: 90d }
     top_keys: 100
-
-# Groups of the self-metrics (/metrics and OTLP). A group that is not set
-# keeps its default. See docs/self-metrics.md.
-self_metrics:
-  groups:
-    # Latency, payload and batch-size histograms for each destination, in
-    # the UI and in the self-metrics. Off by default. See
-    # docs/destination-stats.md.
-    destination_histograms: true
-    runtime: true                  # go_ and process_ metrics
-    pii: false                     # no PII finding counters
-    api: true                      # API requests by area. Off by default
-    cardinality: true              # metrics over a cardinality limit, by name. Off by default
 
 # OTTL steps that run on the forwarded data, in sequence.
 # See docs/transforms-and-filters.md and examples/transforms/.
@@ -145,7 +132,7 @@ sampling:
 # Weaver registries for contract rules of the API, UI and MCP that have a
 # registry without a path. See docs/contracts.md.
 # contracts:
-#   registry:
+#   registries:
 #     - /etc/otel-swissknife/semantic-conventions/model
 #     - /etc/otel-swissknife/registry
 
@@ -177,6 +164,17 @@ telemetry:
   # and the interval at once. The otlp targets come from this file only.
   logs: { level: info, format: json }
   metrics:
+    # Groups of the self-metrics (/metrics and OTLP). A group that is not set
+    # keeps its default. See docs/self-metrics.md.
+    groups:
+      # Latency, payload and batch-size histograms for each destination, in
+      # the UI and in the self-metrics. Off by default. See
+      # docs/destination-stats.md.
+      destination_histograms: true
+      runtime: true                  # go_ and process_ metrics
+      pii: false                     # no PII finding counters
+      api: true                      # API requests by area. Off by default
+      cardinality: true              # metrics over a cardinality limit, by name. Off by default
     prometheus:
       path: /metrics
       # Optional: credentials of the scraper (docs/self-metrics.md,
@@ -186,14 +184,12 @@ telemetry:
       #   basic: { users: [{ username: prometheus, password: "${PROM_PASSWORD}" }] }
     # otlp: { endpoint: collector:4317, protocol: grpc }
     # interval: 30s
-    # otlp_disabled: false
 
 # The runtime role (docs/roles.md): standalone (the default) is the
 # complete app in one process, with no shared storage. The distributed
 # roles main, ingestor and analyzer need shared_storage. See
 # examples/distributed. A role change needs a restart.
-runtime:
-  role: standalone
+role: standalone
 # shared_storage: { type: s3, s3: { bucket: otel-swissknife, prefix: shared/ } }
 # Only the ingestor role uses the ingest settings:
 # ingest:

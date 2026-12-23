@@ -15,8 +15,8 @@ export function cleanBatch(b: Batch | undefined): Batch | undefined {
   if (Number(b.max_items) > 0) {
     out.max_items = Number(b.max_items);
   }
-  if (b.max_bytes) {
-    out.max_bytes = b.max_bytes;
+  if (b.max_size) {
+    out.max_size = b.max_size;
   }
   if (b.timeout) {
     out.timeout = b.timeout;
@@ -35,14 +35,14 @@ export function BatchFields(props: {
   return (
     <div>
       <Check
-        checked={b.enabled}
+        checked={b.enabled !== false}
         onChange={(enabled) => {
           set({ enabled });
         }}
       >
         batch requests (send several requests as one)
       </Check>
-      {b.enabled && (
+      {b.enabled !== false && (
         <div class="form-grid short mt-2">
           <label class="field">
             Max items
@@ -58,10 +58,10 @@ export function BatchFields(props: {
           <label class="field">
             Max size
             <input
-              value={b.max_bytes ?? ""}
+              value={b.max_size ?? ""}
               placeholder="4MiB"
               onInput={(e) => {
-                set({ max_bytes: inputValue(e) });
+                set({ max_size: inputValue(e) });
               }}
             />
           </label>

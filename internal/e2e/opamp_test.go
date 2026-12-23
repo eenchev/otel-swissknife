@@ -226,7 +226,7 @@ func TestOpAMP(t *testing.T) {
 	eventually(t, "the second restart", func() bool { return col.restarted() == 2 })
 }
 
-// Without opamp.listen the list says so and the agent routes are 404.
+// Without opamp.server.listen the list says so and the agent routes are 404.
 func TestOpAMPOff(t *testing.T) {
 	proxy := start(t, "async")
 	base := proxy.api.URL + "/api/v1/opamp/agents"

@@ -154,9 +154,9 @@ func (c *Core) LivePipeline() pipesim.Pipeline {
 type DraftDestination struct {
 	Name        string              `yaml:"name"`
 	Type        string              `yaml:"type,omitempty"`
-	Disabled    bool                `yaml:"disabled,omitempty"`
+	Disabled    config.Disabled     `yaml:"enabled,omitempty"`
 	Endpoint    string              `yaml:"endpoint,omitempty"`
-	LoadBalance *config.LoadBalance `yaml:"loadbalance,omitempty"`
+	LoadBalance *config.LoadBalance `yaml:"load_balance,omitempty"`
 	Protocol    string              `yaml:"protocol,omitempty"`
 	Signals     []model.Signal      `yaml:"signals,omitempty"`
 	Primary     bool                `yaml:"primary,omitempty"`

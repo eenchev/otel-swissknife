@@ -7,7 +7,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
-func on(l config.Listener) bool { return !l.Disabled && l.Listen != "" }
+func on(l config.Listener) bool { return !bool(l.Disabled) && l.Listen != "" }
 
 // receivers maps the proxy's listeners to Collector receivers.
 func (g *gen) receivers(r *config.Receivers) {
@@ -18,8 +18,8 @@ func (g *gen) receivers(r *config.Receivers) {
 	}
 	if on(r.HTTP) {
 		http := map[string]any{keyEndpoint: r.HTTP.Listen}
-		if r.HTTP.MaxRequestMiB > 0 {
-			http["max_request_body_size"] = r.HTTP.MaxRequestMiB << 20
+		if r.HTTP.MaxRequestSize > 0 {
+			http["max_request_body_size"] = int64(r.HTTP.MaxRequestSize)
 		}
 		protocols["http"] = http
 		g.note("The proxy also takes Zipkin, Jaeger Thrift/HTTP and Prometheus remote write on its OTLP/HTTP " +
@@ -69,8 +69,8 @@ func (g *gen) securityNote(r *config.Receivers) {
 
 func grpcServer(l config.Listener) map[string]any {
 	m := map[string]any{keyEndpoint: l.Listen}
-	if l.MaxRequestMiB > 0 {
-		m["max_recv_msg_size_mib"] = l.MaxRequestMiB
+	if l.MaxRequestSize > 0 {
+		m["max_recv_msg_size_mib"] = int64((l.MaxRequestSize + 1<<20 - 1) >> 20) // rounded up
 	}
 	return m
 }

@@ -50,12 +50,10 @@ func (t TelemetryTuning) Apply(c *Telemetry) {
 	set(&c.Logs.Level, t.LogLevel)
 	set(&c.Logs.Format, t.LogFormat)
 	set(&c.Metrics.Interval, t.MetricsInterval)
-	if t.LogsExport != nil {
-		c.Logs.OTLPDisabled = !*t.LogsExport
-	}
-	if t.MetricsExport != nil {
-		c.Metrics.OTLPDisabled = !*t.MetricsExport
-	}
+	logs, metrics := c.LogsExport(), c.MetricsExport()
+	set(&logs, t.LogsExport)
+	set(&metrics, t.MetricsExport)
+	c.SetExports(logs, metrics)
 }
 
 func (s OwnSettings) empty() bool {
@@ -67,7 +65,7 @@ func (s OwnSettings) applyTo(c *Config) {
 		c.ServiceAttributes = slices.Clone(*s.ServiceAttributes)
 	}
 	if s.SelfMetrics != nil {
-		c.SelfMetrics = SelfMetrics{Groups: maps.Clone(s.SelfMetrics.Groups)}
+		c.Telemetry.Metrics.SelfMetrics = SelfMetrics{Groups: maps.Clone(s.SelfMetrics.Groups)}
 	}
 	if s.Telemetry != nil {
 		s.Telemetry.Apply(&c.Telemetry)

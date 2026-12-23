@@ -138,7 +138,7 @@ func TestHelmExampleConfigsLoad(t *testing.T) {
 				if own["enabled"] == false {
 					t.Skip("the example leaves the role out")
 				}
-				cfg := map[string]any{"runtime": map[string]any{"role": role}}
+				cfg := map[string]any{"role": role}
 				if p, _ := v["persistence"].(map[string]any); p["enabled"] == true {
 					cfg["storage"] = map[string]any{"data_dir": "/data"} // --data-dir
 				}

@@ -82,7 +82,7 @@ func TestMergeJoinsRawBytes(t *testing.T) {
 }
 
 func TestBatcherLimits(t *testing.T) {
-	d := batchDest(t, config.Batch{Enabled: true, MaxItems: 3, MaxBytes: 1024, Timeout: config.Duration(time.Minute)}, "Tenant")
+	d := batchDest(t, config.Batch{MaxItems: 3, MaxSize: 1024, Timeout: config.Duration(time.Minute)}, "Tenant")
 	defer d.stop()
 	b := d.batcher
 	if r := b.add(&job{p: payload(t, 1, true, nil)}); len(r) != 0 {
@@ -108,7 +108,7 @@ func TestBatcherLimits(t *testing.T) {
 
 // Stopping drops the open batches, so nobody waits.
 func TestBatchDroppedOnStop(t *testing.T) {
-	d := batchDest(t, config.Batch{Enabled: true, Timeout: config.Duration(time.Minute)})
+	d := batchDest(t, config.Batch{Timeout: config.Duration(time.Minute)})
 	p := payload(t, 1, true, nil)
 	reply := make(chan Outcome, 1)
 	d.enqueue(&job{p: p, reply: reply})
@@ -127,7 +127,7 @@ func TestExpireAfterStop(t *testing.T) {
 	stopped := make(chan struct{})
 	close(stopped)
 	var dropped int
-	b := newBatcher(config.Destination{Batch: &config.Batch{MaxItems: 10, MaxBytes: 1 << 20, Timeout: config.Duration(time.Hour)}},
+	b := newBatcher(config.Destination{Batch: &config.Batch{MaxItems: 10, MaxSize: 1 << 20, Timeout: config.Duration(time.Hour)}},
 		stopped, func(*job, string) { dropped++ })
 	b.add(&job{p: payload(t, 1, true, nil)})
 	for k, ob := range b.open {
@@ -145,7 +145,7 @@ func TestBatchAnswerAndLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer m.Close()
-	b := &config.Batch{Enabled: true, MaxItems: 2, Timeout: config.Duration(time.Minute)}
+	b := &config.Batch{MaxItems: 2, Timeout: config.Duration(time.Minute)}
 	if _, err := m.Add(config.Destination{Name: "hole", Type: config.TypeBlackhole, Primary: true, Batch: b}); err != nil {
 		t.Fatal(err)
 	}
@@ -179,10 +179,10 @@ func TestBatchLogKeepsNewest(t *testing.T) {
 	}
 }
 
-// Oversized requests: a batch never goes over max_items or max_bytes. A
+// Oversized requests: a batch never goes over max_items or max_size. A
 // request that is over a limit alone goes alone, whole, at once.
 func TestBatcherOversized(t *testing.T) {
-	d := batchDest(t, config.Batch{Enabled: true, MaxItems: 10, MaxBytes: 1024, Timeout: config.Duration(time.Minute)})
+	d := batchDest(t, config.Batch{MaxItems: 10, MaxSize: 1024, Timeout: config.Duration(time.Minute)})
 	defer d.stop()
 	b := d.batcher
 	if r := b.add(&job{p: payload(t, 4, true, nil)}); len(r) != 0 {
@@ -201,7 +201,7 @@ func TestBatcherOversized(t *testing.T) {
 	if p := merge(r[1]); p.Items != 25 {
 		t.Errorf("the oversized request was changed: %d items", p.Items)
 	}
-	// Over max_bytes alone, with no open batch: sent at once.
+	// Over max_size alone, with no open batch: sent at once.
 	big := payload(t, 1, false, nil)
 	big.Raw = make([]byte, 4096)
 	if r := b.add(&job{p: big}); len(r) != 1 || len(r[0]) != 1 {

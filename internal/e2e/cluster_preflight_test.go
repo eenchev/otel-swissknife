@@ -27,7 +27,7 @@ type fakeIngestor struct {
 
 	mu     sync.Mutex
 	refuse string // an answer mode that this ingestor refuses
-	off    bool   // disable_settings
+	off    bool   // cluster.settings.enabled: false
 }
 
 func (f *fakeIngestor) check(c, _ config.DesiredSettings) (string, error) {
@@ -111,9 +111,7 @@ func preflightMain(t *testing.T, sh *shared, timeout time.Duration) (string, *cl
 	}
 	ts := mainAPI(t, sh, func(s *api.Server) {
 		s.Desired, s.Preflight = ds, pf
-		s.Config.SharedStorage = &config.SharedStorage{
-			SettingsEditors: []string{"anonymous"}, PreflightTimeout: config.Duration(timeout),
-		}
+		s.Config.Cluster.Settings = config.ClusterSettings{Editors: []string{"anonymous"}, PreflightTimeout: config.Duration(timeout)}
 	})
 	return ts.URL + "/api/v1/cluster/settings", ds, pf
 }
@@ -317,9 +315,7 @@ func TestPreflightReadsTheMembersNow(t *testing.T) {
 	view := cluster.NewView(reg, sh.ar, time.Hour)
 	url := mainAPI(t, sh, func(s *api.Server) {
 		s.Desired, s.Preflight, s.Cluster = ds, pf, view
-		s.Config.SharedStorage = &config.SharedStorage{
-			SettingsEditors: []string{"anonymous"}, PreflightTimeout: config.Duration(5 * time.Second),
-		}
+		s.Config.Cluster.Settings = config.ClusterSettings{Editors: []string{"anonymous"}, PreflightTimeout: config.Duration(5 * time.Second)}
 	}).URL + "/api/v1/cluster/settings"
 	waitMembers(t, url, 0) // the view keeps this for an hour
 
@@ -366,9 +362,7 @@ func TestPreflightAnswerOfAnOldBoot(t *testing.T) {
 	}
 	url := mainAPI(t, sh, func(s *api.Server) {
 		s.Desired, s.Preflight, s.Cluster = ds, pf, view
-		s.Config.SharedStorage = &config.SharedStorage{
-			SettingsEditors: []string{"anonymous"}, PreflightTimeout: config.Duration(time.Second),
-		}
+		s.Config.Cluster.Settings = config.ClusterSettings{Editors: []string{"anonymous"}, PreflightTimeout: config.Duration(time.Second)}
 	}).URL + "/api/v1/cluster/settings"
 	a := newFakeIngestor(t, sh, ds, pf, "ing-a", "")
 	eventually(t, "the status of ing-a", func() bool {
@@ -398,7 +392,7 @@ func TestPreflightAnswerOfAnOldBoot(t *testing.T) {
 	}
 }
 
-// An ingestor with disable_settings never answers: the publish does not
+// An ingestor with cluster.settings.enabled: false never answers: the publish does not
 // wait for it, and Main does not show it as pending.
 func TestPreflightWithoutDisabledInstances(t *testing.T) {
 	sh := newShared(t)

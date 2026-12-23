@@ -37,7 +37,7 @@ func remoteIs(status string) func(opamp.Agent) bool {
 }
 
 func clientConfig(server *deployment) string {
-	return fmt.Sprintf("\nopamp: {client: {enabled: true, endpoint: 'ws://%s/v1/opamp', poll_interval: 1s}}\n", server.opamp)
+	return fmt.Sprintf("\nopamp: {client: {endpoint: 'ws://%s/v1/opamp', poll_interval: 1s}}\n", server.opamp)
 }
 
 const (
@@ -58,7 +58,7 @@ func TestOpAMPClientStandalone(t *testing.T) {
 	d.api = "http://" + ui
 	p := d.run("agent", d.api, fmt.Sprintf(`
 ui: {listen: %q}
-receivers: {grpc: {disabled: true}, http: {disabled: true}}
+receivers: {grpc: {enabled: false}, http: {enabled: false}}
 storage: {type: file, data_dir: %q}
 limits: {max_attributes: 3}
 `, ui, t.TempDir())+clientConfig(server))
@@ -119,10 +119,12 @@ func TestOpAMPClientFailover(t *testing.T) {
 	d.api = a.url
 	ops := freeAddr(t)
 	d.run("ingestor", "http://"+ops, fmt.Sprintf(`
-runtime: {role: ingestor}
-shared_storage: {type: file, dir: %q, partitions: 2, status_interval: 1s}
-receivers: {grpc: {disabled: true}, http: {listen: %q}}
-storage: {data_dir: %q, instance_id: ing-1}
+role: ingestor
+shared_storage: {type: file, dir: %q, partitions: 2}
+cluster: {status_interval: 1s}
+receivers: {grpc: {enabled: false}, http: {listen: %q}}
+storage: {data_dir: %q}
+instance_id: ing-1
 telemetry: {metrics: {prometheus: {listen: %q}}}
 `, store, freeAddr(t), t.TempDir(), ops))
 	mode := func() string {

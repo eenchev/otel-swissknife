@@ -7,7 +7,7 @@
 - **Kubernetes sidecar**: Add the container to the pod. Set `OTEL_EXPORTER_OTLP_ENDPOINT` of the application to `localhost:4317`. Set the proxy to forward to the real Collector. Use low resource requests (for example 50m CPU and 64 MiB). To open the UI, use `kubectl port-forward`. See [sidecar.yaml](../examples/kubernetes/sidecar.yaml).
 - **Kubernetes Deployment**: Use the Helm chart in `charts/otel-swissknife`. It puts a Service in front of ports 4317 and 4318, and it supplies the configuration with a ConfigMap and the secrets with environment variables. By default, the chart deploys one pod, because each standalone process has its own captures and stats. For more traffic, use the distributed [roles](roles.md#kubernetes). The chart README lists all [deployment flavors](../charts/otel-swissknife/README.md#deployment-flavors) with an example for each one. Remove the Deployment when the troubleshooting is complete.
 - **Health endpoints** on the UI port: `/livez` answers 200 while the process operates. `/readyz` answers 200 when the configuration is loaded and all enabled OTLP receivers listen. In other conditions, and during shutdown, it answers 503 with a JSON reason. `/leaderz` answers 200 on a process that serves the UI, and 503 on a [standby Main](high-availability.md#load-balancer). A graceful shutdown completes the requests in progress and empties the forward queues in a time limit.
-- **Memory**: All buffers have limits: the live tail (`capture.tail_size`), the item count of each capture (`limits.max_items`), the request records (`capture.request_log_size`) and the queue of each destination (`queue.size`). When a buffer is full, the proxy drops and counts data. It does not block the clients.
+- **Memory**: All buffers have limits: the live tail (`buffers.tail_items`), the item count of each capture (`limits.max_items`), the request records (`buffers.requests`) and the queue of each destination (`queue.size`). When a buffer is full, the proxy drops and counts data. It does not block the clients.
 - **Memory limit of the container**: At the start, the proxy reads the memory limit of its cgroup and sets the Go memory limit to 90% of it. Near the limit, the garbage collector runs more often, thus garbage does not stop the container (`OOMKilled`). To use another value, set the `GOMEMLIMIT` environment variable, for example `GOMEMLIMIT=400MiB`. `GOMEMLIMIT=off` sets no limit.
 
 ## Self-observability
@@ -22,17 +22,16 @@ telemetry:
     otlp:                       # optional: also send the logs over OTLP
       endpoint: collector:4317
       protocol: grpc
-    otlp_disabled: false        # true: stop the OTLP export of the logs
+      # enabled: false          # stop the export and keep the target
   metrics:
     prometheus:
-      disabled: false
+      enabled: true
       path: /metrics            # on the UI listener
       # auth, tls: see Self-metrics, "Authentication of the metrics path"
     otlp:                       # optional: also push the metrics over OTLP
       endpoint: collector:4317
       protocol: grpc
     interval: 30s               # 1s to 1h
-    otlp_disabled: false        # true: stop the OTLP push of the metrics
 ```
 
 ### Change the settings while the proxy runs

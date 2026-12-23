@@ -37,17 +37,16 @@ destinations:
     signals: [metrics, logs]
     primary: true
   - name: traces-pool
-    loadbalance:
+    load_balance:
       endpoints: [collector-a:4317, collector-b:4317]
       routing: trace_id
     signals: [traces]
     forward_headers: [x-tenant]
     batch:
-      enabled: true
       max_items: 2000
       timeout: 200ms
   - name: gateway-pool
-    loadbalance:
+    load_balance:
       dns: gateway.observability.svc:4317
     signals: [traces]
 

@@ -18,7 +18,7 @@ func TestStorageIdentity(t *testing.T) {
 		"https://s3.host/HIDE?sig=HIDE#HIDE": "s3.host",
 		"https://HIDE:%HIDE@s3.host":         "",
 	} {
-		s := SharedStorage{Type: "s3", EncryptionKey: "HIDE", PreviousEncryptionKeys: []string{"HIDE"}, S3: &storage.S3Config{
+		s := SharedStorage{Type: "s3", Encryption: storage.Encryption{Key: "HIDE", PreviousKeys: []string{"HIDE"}}, S3: &storage.S3Config{
 			Endpoint: endpoint, Bucket: "b", Prefix: "osk/", Region: "eu-west-1", AccessKey: "HIDE", SecretKey: "HIDE", SSEKMSKeyID: "HIDE",
 		}}
 		got := s.Identity()
