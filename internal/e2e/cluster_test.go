@@ -19,6 +19,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/registry"
 	"github.com/eenchev/otel-swissknife/internal/semconv"
 	"github.com/eenchev/otel-swissknife/internal/stats"
+	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
 
 // mainAPI is the API of a Main process with the cluster view of sh.
@@ -168,9 +169,7 @@ func TestMainDestinationCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := &cluster.Runner{C: cmds, Ingestor: "ing-a", Exec: app.NewExecutor(func() *app.Core { return ingSrv.Core }), Poll: 5 * time.Millisecond}
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	go r.Run(ctx)
+	testutil.Background(t, r.Run)
 	ts := mainAPI(t, sh, func(s *api.Server) {
 		s.Remote = &cluster.Remote{C: cmds, View: s.Cluster, Poll: 5 * time.Millisecond}
 	})

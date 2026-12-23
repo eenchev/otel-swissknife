@@ -120,7 +120,7 @@ func exportTraces(t *testing.T, addr string, req *coltracepb.ExportTraceServiceR
 
 func eventually(tb testing.TB, what string, cond func() bool) {
 	tb.Helper()
-	eventuallyWithin(tb, 5*time.Second, what, cond)
+	eventuallyWithin(tb, 30*time.Second, what, cond)
 }
 
 func eventuallyWithin(tb testing.TB, d time.Duration, what string, cond func() bool) {

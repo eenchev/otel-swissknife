@@ -193,10 +193,16 @@ func (f *fleet) headless(role, id, more string) {
 }
 
 // ingestor starts an ingestor; more goes below receivers.
+// fleetQueue is more than the requests of a burst.
+const fleetQueue = 25_000
+
 func (f *fleet) ingestor(id, more string) {
 	otlp := freeAddr(f.t)
 	f.otlps[id] = "http://" + otlp
 	cfg := fmt.Sprintf(pipelineConfig, otlp, f.backend.url)
+	// The tests expect an answer of the backend for each request: a burst on
+	// a busy machine must not fill the queue, because a full queue drops.
+	cfg = strings.Replace(cfg, "retry: {", fmt.Sprintf("queue: {size: %d}, retry: {", fleetQueue), 1)
 	f.headless("ingestor", id, strings.Replace(cfg, "receivers:\n", "receivers:\n"+more, 1))
 }
 

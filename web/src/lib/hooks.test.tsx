@@ -80,8 +80,7 @@ describe("usePoll timing", () => {
     expect(calls).toBe(whileHidden);
     hidden.mockReturnValue(false);
     document.dispatchEvent(new Event("visibilitychange"));
-    await new Promise((r) => setTimeout(r, 20));
-    expect(calls).toBe(whileHidden + 1);
+    expect(calls).toBe(whileHidden + 1); // at once
     hidden.mockRestore();
     unmount();
   });

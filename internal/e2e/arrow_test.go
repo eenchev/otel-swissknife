@@ -52,6 +52,7 @@ func arrowRows(t *testing.T, base, query string) []arrow.SizeRow {
 
 // The proxy sends over an Arrow stream to the Arrow receiver of a backend.
 func TestArrowForward(t *testing.T) {
+	arrow.Sizes.Reset() // of the whole process
 	backend := start(t, "async")
 	addr := arrowAddr(t, backend)
 	proxy := start(t, "primary", arrowDest("arrow-out", addr))

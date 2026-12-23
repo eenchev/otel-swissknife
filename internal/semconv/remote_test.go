@@ -50,6 +50,7 @@ func zipFile(t *testing.T, files map[string]string) []byte {
 }
 
 func TestDownload(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir()) // other tests and processes download at the same time
 	repo := map[string]string{
 		"repo-1.0/model/r.yaml": remoteDef, "repo-1.0/README.md": "skipped", "repo-1.0/other/x.yaml": "groups: []",
 	}

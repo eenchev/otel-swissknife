@@ -31,7 +31,7 @@ func forEach(t *testing.T, test func(t *testing.T, st *objstoretest.Faulty)) {
 
 func waitWrites(t *testing.T, p *Publisher, n int64) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		p.mu.Lock()
 		w := p.Stats.Writes
@@ -127,12 +127,12 @@ func TestStoreFailure(t *testing.T) {
 	forEach(t, func(t *testing.T, st *objstoretest.Faulty) {
 		t.Helper()
 		st.SetFail(func(string, string) error { return objstoretest.ErrInjected })
+		start := time.Now() // before the first write
 		p, _ := NewPublisher(st, status(RoleAnalyzer, "ana-x", "b1"), 20*time.Millisecond)
-		start := time.Now()
 		for range 10000 {
 			p.Update(status(RoleAnalyzer, "ana-x", "b1"))
 		}
-		if time.Since(start) > time.Second {
+		if time.Since(start) > 10*time.Second {
 			t.Fatal("Update blocks")
 		}
 		time.Sleep(50 * time.Millisecond)

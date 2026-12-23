@@ -14,13 +14,13 @@ const data: SelfTelemetry = {
   metrics_otlp: null,
 };
 
-function stub(): { url: string; init?: RequestInit }[] {
+function stub(answer = data): { url: string; init?: RequestInit }[] {
   const calls: { url: string; init?: RequestInit }[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init?: RequestInit) => {
       calls.push({ url, init });
-      return Promise.resolve(new Response(JSON.stringify(data)));
+      return Promise.resolve(new Response(JSON.stringify(answer)));
     }),
   );
   return calls;
@@ -64,8 +64,10 @@ describe("own logs and OTLP export", () => {
   });
 
   it("sets a valid interval only", async () => {
-    data.metrics_otlp = { endpoint: "collector:4318", protocol: "http" };
-    const calls = stub();
+    const calls = stub({
+      ...data,
+      metrics_otlp: { endpoint: "collector:4318", protocol: "http" },
+    });
     render(<SelfTelemetryCard live={false} />);
     const input = await screen.findByLabelText<HTMLInputElement>("Push interval");
     await vi.waitFor(() => {

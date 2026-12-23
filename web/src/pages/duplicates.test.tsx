@@ -95,10 +95,12 @@ describe("Duplicates", () => {
     render(<Duplicates signal="traces" live={false} />);
     await screen.findByText("checkout");
     expect(screen.getByText("Clear")).toBeTruthy(); // a clear of the view of Main
-    await new Promise((r) => setTimeout(r, 20)); // the analyzer settings load
     fireEvent.input(screen.getByLabelText(/Window/), { target: { value: "2m" } });
-    fireEvent.click(screen.getByText("Publish to analyzers"));
-    await screen.findByText(/Published revision 8117cfab/);
+    await vi.waitFor(async () => {
+      // Until the page has the version of the analyzer settings, Publish says so.
+      fireEvent.click(screen.getByText("Publish to analyzers"));
+      await screen.findByText(/Published revision 8117cfab/, undefined, { timeout: 100 });
+    });
     expect(puts[0]?.url).toContain("/cluster/analyzer-settings");
     // The other fields of the analyzer settings stay.
     expect(puts[0]?.body).toEqual({

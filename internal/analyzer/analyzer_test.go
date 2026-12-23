@@ -226,12 +226,12 @@ func TestCommitInterval(t *testing.T) {
 	f := newFixture(t, 1)
 	f.write(t, 10)
 	h := &handler{}
-	a := New(f.ar, anaX, h, Config{CommitEvery: 50 * time.Millisecond})
+	a := New(f.ar, anaX, h, Config{CommitEvery: time.Minute})
 	a.Step(t.Context(), time.Now())
 	if h.count() != 10 || h.syncs != 0 || f.checkpointed(t) != 0 {
 		t.Fatalf("handled %d, syncs %d before the interval", h.count(), h.syncs)
 	}
-	time.Sleep(60 * time.Millisecond)
+	a.commit = a.commit.Add(-time.Minute)
 	a.Step(t.Context(), time.Now())
 	if h.syncs != 1 || f.checkpointed(t) != 10 {
 		t.Errorf("syncs %d, checkpoint %d after the interval", h.syncs, f.checkpointed(t))
