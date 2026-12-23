@@ -197,10 +197,33 @@ describe("pages", () => {
     expect(await res.text()).toBe("BANNER Macintosh");
   });
 
-  it("uses the strict CSP when there is no manifest", async () => {
+  it("tries the manifest again when the first load fails", async () => {
+    const d = await site();
+    let loads = 0;
+    const flaky: Deps = {
+      ...d,
+      asset: (path) =>
+        path === MANIFEST_PATH && ++loads === 1 ? Promise.reject(new Error("canceled")) : d.asset(path),
+    };
+    const res = await handle(req("GET", "/"), flaky);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Security-Policy")).toBe(CSP);
+    expect(loads).toBe(2);
+  });
+
+  it("does not wait for the manifest load of another request", async () => {
+    const d = await site();
+    const stuck: Deps = { ...d, asset: (path) => (path === MANIFEST_PATH ? new Promise(() => {}) : d.asset(path)) };
+    void handle(req("GET", "/"), stuck);
+    const res = await handle(req("GET", "/"), d);
+    expect(res.headers.get("Content-Security-Policy")).toBe(CSP);
+  });
+
+  it("asks the browser to load the page again when there is no manifest", async () => {
     const d = deps({ "/index.html": new Response("<html>", { headers: { "Content-Type": "text/html" } }) });
     const res = await handle(req("GET", "/"), d);
-    expect(res.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
+    expect(res.status).toBe(503);
+    expect(res.headers.get("Refresh")).toBe("3");
   });
 
   it("serves other files without cookies", async () => {

@@ -65,23 +65,26 @@ const STRICT_CSP = "default-src 'none'; frame-ancestors 'none'";
 // The API paths of the app that are not under /api/.
 const API_PATHS = new Set(["/livez", "/readyz", "/metrics"]);
 
-let manifest: Promise<Manifest> | undefined;
+// Only the loaded value is kept, not the promise: in a Worker, a request must
+// not wait for the I/O of another request, which can be canceled.
+let manifest: Manifest | undefined;
 
 /** Forgets the cached manifest (for the tests). */
 export function resetManifest(): void {
   manifest = undefined;
 }
 
-function loadManifest(deps: Deps): Promise<Manifest> {
-  manifest ??= deps.asset(MANIFEST_PATH).then(async (r) => {
-    if (!r.ok) {
-      throw new Error(`no manifest: ${r.status}`);
-    }
-    return (await r.json()) as Manifest;
-  });
-  manifest.catch(() => {
-    manifest = undefined;
-  });
+async function fetchManifest(deps: Deps): Promise<Manifest> {
+  const r = await deps.asset(MANIFEST_PATH);
+  if (!r.ok) {
+    throw new Error(`no manifest: ${r.status}`);
+  }
+  return (await r.json()) as Manifest;
+}
+
+/** Gives the manifest. A failed load gets one more try. */
+async function loadManifest(deps: Deps): Promise<Manifest> {
+  manifest ??= await fetchManifest(deps).catch(() => fetchManifest(deps));
   return manifest;
 }
 
@@ -299,10 +302,15 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
   if (!html) {
     return secured(res, false);
   }
-  // The page gets the app's own Content-Security-Policy.
-  const csp = await loadManifest(deps).then(
-    (m) => m.csp,
-    () => STRICT_CSP,
-  );
+  // The page gets the app's own Content-Security-Policy. Without it the page
+  // stays blank, so the browser gets a short text and loads the page again.
+  let csp: string;
+  try {
+    csp = (await loadManifest(deps)).csp;
+  } catch (e) {
+    console.error("the manifest did not load", e);
+    const text = "The demo is not ready. This page loads again in 3 seconds.";
+    return secured(new Response(text, { status: 503, headers: { "Retry-After": "3", Refresh: "3" } }), true);
+  }
   return secured(deps.addBanner(res, request.headers.get("User-Agent") ?? ""), true, csp);
 }
