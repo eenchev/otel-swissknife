@@ -4,7 +4,7 @@ import type { JSX } from "preact";
 
 import { IngestorSelect, useIngestor } from "../components/ingestorSelect";
 import { Swap } from "../components/swap";
-import { useActiveInView } from "../components/ui";
+import { PageName, useActiveInView } from "../components/pageTabs";
 import { api } from "../lib/api";
 import { ofIngestor, onMain } from "../lib/features";
 import { usePoll } from "../lib/hooks";
@@ -123,6 +123,7 @@ export function Pipeline(props: { stage: Stage; live: boolean }): JSX.Element {
         </div>
       )}
       <nav class="page-tabs pipeline-stages" aria-label="Pipeline stages" ref={nav}>
+        <PageName>Pipeline</PageName>
         {STAGES.map((s, i) => {
           const [text, bad] = summaryOf(s, data);
           return (

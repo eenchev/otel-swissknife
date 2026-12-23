@@ -31,10 +31,12 @@ function SpecFields(props: {
   set: (p: Partial<ReplaySpec>) => void;
   dests: DestStatus[];
   stored: boolean;
+  children?: ComponentChildren;
 }): JSX.Element {
   const { s, set } = props;
   return (
     <div class="form-grid">
+      {props.children}
       <label class="field">
         Target
         <Select
@@ -97,33 +99,44 @@ function Timing({ s, set }: { s: ReplaySpec; set: (p: Partial<ReplaySpec>) => vo
           set({ loops: Math.max(1, Math.floor(n)) });
         }}
       />
-      <div class="stack">
-        <Check
-          checked={s.loops === 0}
-          onChange={(loop) => {
-            set({ loops: loop ? 0 : 1 });
-          }}
-        >
-          loop until stopped (the Passes field is off)
-        </Check>
-        <Check
-          checked={!!s.time_shift}
-          onChange={(v) => {
-            set({ time_shift: v });
-          }}
-        >
-          move timestamps to now
-        </Check>
-        <Check
-          checked={!!s.new_ids}
-          onChange={(v) => {
-            set({ new_ids: v });
-          }}
-        >
-          new trace and span ids each pass
-        </Check>
-      </div>
     </>
+  );
+}
+
+function Options({
+  s,
+  set,
+}: {
+  s: ReplaySpec;
+  set: (p: Partial<ReplaySpec>) => void;
+}): JSX.Element {
+  return (
+    <div class="inline">
+      <Check
+        checked={s.loops === 0}
+        onChange={(loop) => {
+          set({ loops: loop ? 0 : 1 });
+        }}
+      >
+        loop until stopped
+      </Check>
+      <Check
+        checked={!!s.time_shift}
+        onChange={(v) => {
+          set({ time_shift: v });
+        }}
+      >
+        move timestamps to now
+      </Check>
+      <Check
+        checked={!!s.new_ids}
+        onChange={(v) => {
+          set({ new_ids: v });
+        }}
+      >
+        new trace and span ids each pass
+      </Check>
+    </div>
   );
 }
 
@@ -153,7 +166,7 @@ function RunRow({ r, onStop }: { r: ReplayStatus; onStop: () => void }): JSX.Ele
 }
 
 // ReplayPanel starts replays of one capture. children (a capture picker)
-// go above the replay fields.
+// go before the replay fields.
 export function ReplayPanel({
   capture,
   children,
@@ -196,8 +209,10 @@ export function ReplayPanel({
           not captured again.
         </Help>
       </h2>
-      {children && <div class="form-grid">{children}</div>}
-      <SpecFields s={s} set={set} dests={dests?.destinations ?? []} stored={!!capture.persist} />
+      <SpecFields s={s} set={set} dests={dests?.destinations ?? []} stored={!!capture.persist}>
+        {children}
+      </SpecFields>
+      <Options s={s} set={set} />
       <ErrorBanner text={err} />
       <div class="inline">
         <button class="primary" onClick={() => void start()}>

@@ -4,13 +4,13 @@ import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { Help, More } from "../components/popover";
-import { ErrorBanner, Loading, Pill } from "../components/ui";
+import { Check, ErrorBanner, Loading, Pill } from "../components/ui";
 import { LintEditor } from "../components/lintEditor";
 import { Managed } from "../components/managed";
 import { ofIngestor } from "../lib/features";
 import { api, message } from "../lib/api";
 import { fmtNum } from "../lib/format";
-import { inputChecked, inputValue, usePoll } from "../lib/hooks";
+import { inputValue, usePoll } from "../lib/hooks";
 import { useOTTLLint } from "../lib/ottlLint";
 import type { Processor, ProcessorList, StepStatus, StepType } from "../lib/processors";
 import { EXAMPLES, clean, move, newStep, toConfig } from "../lib/processors";
@@ -29,11 +29,42 @@ interface StepProps {
   onDelete: () => void;
 }
 
-function StepHead(props: StepProps): JSX.Element {
+// StepFields choose the signal and the context of a step, in its head.
+function StepFields(props: StepProps & { contextNames: string[] }): JSX.Element {
+  const { p, contextNames, onChange } = props;
+  return (
+    <span class="inline step-fields">
+      <Select
+        aria-label="Signal"
+        title="Signal"
+        value={p.signal}
+        disabled={props.lockSignal}
+        options={SIGNALS.filter((s) => s === p.signal || props.contexts[s]?.length).map((s) => ({
+          value: s,
+          label: SIGNAL_TITLES[s],
+        }))}
+        onChange={(v) => {
+          onChange({ ...p, signal: v as Signal, context: undefined });
+        }}
+      />
+      <Select
+        aria-label="Context"
+        title="OTTL context: what a line works on"
+        value={p.context ?? contextNames[0] ?? ""}
+        options={contextNames.map((c) => ({ value: c, label: c }))}
+        onChange={(v) => {
+          onChange({ ...p, context: v });
+        }}
+      />
+    </span>
+  );
+}
+
+function StepHead(props: StepProps & { contextNames: string[] }): JSX.Element {
   const { p, status: st, onChange, onMove, onDelete } = props;
   return (
-    <div class="head">
-      <h2 class="inline">
+    <div class="step-head">
+      <h2>
         <Pill state={p.type === "filter" ? "warn" : "ok"}>{p.type}</Pill>
         <input
           aria-label="Step name"
@@ -42,43 +73,38 @@ function StepHead(props: StepProps): JSX.Element {
             onChange({ ...p, name: inputValue(e) });
           }}
         />
-        {st && (
-          <span class="hint">
-            {fmtNum(st.items)} items · {fmtNum(st.dropped)} dropped · {fmtNum(st.errors)} errors
-          </span>
-        )}
       </h2>
-      <span class="inline">
-        <label class="inline small">
-          <input
-            type="checkbox"
-            role="switch"
-            class="switch"
-            checked={!p.disabled}
-            onChange={(e) => {
-              onChange({ ...p, disabled: !inputChecked(e) });
-            }}
-          />
-          enabled
-        </label>
-        <More
-          actions={[
-            {
-              label: "Move up",
-              onClick: () => {
-                onMove(-1);
-              },
+      <StepFields {...props} />
+      {st && (
+        <span class="hint step-counts">
+          {fmtNum(st.items)} items · {fmtNum(st.dropped)} dropped · {fmtNum(st.errors)} errors
+        </span>
+      )}
+      <Check
+        checked={!p.disabled}
+        onChange={(on) => {
+          onChange({ ...p, disabled: !on });
+        }}
+      >
+        enabled
+      </Check>
+      <More
+        actions={[
+          {
+            label: "Move up",
+            onClick: () => {
+              onMove(-1);
             },
-            {
-              label: "Move down",
-              onClick: () => {
-                onMove(1);
-              },
+          },
+          {
+            label: "Move down",
+            onClick: () => {
+              onMove(1);
             },
-            { label: "Remove", danger: true, onClick: onDelete },
-          ]}
-        />
-      </span>
+          },
+          { label: "Remove", danger: true, onClick: onDelete },
+        ]}
+      />
     </div>
   );
 }
@@ -111,37 +137,12 @@ export function StepCard(props: StepProps): JSX.Element {
   const [marks, lintErr] = useOTTLLint(p.type, p.signal, p.context ?? contexts[0] ?? "", text);
   return (
     <div class="card">
-      <StepHead {...props} />
-      <div class="inline">
-        <label class="field">
-          Signal
-          <Select
-            value={p.signal}
-            disabled={props.lockSignal}
-            options={SIGNALS.filter((s) => s === p.signal || props.contexts[s]?.length).map(
-              (s) => ({ value: s, label: SIGNAL_TITLES[s] }),
-            )}
-            onChange={(v) => {
-              onChange({ ...p, signal: v as Signal, context: undefined });
-            }}
-          />
-        </label>
-        <label class="field">
-          Context
-          <Select
-            value={p.context ?? contexts[0] ?? ""}
-            options={contexts.map((c) => ({ value: c, label: c }))}
-            onChange={(v) => {
-              onChange({ ...p, context: v });
-            }}
-          />
-        </label>
-      </div>
-      <label class="field mt-2">
+      <StepHead {...props} contextNames={contexts} />
+      <label class="field">
         {filter ? "Conditions: drop the item when any line is true" : "Statements, run in order"}
         <LintEditor
           lang="ottl"
-          rows={Math.max(3, text.length + 1)}
+          rows={Math.max(2, text.length)}
           value={text.join("\n")}
           marks={marks}
           placeholder={EXAMPLES[p.type][0]?.line ?? ""}

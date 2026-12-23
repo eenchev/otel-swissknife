@@ -53,9 +53,9 @@ The proxy reads the chain when it starts. An incorrect statement or condition st
 Open **Pipeline** from the ⚙ menu and select the **Transforms** stage:
 
 1. Click **+ Filter** or **+ Transform** to add a step.
-2. Set the signal and the context.
+2. Set the name, the signal and the context in the head of the step.
 3. Write one statement or condition on each line. To start from an example, select one in **add an example line**. The editor adds the line at the end.
-4. Use the arrows to change the sequence of the steps.
+4. To change the sequence of the steps, use **Move up** and **Move down** in the **⋯** menu of a step. **Remove** is in the same menu.
 5. Click **Apply**. The new chain operates on the subsequent requests. If a step is not correct, the proxy keeps the current chain and shows the error.
 
 Each step shows the items it examined, the items it removed and the errors.

@@ -3,6 +3,7 @@
 import type { JSX } from "preact";
 
 import { api } from "../lib/api";
+import { fmtFill } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import type { CaptureInfo, Signal } from "../lib/types";
 import { Select, type SelectOption } from "./select";
@@ -16,7 +17,7 @@ export function captureName(c: CaptureInfo): string {
 export function captureLabel(c: CaptureInfo, withSignal = false): string {
   const sig = withSignal ? c.signal + ": " : "";
   const paused = c.paused ? " · paused" : "";
-  return `${sig}${captureName(c)} · ${String(c.buffered)}/${String(c.capacity)} kept${paused}`;
+  return `${sig}${captureName(c)} · ${fmtFill(c.buffered, c.capacity)} kept${paused}`;
 }
 
 /**

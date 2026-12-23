@@ -24,6 +24,15 @@ describe("StepCard", () => {
       "Metrics",
       "Logs",
     ]);
+    fireEvent.click(screen.getByRole("option", { name: /Logs/ }));
+    expect(props.onChange).toHaveBeenLastCalledWith({
+      name: "a",
+      type: "filter",
+      signal: "logs",
+      context: undefined,
+    });
+    fireEvent.click(screen.getByRole("switch", { name: "enabled" }));
+    expect(props.onChange).toHaveBeenLastCalledWith(expect.objectContaining({ disabled: true }));
     // A step of the config with a signal without contexts does not break the page.
     rerender(
       <StepCard

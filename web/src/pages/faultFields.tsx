@@ -100,7 +100,7 @@ export function FaultFields(props: {
   return (
     <div>
       <div class="section-title">Fault injection (to test exporter retries)</div>
-      <div class="form-grid">
+      <div class="form-grid short">
         <Text label="Added latency" k="latency" {...c} />
         <Text label="+ random jitter up to" k="jitter" {...c} />
         <Num label="Errors (% of sends)" k="error_percent" {...c} />

@@ -12,7 +12,7 @@ import { Managed } from "../components/managed";
 import { Pill } from "../components/ui";
 import { ofIngestor } from "../lib/features";
 import { api, message } from "../lib/api";
-import { fmtNum } from "../lib/format";
+import { fmtNum, shortDuration } from "../lib/format";
 import { inputValue } from "../lib/hooks";
 import type { ForwardSampling as FS } from "../lib/samplingTypes";
 import { openSimulation } from "../lib/simDraft";
@@ -40,7 +40,7 @@ interface Draft {
 function toDraft(s: FS): Draft {
   return {
     head: s.head ? String(s.head.sampling_percentage) : "",
-    wait: s.tail?.decision_wait ?? "10s",
+    wait: shortDuration(s.tail?.decision_wait) ?? "10s",
   };
 }
 
@@ -113,7 +113,7 @@ function StatsLine({ s }: { s: FS }): JSX.Element | null {
 
 function Fields(props: { draft: Draft; set: (d: Draft) => void }): JSX.Element {
   return (
-    <div class="form-grid">
+    <div class="form-grid short">
       <label class="field">
         Head sampling (% of traces)
         <input
@@ -196,7 +196,7 @@ export function ForwardSampling(): JSX.Element {
       </div>
       <Managed section="sampling">
         <Fields draft={draft} set={setDraft} />
-        <label class="field">
+        <label class="field mt-3">
           Tail-sampling policies (empty: off)
           <LintEditor
             lang="yaml"

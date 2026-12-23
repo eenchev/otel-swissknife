@@ -70,13 +70,7 @@ function DetailCard(props: {
 }): JSX.Element {
   const [item, err] = useItem(props.capture.id, props.seq, props.live);
   let body: ComponentChildren;
-  if (!props.seq) {
-    body = (
-      <div class="empty">
-        Select an item to see its attributes, resource, request and what each backend answered.
-      </div>
-    );
-  } else if (item) {
+  if (item) {
     body = <ItemDetail r={item} capture={props.capture} onTrace={props.onTrace} />;
   } else if (err) {
     body = <div class="empty">This item is not in the capture any more: {err}</div>;
@@ -123,11 +117,7 @@ function useShareable(f: ItemQuery, seq: number): void {
   }, [f.q, f.status, f.errorsOnly, f.traceId, f.service, f.name, f.from, f.to, seq]);
 }
 
-function OlderButton(props: {
-  older: ReturnType<typeof useOlder>;
-  shown: number;
-}): JSX.Element | null {
-  const { older } = props;
+function OlderButton({ older }: { older: ReturnType<typeof useOlder> }): JSX.Element | null {
   if (!older.next) {
     return null;
   }
@@ -136,7 +126,6 @@ function OlderButton(props: {
       <button class="ghost" disabled={older.busy} aria-busy={older.busy} onClick={older.more}>
         Load {PAGE} older items
       </button>
-      <span class="hint">{props.shown} shown</span>
       {older.err && (
         <span class="hint text-bad" role="alert">
           Could not load older items: {older.err}
@@ -154,7 +143,7 @@ function ListEnd(props: {
 }): JSX.Element {
   const { older, items } = props;
   return older.next ? (
-    <OlderButton older={older} shown={items.length} />
+    <OlderButton older={older} />
   ) : (
     <ExpiredNote horizon={props.horizon} oldest={items.at(-1)?.captured} />
   );
@@ -427,7 +416,7 @@ export function ItemBrowser(props: {
         </div>
         {!gated && <ListEnd older={older} items={items} horizon={feed.rawHorizon} />}
       </div>
-      {handle}
+      {seq > 0 && handle}
       <DetailCard
         seq={seq}
         capture={capture}

@@ -48,7 +48,7 @@ describe("ComposerSteps", () => {
       <ComposerSteps steps={[]} setSteps={set} signal="logs" direct={true} />,
     );
     await screen.findByText(/The logs steps/);
-    expect(screen.getByText("Copy the live steps")).toHaveProperty("disabled", true);
+    expect(screen.queryByText("Copy the live steps")).toBeNull();
     const steps: Processor[] = [{ name: "a", type: "filter", signal: "logs", conditions: [] }];
     rerender(<ComposerSteps steps={steps} setSteps={set} signal="logs" direct={true} />);
     const signal = (await screen.findAllByRole("combobox")).find((b) =>

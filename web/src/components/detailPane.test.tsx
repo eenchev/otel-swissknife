@@ -2,15 +2,14 @@ import { fireEvent, render, screen } from "@testing-library/preact";
 import { DetailPane } from "./detailPane";
 
 describe("DetailPane", () => {
-  it("has a back button only while something is open", () => {
+  it("shows only while something is open, with a back and a close button", () => {
     const onClose = vi.fn();
     const { rerender, container } = render(
       <DetailPane open={false} onClose={onClose} label="Item detail">
         <p>empty</p>
       </DetailPane>,
     );
-    expect(screen.queryByText(/Back to the list/)).toBeNull();
-    expect(container.querySelector(".detail.open")).toBeNull();
+    expect(container.childElementCount).toBe(0);
     rerender(
       <DetailPane open onClose={onClose} label="Item detail">
         <p>item</p>
@@ -18,7 +17,8 @@ describe("DetailPane", () => {
     );
     expect(container.querySelector(".detail.open")).toBeTruthy();
     fireEvent.click(screen.getByText(/Back to the list/));
-    expect(onClose).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it("closes on Esc, but not while typing or when a view inside handled it", () => {

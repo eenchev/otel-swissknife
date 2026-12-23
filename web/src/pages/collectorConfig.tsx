@@ -25,7 +25,7 @@ import { counts } from "./collectorLint";
 type Source = "generate" | "paste";
 
 const SOURCES = [
-  ["generate", "Generate from the live settings"],
+  ["generate", "From the live settings"],
   ["paste", "Paste my config"],
 ] as const;
 

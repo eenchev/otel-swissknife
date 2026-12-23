@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { showActive } from "../components/ui";
+import { showActive } from "../components/pageTabs";
 import { lensesOf } from "./insights";
 import type { PIIReport } from "./pii";
 

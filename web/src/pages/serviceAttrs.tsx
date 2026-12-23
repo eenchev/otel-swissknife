@@ -61,7 +61,7 @@ export function ServiceCard({ live }: { live: boolean }): JSX.Element {
       </div>
       <Managed section="service_attributes">
         <form
-          class="inline align-end"
+          class="inline align-end form-line"
           onSubmit={(e) => {
             e.preventDefault();
             save();

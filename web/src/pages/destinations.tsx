@@ -89,7 +89,7 @@ function DestCard(props: {
   return (
     <div class="card flush">
       <div class="head">
-        <h2 class="lead">Destinations</h2>
+        <h2>Destinations</h2>
         <span class="head-tools">
           <ResponseMode mode={props.mode} onChange={props.onMode} />
         </span>

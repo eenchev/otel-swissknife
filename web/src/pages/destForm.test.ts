@@ -1,5 +1,5 @@
 import type { DestConfig } from "../lib/types";
-import { cleanRetry, toBody } from "./destForm";
+import { cleanRetry, toBody, shortTimes } from "./destForm";
 import type { LBForm } from "./otlpFields";
 
 const base: DestConfig = {
@@ -92,5 +92,20 @@ describe("cleanRetry", () => {
         initial: "2s",
       },
     );
+  });
+});
+
+describe("shortTimes", () => {
+  it("writes the timeout and the retry times short, and adds no key", () => {
+    const d = {
+      name: "a",
+      timeout: "1m0s",
+      retry: { initial: "500ms", max_elapsed: "2m0s" },
+    } as unknown as DestConfig;
+    expect(shortTimes(d)).toEqual({
+      name: "a",
+      timeout: "1m",
+      retry: { initial: "500ms", max_elapsed: "2m" },
+    });
   });
 });

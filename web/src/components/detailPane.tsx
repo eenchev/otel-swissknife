@@ -1,11 +1,13 @@
-// DetailPane is the detail card next to a list. On a narrow screen it covers
-// the screen while something is open, with a button back to the list. Esc
+// DetailPane is the detail card next to a list. It shows only while something is
+// open: without it the list has the full width. On a narrow screen it covers the
+// screen, with a button back to the list. Esc
 // closes it, unless the focus is in a text field or a popup is open; a view
 // inside the pane that handles Esc itself calls preventDefault.
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect } from "preact/hooks";
 
 import { overlayOpen } from "../lib/focus";
+import { CloseButton } from "./ui";
 
 function typing(t: EventTarget | null): boolean {
   return (
@@ -36,20 +38,19 @@ export function DetailPane(props: {
   onClose: () => void;
   label: string;
   children: ComponentChildren;
-}): JSX.Element {
+}): JSX.Element | null {
   useEscClose(props.open, props.onClose);
+  if (!props.open) {
+    return null;
+  }
   return (
-    <div
-      class={props.open ? "card detail open" : "card detail"}
-      tabIndex={0}
-      role="region"
-      aria-label={props.label}
-    >
-      {props.open && (
-        <button class="ghost detail-back" onClick={props.onClose}>
-          ← Back to the list
-        </button>
-      )}
+    <div class="card detail open" tabIndex={0} role="region" aria-label={props.label}>
+      <button class="ghost detail-back" onClick={props.onClose}>
+        ← Back to the list
+      </button>
+      <span class="detail-close">
+        <CloseButton onClick={props.onClose} />
+      </span>
       {props.children}
     </div>
   );

@@ -43,7 +43,7 @@ export function BatchFields(props: {
         batch requests (send several requests as one)
       </Check>
       {b.enabled && (
-        <div class="form-grid mt-2">
+        <div class="form-grid short mt-2">
           <label class="field">
             Max items
             <input

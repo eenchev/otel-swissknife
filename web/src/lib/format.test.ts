@@ -3,10 +3,12 @@ import {
   ago,
   fmtAxis,
   fmtBytes,
+  fmtFill,
   fmtMs,
   fmtNum,
   orDash,
   parseHeaders,
+  shortDuration,
   splitList,
 } from "./format";
 
@@ -26,6 +28,17 @@ describe("format", () => {
     expect(fmtBytes(949.825)).toBe("950 B");
     expect(fmtBytes(1536)).toBe("1.5 KiB");
     expect(fmtBytes(5 * 1024 * 1024)).toBe("5.0 MiB");
+  });
+
+  it("says how full a buffer is", () => {
+    expect(fmtFill(1000, 5000)).toBe("1,000/5,000");
+  });
+
+  it("drops the zero parts of a duration", () => {
+    expect(
+      ["2m0s", "1h0m0s", "1h30m0s", "10m0s", "500ms", "1m30s", "0s"].map((d) => shortDuration(d)),
+    ).toEqual(["2m", "1h", "1h30m", "10m", "500ms", "1m30s", "0s"]);
+    expect(shortDuration(undefined)).toBeUndefined();
   });
 
   it("says how long ago", () => {

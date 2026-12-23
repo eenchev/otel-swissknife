@@ -70,7 +70,7 @@ describe("CaptureTable", () => {
     render(<CaptureTable caps={[tail("traces"), tail("logs"), own]} />);
     expect(screen.getAllByText("Live tail")).toHaveLength(1);
     expect(screen.getByText("2 signals")).toBeTruthy();
-    expect(screen.getByText("traces 5/10 · logs 5/10")).toBeTruthy();
+    expect(screen.getByText("10/20").title).toBe("traces 5/10 · logs 5/10");
     expect(screen.getByText("errors")).toBeTruthy();
   });
 });

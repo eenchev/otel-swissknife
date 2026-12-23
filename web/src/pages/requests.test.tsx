@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/preact";
+import { fireEvent, render, renderHook, screen } from "@testing-library/preact";
 
 import { setMain } from "../lib/features";
 import type { RequestInfo } from "../lib/types";
-import { RequestDetail, Requests, matches } from "./requests";
+import { RequestDetail, Requests, matches, useOpenRequest } from "./requests";
 
 const req = (id: number, peer: string, ua: string): RequestInfo =>
   ({
@@ -48,6 +48,30 @@ describe("Requests", () => {
     expect(screen.queryByText("a:1")).toBeNull();
     expect(screen.getByText("b:2")).toBeTruthy();
     expect(screen.getByText("Filters")).toBeTruthy();
+  });
+});
+
+describe("useOpenRequest", () => {
+  it("keeps the open request when newer ones push it out, until another opens", () => {
+    const a = req(1, "a:1", "");
+    const b = req(2, "b:2", "");
+    const answered = { ...a, status: "error" };
+    const { result, rerender } = renderHook(
+      (p: { all: RequestInfo[]; open: number | null }) => useOpenRequest(p.all, p.open),
+      {
+        initialProps: { all: [a], open: null as number | null },
+      },
+    );
+    expect(result.current).toBeUndefined();
+    rerender({ all: [a], open: 1 });
+    expect(result.current).toBe(a);
+    rerender({ all: [answered], open: 1 });
+    rerender({ all: [b], open: 1 });
+    expect(result.current).toBe(answered);
+    rerender({ all: [b], open: 2 });
+    expect(result.current).toBe(b);
+    rerender({ all: [b], open: null });
+    expect(result.current).toBeUndefined();
   });
 });
 

@@ -44,12 +44,16 @@ function StepsToolbar(props: {
       >
         + Transform
       </button>
-      <button class="ghost" disabled={!props.copyLive} onClick={props.copyLive ?? undefined}>
-        Copy the live steps
-      </button>
-      <button class="ghost" disabled={!props.clear} onClick={props.clear ?? undefined}>
-        Remove all
-      </button>
+      {props.copyLive && (
+        <button class="ghost" onClick={props.copyLive}>
+          Copy the live steps
+        </button>
+      )}
+      {props.clear && (
+        <button class="ghost" onClick={props.clear}>
+          Remove all
+        </button>
+      )}
     </span>
   );
 }
@@ -97,7 +101,7 @@ export function ComposerSteps(props: {
           }
         />
       </div>
-      <p class="hint">
+      <p class="hint m-0">
         {props.direct
           ? canAdd
             ? `The ${signal} steps change the request before the proxy sends it to the target. The live steps of the pipeline do not change.`

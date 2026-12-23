@@ -7,7 +7,8 @@ import { useEffect, useState } from "preact/hooks";
 
 import { Help } from "../components/popover";
 import { SnapshotNote } from "../components/snapshotNote";
-import { Check, ErrorBanner, Loading, PageTabs, Pill, Seg } from "../components/ui";
+import { Check, ErrorBanner, Loading, Pill, Seg } from "../components/ui";
+import { PageTabs } from "../components/pageTabs";
 import { api } from "../lib/api";
 import type { ClusterSummary, Instance, InstancePage, PartitionList } from "../lib/clusterTypes";
 import { ago, fmtBytes, fmtNum, fmtTime, orDash } from "../lib/format";

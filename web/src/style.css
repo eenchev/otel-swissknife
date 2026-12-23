@@ -508,6 +508,15 @@ header.top .brand {
 .page-tabs .tab-group:first-child {
   padding-left: 0;
 }
+/* The name of the page. On a phone the tabs need the room. */
+.page-tabs .page-name {
+  padding-right: var(--sp-2);
+}
+@media (max-width: 760px) {
+  .page-tabs .page-name {
+    display: none;
+  }
+}
 /* The one divider of a tab row: a short line, centred in the row. */
 .page-tabs .tab-sep {
   flex: none;
@@ -695,6 +704,10 @@ button.copy-btn {
   align-items: center;
   flex-wrap: wrap;
 }
+/* Choices side by side: the space shows which label a switch has. */
+.inline > label.check:not(:last-child) {
+  margin-right: var(--sp-2);
+}
 .inline.no-wrap {
   flex-wrap: nowrap;
 }
@@ -717,8 +730,12 @@ button.copy-btn {
   gap: 8px;
   margin-bottom: 12px;
   flex-wrap: wrap;
+  /* One height, with or without a control in it: the titles of cards side
+     by side line up. */
+  min-height: 32px;
 }
 .card.flush > .head {
+  min-height: 44px;
   padding: 12px 16px 0;
 }
 /* The gap of the stack is the space under the head. */
@@ -741,8 +758,6 @@ button.copy-btn {
 .card > .head > .head-tools ~ .head-act {
   margin-left: 0;
 }
-/* Heads with corner actions have one height, so the actions of tiles side
-   by side line up (a Response choice is taller than a title). */
 .card > .head > .head-act,
 .card > .head > .head-acts > .head-act {
   min-height: 32px;
@@ -866,6 +881,11 @@ th {
 }
 td.num,
 th.num {
+  text-align: right;
+  white-space: nowrap;
+}
+/* The state at the end of a short list sits at the right edge of the card. */
+td.state {
   text-align: right;
 }
 tbody tr:last-child td {
@@ -1005,6 +1025,10 @@ button.ghost {
   border-color: transparent;
   background: transparent;
   color: var(--accent);
+}
+/* The text of a quiet button lines up with the fields above it. */
+button.ghost.flush-left {
+  margin-left: calc(-1 * var(--sp-3) - 1px);
 }
 button.ghost:hover {
   background: var(--surface-2);
@@ -1281,6 +1305,23 @@ input.switch:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 12px;
+}
+/* A long label wraps; the fields of a row still line up. */
+.form-grid > .field {
+  justify-content: flex-end;
+}
+@media (max-width: 600px) {
+  /* Short values (numbers, times): two fields in a row on a phone. */
+  .form-grid.short {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .form-grid.short .with-unit input {
+    padding-right: 72px;
+  }
+}
+/* A form of one line: the field does not go over a wide screen. */
+.form-line {
+  max-width: 640px;
 }
 .rules {
   display: flex;
@@ -1617,8 +1658,12 @@ td.trunc.host {
   gap: var(--sp-1);
   align-items: start;
 }
+/* Only the list, with nothing open: it has the full width. */
+.split:not(:has(> :nth-child(2))) {
+  grid-template-columns: minmax(0, 1fr);
+}
 /* A split with no handle (Send, Requests, Agents) has two columns only. */
-.split:not(:has(> .resizer)) {
+.split:has(> :nth-child(2)):not(:has(> .resizer)) {
   grid-template-columns: minmax(0, 1fr) minmax(360px, 42%);
   gap: var(--sp-4);
 }
@@ -1638,7 +1683,7 @@ td.trunc.host {
 }
 @media (max-width: 1000px) {
   .split,
-  .split:not(:has(> .resizer)) {
+  .split:has(> :nth-child(2)):not(:has(> .resizer)) {
     /* minmax(0, ...): a wide child scrolls in its card, not the page. */
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1651,6 +1696,11 @@ td.trunc.host {
   top: 68px;
   max-height: calc(100vh - 88px);
   overflow: auto;
+}
+/* The ✕ of the detail, in its top right corner. A phone has the back row. */
+.detail-close {
+  float: right;
+  margin: 2px -4px 0 var(--sp-2);
 }
 pre.json.tall {
   max-height: 420px;
@@ -1671,7 +1721,7 @@ pre.json {
    the same width in all sections, and stripes on every other row. */
 .kv {
   display: grid;
-  grid-template-columns: minmax(120px, 38%) 1fr;
+  grid-template-columns: minmax(120px, min(42%, 240px)) 1fr;
   font-size: var(--fs-sm);
   border-radius: var(--radius);
   overflow: hidden;
@@ -1743,6 +1793,10 @@ details.sec > summary .count {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   margin: 14px 0 6px;
+}
+/* The gap of the stack is enough above the title of a section. */
+.stack > div > .section-title:first-child {
+  margin-top: 0;
 }
 
 /* The capture picker row on top of the item list: the picker, its main
@@ -2009,8 +2063,16 @@ pre.diff .del {
   z-index: 0;
   color: var(--text-primary);
 }
+/* Format and Copy are quiet: the page actions are the ones that count. */
 .code-tools {
-  margin-top: -4px;
+  margin-top: -8px;
+}
+.code-acts {
+  gap: var(--sp-1);
+  margin-left: -8px;
+}
+.code-acts .copy-btn {
+  min-width: 60px;
 }
 /* The page actions in the Format row: on the right, also when they wrap. */
 .code-actions {
@@ -2021,12 +2083,6 @@ pre.diff .del {
    in aria-label. */
 @media (max-width: 600px) {
   .wide-only {
-    display: none;
-  }
-}
-/* Keyboard shortcut hints: a touch screen has no keyboard. */
-@media (hover: none) and (pointer: coarse) {
-  .kbd-hint {
     display: none;
   }
 }
@@ -2388,6 +2444,65 @@ td.pick {
   }
 }
 
+/* The head of a transform or filter step: its type and name, what it works
+   on, its counts, and at the right the switch and the ⋯ menu. */
+.step-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.step-head h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+/* Both types take the same width, so the names of all steps line up. */
+.step-head h2 .pill {
+  min-width: 74px;
+  text-align: center;
+}
+.step-head h2 input {
+  width: 220px;
+  font-weight: 600;
+}
+.step-fields {
+  flex-wrap: nowrap;
+}
+.step-counts {
+  min-width: 0;
+}
+.step-head > label.check {
+  margin-left: auto;
+}
+@media (max-width: 1000px) {
+  /* The name and ⋯ on row 1, the fields and the switch on row 2. */
+  .step-head {
+    flex-wrap: wrap;
+  }
+  .step-head h2 {
+    flex: 1 1 calc(100% - 60px);
+  }
+  .step-head h2 input {
+    flex: 1;
+    width: auto;
+  }
+  .step-head > .more-menu {
+    order: 1;
+  }
+  .step-head > .step-fields {
+    order: 2;
+  }
+  .step-head > label.check {
+    order: 3;
+  }
+  .step-counts {
+    order: 4;
+    flex-basis: 100%;
+  }
+}
+
 /* The Pipeline page: the stages as one flow, the chosen stage raised. */
 .page-tabs .stage {
   flex-direction: column;
@@ -2434,6 +2549,9 @@ td.pick {
 details.advanced {
   border-top: 1px solid var(--border);
   padding-top: var(--sp-2);
+}
+details.advanced[open] > summary {
+  margin-bottom: var(--sp-3);
 }
 details.advanced > summary,
 details.off-list > summary {
@@ -2777,7 +2895,7 @@ tr.spacer td {
 }
 /* One column (see .split): the open detail covers the screen. */
 @media (max-width: 1000px) {
-  .split > .detail:not(.open) {
+  .detail-close {
     display: none;
   }
   .detail.open {
@@ -3026,6 +3144,18 @@ label.group-row > input.switch {
   }
   .time-btn {
     flex: 1;
+  }
+  /* The picker has its own row here: it goes to the right edge. */
+  .time-range > button[hidden] {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .time-range > .time-btn {
+    flex: 1;
+  }
+  .time-range > button[hidden] {
+    display: none;
   }
 }
 
@@ -3287,6 +3417,10 @@ ul.violations {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--sp-2);
+  }
+  /* Five numbers: two rows of three, so that no label is cut. */
+  .rate-strip .strip-stats:has(> :nth-child(5)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 /* The key settings of a receiver card: label and value on one row. */

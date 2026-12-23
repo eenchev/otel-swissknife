@@ -9,7 +9,7 @@ import type { ArrowReport } from "../lib/arrowTypes";
 import { useFeatures } from "../lib/features";
 import { fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";
-import { useActiveInView } from "../components/ui";
+import { useActiveInView } from "../components/pageTabs";
 import type { CheckReport, Signal } from "../lib/types";
 import { ArrowSizes } from "./arrowSizes";
 import { CaptureDiff } from "./captureDiff";

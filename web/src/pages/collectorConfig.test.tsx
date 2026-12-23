@@ -174,7 +174,7 @@ describe("Collector config sources", () => {
     await waitFor(() => {
       expect(lintBody(fetch)).toContain("exporters");
     });
-    fireEvent.click(screen.getByText("Generate from the live settings"));
+    fireEvent.click(screen.getByText("From the live settings"));
     expect(editor.value).toBe(answer.yaml);
   });
 });
