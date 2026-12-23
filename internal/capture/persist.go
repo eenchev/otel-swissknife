@@ -324,6 +324,7 @@ func encodeSession(s *Session, maxAge time.Duration, self *storage.Identity, b C
 	if maxAge > 0 && info.Imported == nil {
 		cutoff = time.Now().Add(-maxAge)
 	}
+	last := &lastRequest{}
 	for _, r := range s.records() {
 		if r.Captured.Before(cutoff) {
 			break // newest first: the rest are older
@@ -333,7 +334,7 @@ func encodeSession(s *Session, maxAge time.Duration, self *storage.Identity, b C
 		}
 		it := storage.Item{Seq: r.Seq, Time: r.Captured, Source: r, Size: int(atomic.LoadInt32(&r.size))}
 		if it.Size == 0 { // new: the caps need its size
-			b, err := r.Encode()
+			b, err := r.encode(last)
 			if err != nil {
 				slog.Warn("skipping a capture item that does not encode", "capture", info.ID, "err", err)
 				continue
@@ -374,7 +375,7 @@ func capSize(caps []storage.Capture, maxBytes int64) {
 	for c := range caps {
 		total += int64(len(caps[c].Meta)) + 16 // with the "records" key
 		for i := range caps[c].Items {
-			total += caps[c].Items[i].Bytes() + 1
+			total += caps[c].Items[i].Bytes()
 			all = append(all, ref{c, i})
 		}
 	}
@@ -398,7 +399,7 @@ func capSize(caps []storage.Capture, maxBytes int64) {
 		if total <= maxBytes {
 			break
 		}
-		total -= caps[r.c].Items[r.i].Bytes() + 1
+		total -= caps[r.c].Items[r.i].Bytes()
 		keep[r.c]--
 	}
 	for c := range caps {
@@ -411,7 +412,7 @@ func itemBytes(caps []storage.Capture) int64 {
 	var n int64
 	for _, c := range caps {
 		for _, it := range c.Items {
-			n += it.Bytes() + 1
+			n += it.Bytes()
 		}
 	}
 	return n
@@ -690,6 +691,7 @@ func (m *Manager) decodePart(
 	c storage.Capture, imported bool, cleared time.Time, have map[storedKey]*Record,
 ) []*Record {
 	items := c.Items
+	var bad int
 	if !imported {
 		items = m.unexpired(items)
 	}
@@ -708,12 +710,15 @@ func (m *Manager) decodePart(
 		if it.Data == nil || isUpdate(it.Data) {
 			continue // an earlier refresh left it out (Manager.loadNew)
 		}
-		r := &Record{}
-		if err := json.Unmarshal(it.Data, r); err != nil {
-			slog.Warn("skipping a stored capture item", "capture", c.ID, "err", err)
+		r, err := decodeRecord(it.Data)
+		if err != nil {
+			bad++
+			if bad == 1 {
+				slog.Warn("skipping the stored capture items that do not decode", "capture", c.ID, "seq", it.Seq, "err", err)
+			}
 			continue
 		}
-		r.origin = &origin
+		r.Seq, r.Captured, r.origin = it.Seq, it.Time, &origin
 		// The items of one request come one after the other: keep its record
 		// once.
 		if req := r.requestJSON(); len(req) > 0 {

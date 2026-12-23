@@ -5,8 +5,9 @@ import (
 	"slices"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	"github.com/eenchev/otel-swissknife/internal/model"
-	"github.com/eenchev/otel-swissknife/internal/otlpjson"
 	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
 
@@ -62,17 +63,18 @@ func TestProfileFunctionsOfLoadedRecords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.loaded = &loadedData{}
-	if r.loaded.otlp, err = otlpjson.Marshal(m); err != nil {
+	otlp, err := proto.Marshal(m)
+	if err != nil {
 		t.Fatal(err)
 	}
+	r.body = &body{otlp: otlp}
 	r.view = nil
 	s.add(r)
 	out, err := s.ProfileFunctions("", 1)
 	if err != nil || out.Profiles != 1 || len(out.Functions) != 1 || out.Functions[0].Function != "parse" {
 		t.Fatalf("functions %+v, %v", out, err)
 	}
-	r.loaded = nil
+	r.body = nil
 	if _, err := s.ProfileFunctions("", 0); err == nil {
 		t.Error("a record with no data gives no error")
 	}

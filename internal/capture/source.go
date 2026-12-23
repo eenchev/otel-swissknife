@@ -1,7 +1,6 @@
 package capture
 
 import (
-	"encoding/json"
 	"errors"
 	"slices"
 	"time"
@@ -70,14 +69,14 @@ func decodeStored(parts []storage.Capture) (model.Signal, []*Record, error) {
 	for _, p := range mg.parts {
 		origin := p.c.Origin
 		for _, it := range p.c.Items {
-			if it.Time.Before(cleared) {
+			if it.Time.Before(cleared) || isUpdate(it.Data) {
 				continue
 			}
-			r := &Record{}
-			if err := json.Unmarshal(it.Data, r); err != nil {
+			r, err := decodeRecord(it.Data)
+			if err != nil {
 				return "", nil, err
 			}
-			r.origin = &origin
+			r.Seq, r.Captured, r.origin = it.Seq, it.Time, &origin
 			recs = append(recs, r)
 		}
 	}

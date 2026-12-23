@@ -160,9 +160,8 @@ func TestExpireInMemory(t *testing.T) {
 	s, _ := m.Session("imp")
 	s.imported = &Imported{}
 	now := time.Now()
-	// 2 of c and 2 of the live tail (the same records): the expiry stops at
-	// the oldest item that stays.
-	if n := m.Expire(now); n != 4 {
+	// The live tail has its own records, which are not old.
+	if n := m.Expire(now); n != 2 {
 		t.Errorf("expired %d", n)
 	}
 	c, _ := m.Session("c")

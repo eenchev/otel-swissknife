@@ -7,8 +7,12 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// Unmarshal decodes a protobuf export request into msg, with ResolveRefs.
+// Unmarshal decodes a protobuf export request into the empty msg, with
+// ResolveRefs.
 func Unmarshal(raw []byte, msg proto.Message) error {
+	if fastUnmarshal(raw, msg) {
+		return nil
+	}
 	if err := proto.Unmarshal(raw, msg); err != nil {
 		return err
 	}

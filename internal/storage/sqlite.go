@@ -3,7 +3,6 @@ package storage
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -183,7 +182,7 @@ func (s *SQLite) Save(c Capture) (err error) {
 		if derr != nil {
 			return fmt.Errorf("capture %s item %d: %w", c.ID, it.Seq, derr)
 		}
-		_, err = ins.ExecContext(ctx, c.ID, w.Ingestor, w.Boot, numutil.I64(it.Seq), it.Time.UnixNano(), []byte(data))
+		_, err = ins.ExecContext(ctx, c.ID, w.Ingestor, w.Boot, numutil.I64(it.Seq), it.Time.UnixNano(), data)
 		if err != nil {
 			return err
 		}
@@ -293,7 +292,7 @@ func (s *SQLite) items(id string, p Part, from, to time.Time) ([]Item, error) {
 	if !to.IsZero() {
 		hi = to.UnixNano()
 	}
-	rows, err := s.db.QueryContext(context.Background(), `SELECT data FROM items
+	rows, err := s.db.QueryContext(context.Background(), `SELECT seq, time, data FROM items
 		WHERE capture = ? AND ingestor = ? AND boot = ? AND time >= ? AND time < ? ORDER BY seq DESC`,
 		id, p.Ingestor, p.Boot, lo, hi)
 	if err != nil {
@@ -302,14 +301,12 @@ func (s *SQLite) items(id string, p Part, from, to time.Time) ([]Item, error) {
 	defer rows.Close()
 	var out []Item
 	for rows.Next() {
-		var data []byte
-		if err := rows.Scan(&data); err != nil {
+		var it Item
+		var at int64
+		if err := rows.Scan(&it.Seq, &at, &it.Data); err != nil {
 			return nil, err
 		}
-		it, err := NewItem(json.RawMessage(data))
-		if err != nil {
-			return nil, err
-		}
+		it.Time = time.Unix(0, at)
 		out = append(out, it)
 	}
 	return out, rows.Err()

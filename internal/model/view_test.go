@@ -61,7 +61,7 @@ func TestScanReusesOneView(t *testing.T) {
 		var walked, scanned []string
 		var ptrs []*model.View
 		model.Walk(req, func(v *model.View) { walked = append(walked, v.Name) })
-		model.Scan(req, func(v *model.View) {
+		model.Scan(req, nil, func(v *model.View) {
 			scanned = append(scanned, v.Name)
 			ptrs = append(ptrs, v)
 		})

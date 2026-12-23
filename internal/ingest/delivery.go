@@ -13,22 +13,23 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/wire"
 )
 
 // marshalDelivery encodes a Delivery of api/ingress/v1/event.proto.
 func marshalDelivery(d *flow.Delivery) []byte {
-	b := putString(nil, 1, d.EventID)
-	b = putString(b, 2, string(d.Signal))
+	b := wire.PutString(nil, 1, d.EventID)
+	b = wire.PutString(b, 2, string(d.Signal))
 	if d.Forwarded != nil {
-		b = putVarint(b, 3, uint64(max(*d.Forwarded, 0))+1)
+		b = wire.PutVarint(b, 3, uint64(max(*d.Forwarded, 0))+1)
 	}
 	for _, r := range d.Results {
-		m := putString(nil, 1, r.Destination)
-		m = putString(m, 2, r.State)
-		m = putString(m, 3, r.Code)
-		m = putString(m, 4, r.Error)
-		m = putVarint(m, 5, uint64(max(r.Rejected, 0)))
-		m = putVarint(m, 6, uint64(max(r.Attempts, 0)))
+		m := wire.PutString(nil, 1, r.Destination)
+		m = wire.PutString(m, 2, r.State)
+		m = wire.PutString(m, 3, r.Code)
+		m = wire.PutString(m, 4, r.Error)
+		m = wire.PutVarint(m, 5, uint64(max(r.Rejected, 0)))
+		m = wire.PutVarint(m, 6, uint64(max(r.Attempts, 0)))
 		if r.LatencyMs != 0 {
 			m = protowire.AppendFixed64(protowire.AppendTag(m, 7, protowire.Fixed64Type), math.Float64bits(r.LatencyMs))
 		}
@@ -36,33 +37,33 @@ func marshalDelivery(d *flow.Delivery) []byte {
 			m = protowire.AppendFixed64(protowire.AppendTag(m, 8, protowire.Fixed64Type), uint64(r.At.UnixNano()))
 		}
 		if ba := r.Batch; ba != nil {
-			n := putVarint(nil, 1, ba.ID)
-			n = putVarint(n, 2, uint64(max(ba.Requests, 0)))
-			n = putVarint(n, 3, uint64(max(ba.Items, 0)))
-			m = putMessage(m, 9, putVarint(n, 4, uint64(max(ba.Bytes, 0))))
+			n := wire.PutVarint(nil, 1, ba.ID)
+			n = wire.PutVarint(n, 2, uint64(max(ba.Requests, 0)))
+			n = wire.PutVarint(n, 3, uint64(max(ba.Items, 0)))
+			m = wire.PutMessage(m, 9, wire.PutVarint(n, 4, uint64(max(ba.Bytes, 0))))
 		}
-		b = putMessage(b, 4, m)
+		b = wire.PutMessage(b, 4, m)
 	}
-	return putBool(b, 5, d.More)
+	return wire.PutBool(b, 5, d.More)
 }
 
 func readDelivery(b []byte) (d flow.Delivery, err error) {
 	d.Results = []flow.DestResult{}
-	err = fields(b, func(f field) error {
-		switch f.num {
+	err = wire.Fields(b, func(f wire.Field) error {
+		switch f.Num {
 		case 1:
-			d.EventID = string(f.b)
+			d.EventID = string(f.B)
 		case 2:
-			d.Signal = model.Signal(f.b)
+			d.Signal = model.Signal(f.B)
 		case 3:
-			n := int(f.v) - 1 //nolint:gosec // a count
+			n := int(f.V) - 1 //nolint:gosec // a count
 			d.Forwarded = &n
 		case 4:
-			r, err := readResult(f.b)
+			r, err := readResult(f.B)
 			d.Results = append(d.Results, r)
 			return err
 		case 5:
-			d.More = f.v != 0
+			d.More = f.V != 0
 		default:
 		}
 		return nil
@@ -71,27 +72,27 @@ func readDelivery(b []byte) (d flow.Delivery, err error) {
 }
 
 func readResult(b []byte) (r flow.DestResult, err error) {
-	err = fields(b, func(f field) error {
-		switch f.num {
+	err = wire.Fields(b, func(f wire.Field) error {
+		switch f.Num {
 		case 1:
-			r.Destination = string(f.b)
+			r.Destination = string(f.B)
 		case 2:
-			r.State = string(f.b)
+			r.State = string(f.B)
 		case 3:
-			r.Code = string(f.b)
+			r.Code = string(f.B)
 		case 4:
-			r.Error = string(f.b)
+			r.Error = string(f.B)
 		case 5:
-			r.Rejected = int64(f.v) //nolint:gosec // a count
+			r.Rejected = int64(f.V) //nolint:gosec // a count
 		case 6:
-			r.Attempts = int(f.v) //nolint:gosec // a count
+			r.Attempts = int(f.V) //nolint:gosec // a count
 		case 7:
-			r.LatencyMs = math.Float64frombits(f.v)
+			r.LatencyMs = math.Float64frombits(f.V)
 		case 8:
-			r.At = time.Unix(0, int64(f.v)) //nolint:gosec // bit copy
+			r.At = time.Unix(0, int64(f.V)) //nolint:gosec // bit copy
 		case 9:
 			r.Batch = &flow.Batch{}
-			return readBatch(f.b, r.Batch)
+			return readBatch(f.B, r.Batch)
 		default:
 		}
 		return nil
@@ -100,16 +101,16 @@ func readResult(b []byte) (r flow.DestResult, err error) {
 }
 
 func readBatch(b []byte, ba *flow.Batch) error {
-	return fields(b, func(f field) error {
-		switch f.num {
+	return wire.Fields(b, func(f wire.Field) error {
+		switch f.Num {
 		case 1:
-			ba.ID = f.v
+			ba.ID = f.V
 		case 2:
-			ba.Requests = int(f.v) //nolint:gosec // a count
+			ba.Requests = int(f.V) //nolint:gosec // a count
 		case 3:
-			ba.Items = int(f.v) //nolint:gosec // a count
+			ba.Items = int(f.V) //nolint:gosec // a count
 		case 4:
-			ba.Bytes = int(f.v) //nolint:gosec // a size
+			ba.Bytes = int(f.V) //nolint:gosec // a size
 		default:
 		}
 		return nil

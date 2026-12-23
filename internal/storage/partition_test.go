@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"net/http/httptest"
 	"os"
@@ -150,60 +149,6 @@ func TestPartitionFailedWrite(t *testing.T) {
 	}
 }
 
-// The layout before partitions reads as the zero partition, next to the
-// partitions; a delete of it does not touch the partitions.
-func TestLegacyLayout(t *testing.T) {
-	for name, open := range sharedSegments(t) {
-		t.Run(name, func(t *testing.T) {
-			old := open(Identity{})
-			writeLegacy(t, old, capture("c", 3, 2, 1))
-			s := open(writer(t, "a"))
-			if err := s.Save(capture("c", 5, 4)); err != nil {
-				t.Fatal(err)
-			}
-			caps, err := s.Load()
-			if err != nil || len(caps) != 2 || !caps[0].Origin.IsZero() || fmt.Sprint(seqs(caps[0])) != "[3 2 1]" {
-				t.Fatalf("load %+v %v", caps, err)
-			}
-			st, err := s.Stats()
-			if err != nil || len(st.Captures) != 1 || st.Captures[0].Items != 5 || len(st.Captures[0].Partitions) != 2 {
-				t.Errorf("stats %+v %v", st, err)
-			}
-			if err := s.DeletePartition("c", Part{}); err != nil {
-				t.Fatal(err)
-			}
-			if caps, _ := s.Load(); len(caps) != 1 || caps[0].Origin.Ingestor != "a" {
-				t.Errorf("after legacy delete %+v", caps)
-			}
-		})
-	}
-}
-
-// writeLegacy writes c in the layout before partitions (manifest 1).
-func writeLegacy(t *testing.T, s *Segments, c Capture) {
-	t.Helper()
-	k := pkey{id: c.ID}
-	items := slices.Clone(c.Items)
-	slices.Reverse(items)
-	g, err := s.writeSegment(k, items, itemsSize(items))
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := fmt.Sprintf(`{"version":1,"meta":%s,"min_seq":%d,"segments":[%s]}`, c.Meta, items[0].Seq, mustJSON(t, g))
-	if err := s.b.put(manifestKey(c.ID, Part{}), []byte(m)); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func mustJSON(t *testing.T, v any) string {
-	t.Helper()
-	b, err := json.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
 // A database of the schema before partitions migrates in place: its data
 // becomes the zero partition, and new saves go to the writer's partition.
 func TestSQLiteMigration(t *testing.T) {
@@ -227,7 +172,7 @@ INSERT INTO history VALUES (60, 1, x'7b7d');`
 		t.Fatal(err)
 	}
 	for _, it := range c.Items {
-		if _, err := db.ExecContext(ctx, `INSERT INTO items VALUES (?, ?, ?, ?)`, c.ID, it.Seq, it.Time.UnixNano(), []byte(it.Data)); err != nil {
+		if _, err := db.ExecContext(ctx, `INSERT INTO items VALUES (?, ?, ?, ?)`, c.ID, it.Seq, it.Time.UnixNano(), it.Data); err != nil {
 			t.Fatal(err)
 		}
 	}

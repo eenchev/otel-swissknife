@@ -1,7 +1,6 @@
 package capture
 
 import (
-	"bytes"
 	"encoding/json"
 	"log/slog"
 	"slices"
@@ -81,19 +80,14 @@ func (a *awaitedItems) wasSaved() bool {
 	return a.saved || (a.last != nil && atomic.LoadInt32(&a.last.size) != 0)
 }
 
-// update is a stored delivery. The key delivery comes first in its JSON:
-// isUpdate tells it from an item.
+// update is a stored delivery.
 type update struct {
-	Delivery *flow.Delivery `json:"delivery"`
-	Seq      uint64         `json:"seq"`
-	Captured time.Time      `json:"captured"`
+	Delivery *flow.Delivery
+	Seq      uint64
+	Captured time.Time
 	// orphan is set when this process does not have the items.
 	orphan bool
 }
-
-var updatePrefix = []byte(`{"delivery":`)
-
-func isUpdate(data json.RawMessage) bool { return bytes.HasPrefix(data, updatePrefix) }
 
 // wait notes that r, just stored in s, waits for the delivery of its event.
 func (d *deliveries) wait(s *Session, r *Record, req *flow.Request) {
@@ -241,7 +235,7 @@ func (s *Session) updateItems(oldest uint64, cutoff time.Time) []storage.Item {
 	s.mu.Unlock()
 	out := make([]storage.Item, 0, len(us))
 	for _, u := range slices.Backward(us) {
-		b, err := json.Marshal(u)
+		b, err := u.encode()
 		if err != nil {
 			slog.Warn("skipping a delivery that does not encode", "event_id", u.Delivery.EventID, "err", err)
 			continue
@@ -263,12 +257,12 @@ func (s *Session) partUpdates(c storage.Capture, us map[storedKey]*update) {
 		if !isUpdate(it.Data) {
 			continue
 		}
-		u := &update{}
-		if err := json.Unmarshal(it.Data, u); err != nil || u.Delivery == nil {
+		d, err := decodeUpdate(it.Data)
+		if err != nil {
 			slog.Warn("skipping a stored delivery", "capture", c.ID, "err", err)
 			continue
 		}
-		us[k] = u
+		us[k] = &update{Delivery: d, Seq: it.Seq, Captured: it.Time}
 	}
 }
 

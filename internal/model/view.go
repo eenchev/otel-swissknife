@@ -47,6 +47,9 @@ type View struct {
 	// profile and the dictionary of its request.
 	profile *profilespb.Profile
 	dict    *profilespb.ProfilesDictionary
+	// raw has the encoding of the item at index (nil: none).
+	raw   *Raw
+	index int
 }
 
 // Service returns the service of the resource (see ServiceOf): by default
@@ -778,10 +781,17 @@ func CountItems(msg proto.Message) int {
 func Walk(msg proto.Message, fn func(*View)) { walk(msg, newView, fn) }
 
 // Scan is Walk with one view for all items: fn must not keep v after it
-// returns (copy *v to keep it). Scan allocates less than Walk.
-func Scan(msg proto.Message, fn func(*View)) {
+// returns (View.Copy keeps it). Scan allocates less than Walk. raw is the
+// encoding of msg, or nil.
+func Scan(msg proto.Message, raw *Raw, fn func(*View)) {
 	var one View
-	walk(msg, func(v View) *View { one = v; return &one }, fn)
+	n := 0
+	walk(msg, func(v View) *View {
+		one = v
+		one.raw, one.index = raw, n
+		n++
+		return &one
+	}, fn)
 }
 
 func newView(v View) *View { return &v }

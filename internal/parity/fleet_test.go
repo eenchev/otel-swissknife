@@ -226,8 +226,8 @@ func (f *fleet) main(id string, election bool) {
 	cfg := f.base("main", id, more) + fmt.Sprintf(`
 ui: {listen: %q}
 captures:
-  - {id: all, name: all, signal: traces, persist: true, limits: {max_items: 100000}}
-`, ui)
+  - {id: all, name: all, signal: %s, persist: true, limits: {max_items: 100000}}
+`, ui, perfSignal())
 	f.nodes[id] = f.run(id, "http://"+ui, cfg)
 	if f.api == "" {
 		f.api = "http://" + ui

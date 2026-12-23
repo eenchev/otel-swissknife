@@ -317,7 +317,7 @@ func TestSaveEncodesNewItemsOnly(t *testing.T) {
 		t.Fatalf("the second save did not encode only the new item: %+v", st.last)
 	}
 	for _, it := range st.last[1:] {
-		if b, err := it.Source.Encode(); err != nil || int64(len(b)) != it.Bytes() {
+		if b, err := it.Source.Encode(); err != nil || len(b) != it.Size {
 			t.Errorf("item %d: size %d, encoded %d bytes, %v", it.Seq, it.Bytes(), len(b), err)
 		}
 	}

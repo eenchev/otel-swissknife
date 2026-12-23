@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/encoding/protowire"
 
 	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/wire"
 )
 
 // The field numbers of api/ingress/v1/event.proto.
@@ -48,49 +49,49 @@ var ErrVersion = errors.New("unsupported ingress event version")
 func (e *Event) Marshal() []byte {
 	same := e.rawIsCanonical()
 	b := make([]byte, 0, e.room(same))
-	b = putVarint(b, fVersion, uint64(e.Version))
-	b = putString(b, fID, e.ID)
-	b = putString(b, fTenant, e.Tenant)
-	b = putString(b, fIngestor, e.Ingestor)
-	b = putString(b, fBoot, e.Boot)
-	b = putString(b, fRequestID, e.RequestID)
+	b = wire.PutVarint(b, fVersion, uint64(e.Version))
+	b = wire.PutString(b, fID, e.ID)
+	b = wire.PutString(b, fTenant, e.Tenant)
+	b = wire.PutString(b, fIngestor, e.Ingestor)
+	b = wire.PutString(b, fBoot, e.Boot)
+	b = wire.PutString(b, fRequestID, e.RequestID)
 	if !e.Received.IsZero() {
 		b = protowire.AppendTag(b, fReceived, protowire.Fixed64Type)
 		b = protowire.AppendFixed64(b, uint64(e.Received.UnixNano()))
 	}
-	b = putString(b, fSignal, string(e.Signal))
-	b = putString(b, fProtocol, e.Protocol)
-	b = putString(b, fTransport, e.Transport)
-	b = putString(b, fEncoding, e.Encoding)
-	b = putString(b, fReceiver, e.Receiver)
+	b = wire.PutString(b, fSignal, string(e.Signal))
+	b = wire.PutString(b, fProtocol, e.Protocol)
+	b = wire.PutString(b, fTransport, e.Transport)
+	b = wire.PutString(b, fEncoding, e.Encoding)
+	b = wire.PutString(b, fReceiver, e.Receiver)
 	if r := e.Raw; r != nil {
-		b = putMessage(b, fRaw, r.marshal(same))
+		b = wire.PutMessage(b, fRaw, r.marshal(same))
 	}
-	b = putBytes(b, fCanonical, e.Canonical)
-	b = putVarint(b, fItems, uint64(max(e.Items, 0)))
-	b = putString(b, fPeer, e.Peer)
-	b = putString(b, fUserAgent, e.UserAgent)
+	b = wire.PutBytes(b, fCanonical, e.Canonical)
+	b = wire.PutVarint(b, fItems, uint64(max(e.Items, 0)))
+	b = wire.PutString(b, fPeer, e.Peer)
+	b = wire.PutString(b, fUserAgent, e.UserAgent)
 	for _, k := range sortedKeys(e.Headers) {
-		b = putMessage(b, fHeaders, putString(putString(nil, 1, k), 2, e.Headers[k]))
+		b = wire.PutMessage(b, fHeaders, wire.PutString(wire.PutString(nil, 1, k), 2, e.Headers[k]))
 	}
-	b = putBool(b, fNoCapture, e.NoCapture)
-	b = putBool(b, fSelfTelemetry, e.SelfTelemetry)
+	b = wire.PutBool(b, fNoCapture, e.NoCapture)
+	b = wire.PutBool(b, fSelfTelemetry, e.SelfTelemetry)
 	if k := e.Kafka; k != nil {
-		b = putMessage(b, fKafka, k.marshal())
+		b = wire.PutMessage(b, fKafka, k.marshal())
 	}
 	if a := e.Arrow; a != nil {
 		var m []byte
-		m = putString(m, 1, a.StreamID)
-		m = putVarint(m, 2, uint64(a.BatchID)) //nolint:gosec // two's complement, as protobuf int64
-		m = putVarint(m, 3, a.Seq)
-		m = putVarint(m, 4, uint64(max(a.Requests, 0)))
-		b = putMessage(b, fArrow, m)
+		m = wire.PutString(m, 1, a.StreamID)
+		m = wire.PutVarint(m, 2, uint64(a.BatchID)) //nolint:gosec // two's complement, as protobuf int64
+		m = wire.PutVarint(m, 3, a.Seq)
+		m = wire.PutVarint(m, 4, uint64(max(a.Requests, 0)))
+		b = wire.PutMessage(b, fArrow, m)
 	}
-	b = putString(b, fRawOmitted, e.RawOmitted)
+	b = wire.PutString(b, fRawOmitted, e.RawOmitted)
 	b = e.RawRef.put(b, fRawRef)
 	b = e.CanonicalRef.put(b, fCanonicalRef)
 	for i := range e.Deliveries {
-		b = putMessage(b, fDelivery, marshalDelivery(&e.Deliveries[i]))
+		b = wire.PutMessage(b, fDelivery, marshalDelivery(&e.Deliveries[i]))
 	}
 	return b
 }
@@ -113,13 +114,13 @@ func (e *Event) room(same bool) int {
 func (r *Raw) marshal(same bool) []byte {
 	var m []byte
 	if !same {
-		m = putBytes(m, 1, r.Data)
+		m = wire.PutBytes(m, 1, r.Data)
 	}
-	m = putString(m, 2, r.ContentType)
-	m = putString(m, 3, r.ContentEncoding)
-	m = putBool(m, 4, r.Decoded)
-	m = putString(m, 5, r.Boundary)
-	return putBool(m, 6, same)
+	m = wire.PutString(m, 2, r.ContentType)
+	m = wire.PutString(m, 3, r.ContentEncoding)
+	m = wire.PutBool(m, 4, r.Decoded)
+	m = wire.PutString(m, 5, r.Boundary)
+	return wire.PutBool(m, 6, same)
 }
 
 // rawIsCanonical tells that the source sent OTLP protobuf: the raw payload
@@ -134,23 +135,23 @@ func (r *Ref) put(b []byte, f protowire.Number) []byte {
 		return b
 	}
 	var m []byte
-	m = putString(m, 1, r.Store)
-	m = putString(m, 2, r.Key)
-	m = putVarint(m, 3, uint64(max(r.Size, 0)))
-	m = putString(m, 4, r.SHA256)
-	return putMessage(b, f, m)
+	m = wire.PutString(m, 1, r.Store)
+	m = wire.PutString(m, 2, r.Key)
+	m = wire.PutVarint(m, 3, uint64(max(r.Size, 0)))
+	m = wire.PutString(m, 4, r.SHA256)
+	return wire.PutMessage(b, f, m)
 }
 
-func (r *Ref) field(f field) error {
-	switch f.num {
+func (r *Ref) field(f wire.Field) error {
+	switch f.Num {
 	case 1:
-		r.Store = string(f.b)
+		r.Store = string(f.B)
 	case 2:
-		r.Key = string(f.b)
+		r.Key = string(f.B)
 	case 3:
-		r.Size = int64(f.v) //nolint:gosec // a size
+		r.Size = int64(f.V) //nolint:gosec // a size
 	case 4:
-		r.SHA256 = string(f.b)
+		r.SHA256 = string(f.B)
 	default:
 	}
 	return nil
@@ -158,19 +159,19 @@ func (r *Ref) field(f field) error {
 
 func (k *KafkaSource) marshal() []byte {
 	var m []byte
-	m = putString(m, 1, k.Topic)
-	m = putVarint(m, 2, uint64(k.Partition)) //nolint:gosec // two's complement, as protobuf int32
-	m = putVarint(m, 3, uint64(k.Offset))    //nolint:gosec // two's complement, as protobuf int64
-	m = putBytes(m, 4, k.Key)
+	m = wire.PutString(m, 1, k.Topic)
+	m = wire.PutVarint(m, 2, uint64(k.Partition)) //nolint:gosec // two's complement, as protobuf int32
+	m = wire.PutVarint(m, 3, uint64(k.Offset))    //nolint:gosec // two's complement, as protobuf int64
+	m = wire.PutBytes(m, 4, k.Key)
 	for _, h := range k.Headers {
-		m = putMessage(m, 5, putBytes(putString(nil, 1, h.Key), 2, h.Value))
+		m = wire.PutMessage(m, 5, wire.PutBytes(wire.PutString(nil, 1, h.Key), 2, h.Value))
 	}
 	if !k.Timestamp.IsZero() {
 		m = protowire.AppendTag(m, 6, protowire.Fixed64Type)
 		m = protowire.AppendFixed64(m, uint64(k.Timestamp.UnixNano()))
 	}
-	m = putString(m, 7, k.Group)
-	return putString(m, 8, k.Cluster)
+	m = wire.PutString(m, 7, k.Group)
+	return wire.PutString(m, 8, k.Cluster)
 }
 
 func sortedKeys(m map[string]string) []string {
@@ -182,81 +183,10 @@ func sortedKeys(m map[string]string) []string {
 	return out
 }
 
-func putVarint(b []byte, f protowire.Number, v uint64) []byte {
-	if v == 0 {
-		return b
-	}
-	return protowire.AppendVarint(protowire.AppendTag(b, f, protowire.VarintType), v)
-}
-
-func putBool(b []byte, f protowire.Number, v bool) []byte {
-	if !v {
-		return b
-	}
-	return putVarint(b, f, 1)
-}
-
-func putString(b []byte, f protowire.Number, s string) []byte {
-	if s == "" {
-		return b
-	}
-	return protowire.AppendString(protowire.AppendTag(b, f, protowire.BytesType), s)
-}
-
-func putBytes(b []byte, f protowire.Number, v []byte) []byte {
-	if len(v) == 0 {
-		return b
-	}
-	return protowire.AppendBytes(protowire.AppendTag(b, f, protowire.BytesType), v)
-}
-
-func putMessage(b []byte, f protowire.Number, m []byte) []byte {
-	return protowire.AppendBytes(protowire.AppendTag(b, f, protowire.BytesType), m)
-}
-
-// field is one decoded field: a varint, fixed64 or bytes value.
-type field struct {
-	num protowire.Number
-	v   uint64
-	b   []byte
-}
-
-// fields reads the fields of a message; it skips groups and fixed32.
-func fields(b []byte, fn func(field) error) error {
-	for len(b) > 0 {
-		num, typ, n := protowire.ConsumeTag(b)
-		if n < 0 {
-			return protowire.ParseError(n)
-		}
-		b = b[n:]
-		f := field{num: num}
-		switch typ {
-		case protowire.VarintType:
-			f.v, n = protowire.ConsumeVarint(b)
-		case protowire.Fixed64Type:
-			f.v, n = protowire.ConsumeFixed64(b)
-		case protowire.BytesType:
-			f.b, n = protowire.ConsumeBytes(b)
-		default:
-			n = protowire.ConsumeFieldValue(num, typ, b)
-		}
-		if n < 0 {
-			return protowire.ParseError(n)
-		}
-		b = b[n:]
-		if typ == protowire.VarintType || typ == protowire.Fixed64Type || typ == protowire.BytesType {
-			if err := fn(f); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
 // Unmarshal decodes an event. The byte fields share the memory of b.
 func Unmarshal(b []byte) (*Event, error) {
 	e := &Event{}
-	if err := fields(b, e.field); err != nil {
+	if err := wire.Fields(b, e.field); err != nil {
 		return nil, fmt.Errorf("ingress event: %w", err)
 	}
 	if e.Raw != nil && e.Raw.isOTLP {
@@ -300,42 +230,42 @@ func (e *Event) str(n protowire.Number) *string {
 	}
 }
 
-func (e *Event) field(f field) error {
-	if s := e.str(f.num); s != nil {
-		*s = string(f.b)
+func (e *Event) field(f wire.Field) error {
+	if s := e.str(f.Num); s != nil {
+		*s = string(f.B)
 		return nil
 	}
-	if fn := e.sub(f.num); fn != nil {
-		return fields(f.b, fn)
+	if fn := e.sub(f.Num); fn != nil {
+		return wire.Fields(f.B, fn)
 	}
-	switch f.num {
+	switch f.Num {
 	case fDelivery:
-		d, err := readDelivery(f.b)
+		d, err := readDelivery(f.B)
 		e.Deliveries = append(e.Deliveries, d)
 		return err
 	case fVersion:
-		e.Version = uint32(f.v) //nolint:gosec // a small number
+		e.Version = uint32(f.V) //nolint:gosec // a small number
 	case fReceived:
-		e.Received = time.Unix(0, int64(f.v)) //nolint:gosec // bit copy
+		e.Received = time.Unix(0, int64(f.V)) //nolint:gosec // bit copy
 	case fSignal:
-		e.Signal = model.Signal(f.b)
+		e.Signal = model.Signal(f.B)
 	case fCanonical:
-		e.Canonical = f.b
+		e.Canonical = f.B
 	case fItems:
-		e.Items = int(f.v) //nolint:gosec // a count
+		e.Items = int(f.V) //nolint:gosec // a count
 	case fHeaders:
-		return e.header(f.b)
+		return e.header(f.B)
 	case fNoCapture:
-		e.NoCapture = f.v != 0
+		e.NoCapture = f.V != 0
 	case fSelfTelemetry:
-		e.SelfTelemetry = f.v != 0
+		e.SelfTelemetry = f.V != 0
 	default:
 	}
 	return nil
 }
 
 // sub returns the reader of a message field of an event, or nil.
-func (e *Event) sub(n protowire.Number) func(field) error {
+func (e *Event) sub(n protowire.Number) func(wire.Field) error {
 	switch n {
 	case fRaw:
 		e.Raw = &Raw{}
@@ -369,12 +299,12 @@ func (e *Event) header(b []byte) error {
 
 // pair reads a key (field 1) and a value (field 2).
 func pair(b []byte) (key, value []byte, err error) {
-	err = fields(b, func(f field) error {
-		switch f.num {
+	err = wire.Fields(b, func(f wire.Field) error {
+		switch f.Num {
 		case 1:
-			key = f.b
+			key = f.B
 		case 2:
-			value = f.b
+			value = f.B
 		default:
 		}
 		return nil
@@ -382,60 +312,60 @@ func pair(b []byte) (key, value []byte, err error) {
 	return key, value, err
 }
 
-func (r *Raw) field(f field) error {
-	switch f.num {
+func (r *Raw) field(f wire.Field) error {
+	switch f.Num {
 	case 1:
-		r.Data = f.b
+		r.Data = f.B
 	case 2:
-		r.ContentType = string(f.b)
+		r.ContentType = string(f.B)
 	case 3:
-		r.ContentEncoding = string(f.b)
+		r.ContentEncoding = string(f.B)
 	case 4:
-		r.Decoded = f.v != 0
+		r.Decoded = f.V != 0
 	case 5:
-		r.Boundary = string(f.b)
+		r.Boundary = string(f.B)
 	case 6:
-		r.isOTLP = f.v != 0
+		r.isOTLP = f.V != 0
 	default:
 	}
 	return nil
 }
 
-func (k *KafkaSource) field(f field) error {
-	switch f.num {
+func (k *KafkaSource) field(f wire.Field) error {
+	switch f.Num {
 	case 1:
-		k.Topic = string(f.b)
+		k.Topic = string(f.B)
 	case 2:
-		k.Partition = int32(f.v) //nolint:gosec // two's complement
+		k.Partition = int32(f.V) //nolint:gosec // two's complement
 	case 3:
-		k.Offset = int64(f.v) //nolint:gosec // two's complement
+		k.Offset = int64(f.V) //nolint:gosec // two's complement
 	case 4:
-		k.Key = f.b
+		k.Key = f.B
 	case 5:
-		key, v, err := pair(f.b)
+		key, v, err := pair(f.B)
 		k.Headers = append(k.Headers, Header{Key: string(key), Value: v})
 		return err
 	case 6:
-		k.Timestamp = time.Unix(0, int64(f.v)) //nolint:gosec // bit copy
+		k.Timestamp = time.Unix(0, int64(f.V)) //nolint:gosec // bit copy
 	case 7:
-		k.Group = string(f.b)
+		k.Group = string(f.B)
 	case 8:
-		k.Cluster = string(f.b)
+		k.Cluster = string(f.B)
 	default:
 	}
 	return nil
 }
 
-func (a *ArrowSource) field(f field) error {
-	switch f.num {
+func (a *ArrowSource) field(f wire.Field) error {
+	switch f.Num {
 	case 1:
-		a.StreamID = string(f.b)
+		a.StreamID = string(f.B)
 	case 2:
-		a.BatchID = int64(f.v) //nolint:gosec // two's complement
+		a.BatchID = int64(f.V) //nolint:gosec // two's complement
 	case 3:
-		a.Seq = f.v
+		a.Seq = f.V
 	case 4:
-		a.Requests = int(f.v) //nolint:gosec // a count
+		a.Requests = int(f.V) //nolint:gosec // a count
 	default:
 	}
 	return nil

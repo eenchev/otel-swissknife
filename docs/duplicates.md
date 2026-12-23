@@ -14,13 +14,15 @@ The detector shows which services send duplicates, and how many.
 
 ## How it works
 
-The proxy examines each item on the inspection workers. The check does not slow down the forwarding. The detector makes a 64-bit hash (FNV-1a) of each item:
+The proxy examines each item on the inspection workers. The check does not slow down the forwarding. The detector makes a 64-bit hash (xxHash) of each item:
 
 | Signal | The hash contains |
 |---|---|
 | Traces | The trace ID and the span ID. The detector ignores spans without a span ID. |
 | Logs | The resource and the full log record. |
 | Metrics | The resource, the metric name and the full data point. |
+
+For logs and metrics, the detector uses the bytes of the item as the sender encoded them. SDKs and Collectors write the same item as the same bytes. If two senders write its fields in a different order, the detector does not find the duplicate.
 
 The detector remembers the hashes for `window`. An item with a hash that is in memory is a **duplicate**. The detector keeps the first time of a hash: a duplicate does not make the time longer.
 

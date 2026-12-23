@@ -43,16 +43,19 @@ type Record struct {
 	// maps are the resource, scope and item as JSON maps. They are made
 	// at the first read, not when the item is captured: most captured
 	// items are never read. Copies of the record share them.
-	// nil for a loaded record with OTLP data (see loadedData.maps).
+	// nil for a record with body.
 	maps *recordMaps
 
 	// Request is the export request the item came in, with what every
 	// destination answered. Shared by all items of the request.
 	Request *flow.Request `json:"-"`
-	// view keeps the original protobuf item for edit and resend.
+	// A record has its item as a view (the protobuf objects) or as body (the
+	// encoded item). The live tails keep views, for a tail has few items and
+	// drops most of them soon. The captures keep bodies (packed).
 	view *model.View
-	// loaded is the request and the item of a record loaded from disk;
-	// nil for a record captured by this process.
+	body *body
+	// loaded is the request of a record loaded from disk; nil for a record
+	// captured by this process.
 	loaded *loadedData
 	// stored is the seq of the record in the store, when Main gave the
 	// record another Seq (Manager.Refresh); else 0.
@@ -63,21 +66,41 @@ type Record struct {
 	origin *storage.Identity
 }
 
-// loadedData is the stored request and the single-item OTLP/JSON request
-// of a record loaded from disk. A pointer keeps the records that this
-// process captures small.
+// loadedData is the stored request of a record loaded from disk. A pointer
+// keeps the records that this process captures small.
 type loadedData struct {
 	request json.RawMessage
-	otlp    json.RawMessage
 	// pending is set when the stored request has no answer yet, and
 	// delivery is the answer that came later (nil: none).
 	pending  bool
 	delivery atomic.Pointer[flow.Delivery]
+}
+
+// body is an item as an encoded OTLP request (protobuf) with one item. It
+// needs about a tenth of the memory of the objects, and the garbage
+// collector does not look into it.
+type body struct {
+	otlp []byte
 	// maps are the maps made from otlp at the last read. The garbage
-	// collector can remove them: they need many times the memory of otlp,
-	// and Main keeps all items of the cluster.
+	// collector can remove them: they need many times the memory of otlp.
 	mu   sync.Mutex
 	maps weak.Pointer[recordMaps]
+}
+
+// packed returns the record with a body, made from its view v. The profiles
+// keep the view: the profiles of a request share one large dictionary. A
+// live tail can have r already, thus r itself does not change.
+func (r *Record) packed(v *model.View) *Record {
+	if r.body != nil || r.Signal == model.Profiles {
+		return r
+	}
+	b, err := v.Marshal()
+	if err != nil {
+		return r // the view can still show the item
+	}
+	p := *r
+	p.body, p.view, p.maps = &body{otlp: b}, nil, nil
+	return &p
 }
 
 func (r *Record) requestJSON() json.RawMessage {
@@ -85,13 +108,6 @@ func (r *Record) requestJSON() json.RawMessage {
 		return nil
 	}
 	return r.loaded.request
-}
-
-func (r *Record) otlpJSON() json.RawMessage {
-	if r.loaded == nil {
-		return nil
-	}
-	return r.loaded.otlp
 }
 
 // Origin is the identity of the process that captured the record; nil
@@ -131,24 +147,24 @@ func (r *Record) lazy() *recordMaps {
 	if r.maps != nil {
 		return r.maps.get()
 	}
-	if len(r.otlpJSON()) == 0 {
+	if r.body == nil {
 		return noMaps
 	}
-	r.loaded.mu.Lock()
-	defer r.loaded.mu.Unlock()
-	m := r.loaded.maps.Value()
+	r.body.mu.Lock()
+	defer r.body.mu.Unlock()
+	m := r.body.maps.Value()
 	if m == nil {
 		m = r.decodeMaps()
-		r.loaded.maps = weak.Make(m)
+		r.body.maps = weak.Make(m)
 	}
 	return m
 }
 
-// decodeMaps makes the maps of a loaded record from its OTLP data.
+// decodeMaps makes the maps of a record from its body.
 func (r *Record) decodeMaps() *recordMaps {
 	vs, err := r.views()
 	if err != nil || len(vs) == 0 {
-		return readyMaps(nil, nil, map[string]any{"error": fmt.Sprintf("the stored OTLP data does not decode: %v", err)})
+		return readyMaps(nil, nil, map[string]any{"error": fmt.Sprintf("the OTLP data does not decode: %v", err)})
 	}
 	return (&recordMaps{view: vs[0]}).get()
 }
@@ -167,11 +183,11 @@ func (r *Record) OTLP() (proto.Message, error) {
 	if r.view != nil {
 		return model.BuildRequest(r.Signal, []*model.View{r.view}), nil
 	}
-	if len(r.otlpJSON()) == 0 {
+	if r.body == nil {
 		return nil, fmt.Errorf("item %d has no OTLP data", r.Seq)
 	}
 	m := model.NewRequest(r.Signal)
-	return m, otlpjson.Unmarshal(r.otlpJSON(), m)
+	return m, model.Unmarshal(r.body.otlp, m)
 }
 
 // BuildRequest groups records (of one signal) into one export request, in
@@ -213,21 +229,24 @@ func (r *Record) content() *content {
 }
 
 // marshal encodes the record; origin nil leaves out the origin (the
-// partition of a stored record has it), and c nil the content.
+// partition of a stored record has it).
 func (r *Record) marshal(origin *storage.Identity, c *content) ([]byte, error) {
 	type alias Record
-	var req any
-	if r.Request != nil {
-		req = r.Request
-	} else {
-		req = r.loadedRequest()
-	}
 	return json.Marshal(struct {
 		*alias
 		StoredBy *StoredBy `json:"stored_by,omitempty"`
 		*content
 		Request any `json:"request,omitempty"`
-	}{(*alias)(r), storedByOf(origin, r.key().seq), c, req})
+	}{(*alias)(r), storedByOf(origin, r.key().seq), c, r.request()})
+}
+
+// request is the export request that the item came in, for its JSON; nil
+// when the record does not have it.
+func (r *Record) request() any {
+	if r.Request != nil {
+		return r.Request
+	}
+	return r.loadedRequest()
 }
 
 // StoredBy is the process that stored an item: in a distributed setup,
@@ -267,24 +286,14 @@ func storedByOf(id *storage.Identity, seq uint64) *StoredBy {
 	return &StoredBy{Tenant: id.Tenant, Instance: id.Ingestor, Boot: id.Boot, Seq: seq}
 }
 
-// savedRecord is a record with its OTLP data, for persistence.
+// savedRecord is a record with its OTLP data as JSON, for the bundles.
 type savedRecord struct {
 	*Record
 	OTLP json.RawMessage `json:"otlp,omitempty"`
 }
 
-// Encode is the record as the store keeps it: without the content, which
-// UnmarshalJSON makes again from the OTLP data.
-func (r *Record) Encode() (json.RawMessage, error) {
-	s := r.saved()
-	if len(s.OTLP) == 0 {
-		return s.MarshalJSON()
-	}
-	return s.encode(nil)
-}
-
 func (r *Record) saved() savedRecord {
-	sr := savedRecord{Record: r, OTLP: r.otlpJSON()}
+	sr := savedRecord{Record: r}
 	if m, err := r.OTLP(); err == nil {
 		if b, err := otlpjson.Marshal(m); err == nil {
 			sr.OTLP = b
@@ -293,9 +302,8 @@ func (r *Record) saved() savedRecord {
 	return sr
 }
 
-// UnmarshalJSON reads a record saved to disk. It does not decode the maps of
-// the item: they need many times the memory of the OTLP data, and most
-// loaded items are never read.
+// UnmarshalJSON reads a record of a bundle (Saved). A record without OTLP
+// data has only its readable content.
 func (r *Record) UnmarshalJSON(b []byte) error {
 	type alias Record
 	aux := struct {
@@ -306,22 +314,24 @@ func (r *Record) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &aux); err != nil {
 		return err
 	}
-	r.maps = nil
+	if len(aux.Request) > 0 {
+		r.loaded = &loadedData{request: aux.Request}
+	}
 	if len(aux.OTLP) == 0 {
-		var m struct {
-			Resource map[string]any `json:"resource"`
-			Scope    map[string]any `json:"scope"`
-			Item     map[string]any `json:"item"`
-		}
-		if err := json.Unmarshal(b, &m); err != nil {
+		var c content
+		if err := json.Unmarshal(b, &c); err != nil {
 			return err
 		}
-		r.maps = readyMaps(m.Resource, m.Scope, m.Item)
+		r.maps = readyMaps(c.Resource, c.Scope, c.Item)
+		return nil
 	}
-	if len(aux.Request) > 0 || len(aux.OTLP) > 0 {
-		r.loaded = &loadedData{request: aux.Request, otlp: aux.OTLP}
+	m := model.NewRequest(r.Signal)
+	if err := otlpjson.Unmarshal(aux.OTLP, m); err != nil {
+		return err
 	}
-	return nil
+	otlp, err := proto.Marshal(m)
+	r.body = &body{otlp: otlp}
+	return err
 }
 
 // Status is the overall destination state of the record's request.
@@ -367,9 +377,9 @@ func requestKey(id uint64, received time.Time) string {
 }
 
 func newRecord(seq uint64, v *model.View, req *flow.Request) *Record {
-	vc := *v
+	vc := v.Copy()
 	r := &Record{
-		view:     &vc,
+		view:     vc,
 		Seq:      seq,
 		Captured: time.Now(),
 		Signal:   v.Signal,
@@ -378,7 +388,7 @@ func newRecord(seq uint64, v *model.View, req *flow.Request) *Record {
 		Type:     v.Type,
 		Error:    v.Error,
 		Request:  req,
-		maps:     &recordMaps{view: &vc},
+		maps:     &recordMaps{view: vc},
 
 		SampleRatio: 1,
 	}
@@ -642,10 +652,8 @@ func (r *Record) InTrace(id string) bool {
 
 // MarshalJSON adds the OTLP data to the record's JSON (the embedded
 // Record's MarshalJSON would otherwise hide it).
-func (s savedRecord) MarshalJSON() ([]byte, error) { return s.encode(s.content()) }
-
-func (s savedRecord) encode(c *content) ([]byte, error) {
-	b, err := s.marshal(nil, c)
+func (s savedRecord) MarshalJSON() ([]byte, error) {
+	b, err := s.marshal(nil, s.content())
 	if err != nil || len(s.OTLP) == 0 {
 		return b, err
 	}

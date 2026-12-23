@@ -35,7 +35,7 @@ flowchart LR
 | Writer isolation | A store writes only the partition of its writer (`Store.Save`). No writer replaces the manifest of another partition. |
 | Logical reads | `Store.Load` and `Store.GetRange` return one `Capture` for each partition. The capture package combines them: the items, the sums of the counters, the definition with the highest version. |
 | Partition calls | `Store.Partitions` (metadata and sizes, no items), `Store.ReadPartition` (one partition, a time range), `Store.DeletePartition`, `Store.Delete` (all partitions) |
-| Retention | Only on the partitions of the same instance (older boots) and on the data from before partitions |
+| Retention | Only on the partitions of the same instance (older boots) |
 | SQLite | The same partitions in the `parts` and `items` tables (schema version 2). One database for each process. |
 
 The ingest path did not change: `Offer` sets one pointer to the identity of the manager on each new record. All storage operations stay in the save loop, outside the forwarding path.

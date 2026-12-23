@@ -35,7 +35,7 @@ func TestItemNotFinite(t *testing.T) {
 	}}}
 	want := []string{`"value":"-Infinity"`, `"quantile":0.5,"value":"NaN"`, `"explicit_bounds":[1,"Infinity"]`}
 	i := 0
-	Scan(req, func(v *View) {
+	Scan(req, nil, func(v *View) {
 		b, err := json.Marshal(v.Item())
 		if err != nil || !strings.Contains(string(b), want[i]) {
 			t.Errorf("item %d: %s, %v", i, b, err)

@@ -2,12 +2,9 @@ package capture
 
 import (
 	"bytes"
-	"compress/gzip"
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"sync"
@@ -290,101 +287,6 @@ func partitionsLeft(t *testing.T, m *Manager) []string {
 	}
 	slices.Sort(out)
 	return out
-}
-
-// writeLegacy writes a capture in the file layout before partitions.
-func writeLegacy(t *testing.T, dir, id string, recs ...*Record) {
-	t.Helper()
-	var buf bytes.Buffer
-	zw := gzip.NewWriter(&buf)
-	var size int64
-	for _, r := range recs {
-		b, err := json.Marshal(r.saved())
-		if err != nil {
-			t.Fatal(err)
-		}
-		size += int64(len(b)) + 1
-		zw.Write(append(b, '\n'))
-	}
-	_ = zw.Close()
-	first, last := recs[0], recs[len(recs)-1]
-	seg := fmt.Sprintf("%s/seg-%020d-%020d.jsonl.gz", id, first.Seq, last.Seq)
-	meta, err := json.Marshal(savedSession{Spec: Definition{ID: id, Name: "old", Signal: "traces", Persist: true}, Stored: uint64(len(recs))})
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := json.Marshal(map[string]any{
-		"version": 1, "meta": json.RawMessage(meta), "min_seq": first.Seq,
-		"segments": []map[string]any{{
-			"name": seg, "first_seq": first.Seq, "last_seq": last.Seq, "from": first.Captured, "to": last.Captured,
-			"items": len(recs), "bytes": size,
-		}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = os.MkdirAll(filepath.Join(dir, id), 0o750)
-	if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(seg)), buf.Bytes(), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, id, "manifest.json"), m, 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// A capture of the layout before partitions loads; new items go to a
-// partition; the legacy data expires as a whole.
-func TestLegacyCapture(t *testing.T) {
-	dir := t.TempDir()
-	src := NewManager(10, "")
-	fill(t, src, "c", "c-1", "c-2")
-	s, _ := src.Session("c")
-	recs := s.records()
-	slices.Reverse(recs) // oldest first
-	writeLegacy(t, dir, "c", recs...)
-
-	m := NewManager(10, "")
-	m.SetStore(storage.NewFile(dir, testID(t, "ing-a")))
-	if err := m.Load(); err != nil {
-		t.Fatal(err)
-	}
-	s, err := m.Session("c")
-	if err != nil || fmt.Sprint(sortedNames(s.Find(Query{}).Items)) != "[c-1 c-2]" || s.Info().Stored != 2 {
-		t.Fatalf("legacy %v %v", s, err)
-	}
-	if r := s.Find(Query{}).Items[0]; r.Origin() == nil || !r.Origin().IsZero() {
-		t.Errorf("legacy origin %+v", r.Origin())
-	}
-	offerTraces(m, flowReq(), spanNamed("c-3"))
-	mustSave(t, m)
-	parts, _ := m.Store().Partitions("c")
-	if len(parts) != 2 || !parts[0].IsZero() || parts[0].Items != 2 || parts[1].Items != 1 {
-		t.Fatalf("partitions %+v", parts)
-	}
-	again := NewManager(10, "")
-	again.SetStore(storage.NewFile(dir, testID(t, "ing-a")))
-	if err := again.Load(); err != nil {
-		t.Fatal(err)
-	}
-	if s, _ := again.Session("c"); s.Info().Stored != 3 || len(s.Find(Query{}).Items) != 3 {
-		t.Errorf("reloaded %+v", s.Info())
-	}
-	// All legacy items are older than max_age: the legacy partition goes.
-	for _, r := range recs {
-		r.Captured = time.Now().Add(-2 * time.Hour)
-	}
-	writeLegacy(t, dir, "c", recs...)
-	third := NewManager(10, "")
-	third.SetStore(storage.NewFile(dir, testID(t, "ing-a")))
-	third.SetRetention(time.Hour, 0)
-	if err := third.Load(); err != nil {
-		t.Fatal(err)
-	}
-	mustSave(t, third)
-	parts, _ = third.Store().Partitions("c")
-	if len(parts) != 2 || parts[0].IsZero() || parts[1].IsZero() {
-		t.Errorf("after expiry %+v", parts)
-	}
 }
 
 // After a lease takeover, two analyzers can save the items of one
