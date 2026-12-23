@@ -84,7 +84,7 @@ Scrape all processes: Main for the pipeline, and each ingestor and analyzer for 
 | `otel_swissknife_shared_storage_bytes_total` | `direction` | The object bytes: `read` or `written`. |
 | `otel_swissknife_shared_storage_in_flight_requests` | | The requests that run now. |
 | `otel_swissknife_api_requests_total` | `area`, `method`, `code` | The requests to the API. `area` is the first part of the path after `/api/v1/`. An item stream is `stream`, and an unknown path is `other`. |
-| `otel_swissknife_api_request_duration_seconds` | `area` | A histogram of the duration of the requests. The item streams are not in it. |
+| `otel_swissknife_api_request_duration_seconds` | `area` | A histogram of the duration of the requests. An item stream is open for as long as its page, thus the dashboards do not show the area `stream`. |
 
 ## Authentication of the metrics path
 
@@ -152,7 +152,7 @@ These metrics and labels are new in version 0.0.6:
 
 | Metric | Labels | Function |
 |---|---|---|
-| `otel_swissknife_rejected_requests_total` | `signal`, `reason` | Requests that the proxy refused. The label `reason` is new. It is `decode` (the body is not valid), `too_large` (over the size limit) or `unauthenticated` (no valid receiver token). |
+| `otel_swissknife_rejected_requests_total` | `signal`, `reason` | Requests that the proxy refused. The label `reason` is new. It is `decode` (the body is not valid), `too_large` (over the size limit) `unauthenticated` (no valid receiver token) or `ingest` (an ingestor could not write the request to the shared storage). |
 | `otel_swissknife_destination_health` | `destination`, `protocol`, `state` | 1 for the current state of the destination (`ok`, `failing`, `idle` or `disabled`), 0 for the other states. |
 | `otel_swissknife_destination_injected_faults_total` | `destination`, `protocol`, `kind` | Faults that fault injection added: `error`, `timeout` or `partial` (see [Fault injection](fault-injection.md)). |
 | `otel_swissknife_processor_items_total` | `processor`, `type`, `signal` | Items that a transform or filter step saw. |

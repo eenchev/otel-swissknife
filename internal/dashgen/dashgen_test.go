@@ -122,6 +122,37 @@ func TestVariables(t *testing.T) {
 	}
 }
 
+// "All" of job and instance must be the listed processes, not each process
+// that Prometheus knows: the metrics of the groups runtime, persistence and
+// control_plane are the same in all roles, and go_goroutines is in most
+// programs. The duplicate ratio of an analyzer is a part of the items of
+// all ingestors.
+func TestOnlyProcessesOfTheRole(t *testing.T) {
+	got, _ := Generate()
+	for _, d := range Dashboards {
+		var dash struct {
+			Templating struct {
+				List []struct{ Name, Definition, AllValue string } `json:"list"`
+			} `json:"templating"`
+		}
+		if err := json.Unmarshal(got[d.Path], &dash); err != nil {
+			t.Fatal(err)
+		}
+		for _, v := range dash.Templating.List {
+			if v.Name != "job" && v.Name != "instance" {
+				continue
+			}
+			if !strings.Contains(v.Definition, `role="`+d.Role+`"`) || v.AllValue != "" {
+				t.Errorf("%s: variable %s: %q, all %q", d.Path, v.Name, v.Definition, v.AllValue)
+			}
+		}
+	}
+	const ratio = `/ sum by (signal) (rate(otel_swissknife_received_items_total{job=~\"$job\", instance=~\"$instance\"}[`
+	if !bytes.Contains(got["distributed/main.json"], []byte(ratio)) {
+		t.Error("the duplicate ratio on Main is not to the items of all ingestors")
+	}
+}
+
 func TestMissingGroup(t *testing.T) {
 	d := Dashboard{Path: "x.json", Groups: []string{"nope"}}
 	if _, err := d.build(source); err == nil {

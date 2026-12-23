@@ -5,7 +5,6 @@ package procstat
 import (
 	"os"
 	"runtime"
-	"runtime/metrics"
 	"strconv"
 	"strings"
 	"time"
@@ -38,23 +37,12 @@ func Read() []Stat {
 		counter("go_gc_cycles_total", "Completed GC cycles.", float64(ms.NumGC)),
 		gauge("process_start_time_seconds", "Start time of the process (Unix seconds).",
 			float64(processStart.UnixNano())/1e9),
-		counter("process_cpu_seconds_total", "CPU time that the Go runtime used (an estimate).", cpuSeconds()),
+		counter("process_cpu_seconds_total", "User and system CPU time of the process.", cpuSeconds()),
 	}
 	if rss, ok := residentBytes(); ok {
 		out = append(out, gauge("process_resident_memory_bytes", "Resident memory size.", rss))
 	}
 	return out
-}
-
-// cpuSeconds is the CPU time of the process that the Go runtime estimates:
-// all CPU time minus the idle time.
-func cpuSeconds() float64 {
-	s := []metrics.Sample{{Name: "/cpu/classes/total:cpu-seconds"}, {Name: "/cpu/classes/idle:cpu-seconds"}}
-	metrics.Read(s)
-	if s[0].Value.Kind() != metrics.KindFloat64 || s[1].Value.Kind() != metrics.KindFloat64 {
-		return 0
-	}
-	return max(s[0].Value.Float64()-s[1].Value.Float64(), 0)
 }
 
 // residentBytes reads the resident memory from /proc (Linux only).

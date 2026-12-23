@@ -42,7 +42,15 @@ type dashPanel struct {
 		Type string `json:"type"`
 		UID  string `json:"uid"`
 	} `json:"datasource"`
-	GridPos *struct{ H, W, X, Y int } `json:"gridPos"`
+	GridPos     *struct{ H, W, X, Y int } `json:"gridPos"`
+	FieldConfig struct {
+		Defaults struct {
+			Unit       string `json:"unit"`
+			Thresholds *struct {
+				Steps []struct{ Color string } `json:"steps"`
+			} `json:"thresholds"`
+		} `json:"defaults"`
+	} `json:"fieldConfig"`
 	Targets []struct {
 		RefID string `json:"refId"`
 		Expr  string `json:"expr"`
@@ -61,6 +69,7 @@ type dashboard struct {
 		List []struct {
 			Name, Type string
 			Query      any
+			AllValue   string
 		} `json:"list"`
 	} `json:"templating"`
 }
@@ -227,6 +236,10 @@ func checkDashboard(t *testing.T, file string, d dashboard) {
 	}
 	hasDS := false
 	for _, v := range d.Templating.List {
+		// Prometheus also scrapes other programs with go_ and process_ metrics.
+		if (v.Name == "job" || v.Name == "instance") && v.AllValue != "" {
+			t.Errorf("%s: the variable %s must select only the listed values", file, v.Name)
+		}
 		hasDS = hasDS || (v.Name == "datasource" && v.Type == "datasource" && v.Query == "prometheus")
 	}
 	if !hasDS {
@@ -265,7 +278,16 @@ func checkRows(t *testing.T, file string, ps []dashPanel) {
 	}
 }
 
-var panelTypes = []string{"row", "timeseries", "stat", "text", "table", "heatmap", "bargauge", "gauge"}
+var panelTypes = []string{"row", "timeseries", "state-timeline", "stat", "text", "table", "heatmap", "bargauge", "gauge"}
+
+// A query that is a sum of rates needs a unit per second, and no other
+// query has one.
+var (
+	sumOfRate = regexp.MustCompile(`^sum( by \([a-z_, ]+\) )?\(rate\([^()]*\)\)$`)
+	rateUnits = []string{"ops", "reqps", "Bps"}
+	// CPU seconds per second are cores, and the feed rate is a gauge.
+	unitExceptions = regexp.MustCompile(`process_cpu_seconds_total|otel_swissknife_capture_feed_rate`)
+)
 
 func checkPanel(t *testing.T, file string, p dashPanel) {
 	t.Helper()
@@ -282,7 +304,14 @@ func checkPanel(t *testing.T, file string, p dashPanel) {
 	if p.Datasource == nil || p.Datasource.UID != "${datasource}" || len(p.Targets) == 0 {
 		t.Errorf("%s: panel %q: use datasource ${datasource} and at least one query", file, p.Title)
 	}
+	if p.Type == "stat" && p.FieldConfig.Defaults.Thresholds == nil {
+		t.Errorf("%s: panel %q: set thresholds: by default, each value of 80 or more is red", file, p.Title)
+	}
 	for _, tg := range p.Targets {
+		if isRate := sumOfRate.MatchString(tg.Expr); isRate != slices.Contains(rateUnits, p.FieldConfig.Defaults.Unit) &&
+			!unitExceptions.MatchString(tg.Expr) {
+			t.Errorf("%s: panel %q: the unit %q is wrong for %q", file, p.Title, p.FieldConfig.Defaults.Unit, tg.Expr)
+		}
 		if tg.RefID == "" || !metricName.MatchString(tg.Expr) {
 			t.Errorf("%s: panel %q: query %q needs a refId and a self-metric", file, p.Title, tg.Expr)
 		}

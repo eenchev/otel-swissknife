@@ -64,8 +64,8 @@ func APIFamilies() []*Family {
 	return []*Family{
 		counts("otel_swissknife_api_requests_total", "Requests to the HTTP API, by area (the first part of the path after "+
 			"/api/v1/), method and status code.", pts, "area", "method", "code"),
-		durations("otel_swissknife_api_request_duration_seconds", "Duration of the requests to the HTTP API, by area. The "+
-			"item streams are not in it.", pts, "area"),
+		durations("otel_swissknife_api_request_duration_seconds", "Duration of the requests to the HTTP API, by area. "+
+			"An item stream is the area stream: it is open for as long as its page.", pts, "area"),
 	}
 }
 

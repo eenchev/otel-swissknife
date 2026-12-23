@@ -28,6 +28,15 @@
       "description": "Version of the running proxy.",
       "fieldConfig": {
         "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
           "unit": "short"
         },
         "overrides": []
@@ -75,6 +84,19 @@
       "description": "Requests forwarded but not inspected, because the inspection queue was full.",
       "fieldConfig": {
         "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1e-06
+              }
+            ]
+          },
           "unit": "reqps"
         },
         "overrides": []
@@ -82,8 +104,8 @@
       "gridPos": {
         "h": 4,
         "w": 4,
-        "x": 4,
-        "y": 1
+        "x": 0,
+        "y": 5
       },
       "id": 5,
       "options": {
@@ -129,8 +151,8 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 16,
-        "x": 8,
+        "w": 10,
+        "x": 4,
         "y": 1
       },
       "id": 11,
@@ -156,6 +178,59 @@
       ],
       "title": "Not inspected",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "The role and the version of each process.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 14,
+        "y": 1
+      },
+      "id": 141,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (instance, role, version) (otel_swissknife_role{job=~\"$job\", instance=~\"$instance\"} * on (job, instance) group_left(version) otel_swissknife_build_info{job=~\"$job\", instance=~\"$instance\"})",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Processes",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true
+            },
+            "indexByName": {
+              "instance": 0,
+              "role": 1,
+              "version": 2
+            }
+          }
+        }
+      ],
+      "type": "table"
     },
     {
       "collapsed": true,
@@ -289,7 +364,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "CPU seconds per second that the Go runtime used.",
+          "description": "CPU cores that the process uses (CPU seconds per second).",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -334,13 +409,13 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Heap bytes allocated per second, and GC cycles per second.",
+          "description": "Heap bytes allocated per second.",
           "fieldConfig": {
             "defaults": {
               "custom": {
                 "fillOpacity": 10
               },
-              "unit": "short"
+              "unit": "Bps"
             },
             "overrides": []
           },
@@ -367,20 +442,56 @@
                 "uid": "${datasource}"
               },
               "expr": "sum by (instance) (rate(go_memstats_alloc_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "bytes/s {{instance}}",
+              "legendFormat": "{{instance}}",
               "refId": "A"
+            }
+          ],
+          "title": "Allocations",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "Garbage collection cycles per second.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 10
+              },
+              "unit": "ops"
             },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 18
+          },
+          "id": 142,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
             {
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
               "expr": "sum by (instance) (rate(go_gc_cycles_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "GC/s {{instance}}",
-              "refId": "B"
+              "legendFormat": "{{instance}}",
+              "refId": "A"
             }
           ],
-          "title": "Allocations and GC",
+          "title": "GC cycles",
           "type": "timeseries"
         },
         {
@@ -401,7 +512,7 @@
           "gridPos": {
             "h": 8,
             "w": 8,
-            "x": 8,
+            "x": 16,
             "y": 18
           },
           "id": 19,
@@ -459,7 +570,7 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 12,
+            "w": 8,
             "x": 0,
             "y": 27
           },
@@ -504,8 +615,8 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 12,
-            "x": 12,
+            "w": 8,
+            "x": 8,
             "y": 27
           },
           "id": 74,
@@ -549,9 +660,9 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 12,
-            "x": 0,
-            "y": 35
+            "w": 8,
+            "x": 16,
+            "y": 27
           },
           "id": 75,
           "options": {
@@ -587,7 +698,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 35
       },
       "id": 90,
       "panels": [
@@ -610,7 +721,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 44
+            "y": 36
           },
           "id": 85,
           "options": {
@@ -673,7 +784,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 44
+            "y": 36
           },
           "id": 86,
           "options": {
@@ -718,7 +829,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 44
+            "y": 36
           },
           "id": 87,
           "options": {
@@ -772,7 +883,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 52
+            "y": 44
           },
           "id": 88,
           "options": {
@@ -835,7 +946,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 52
+            "y": 44
           },
           "id": 89,
           "options": {
@@ -866,7 +977,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Findings snapshots committed, partition claims (each one starts the duplicate window of the partition empty) and segments processed again that the committed findings had already (docs/analyzer.md#durable-findings).",
+          "description": "Findings snapshots committed, and segments processed again that the committed findings had already (docs/analyzer.md#durable-findings).",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -880,7 +991,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 52
+            "y": 44
           },
           "id": 103,
           "options": {
@@ -907,18 +1018,54 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sum(increase(otel_swissknife_analyzer_duplicate_window_resets_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "duplicate window resets",
+              "expr": "sum(rate(otel_swissknife_analyzer_replayed_segments_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "replayed segments",
               "refId": "B"
+            }
+          ],
+          "title": "Durable findings",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "Partition claims (each one starts the duplicate window of the partition empty), and committed findings that were gone or damaged.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 10
+              },
+              "unit": "short"
             },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 52
+          },
+          "id": 147,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
             {
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sum(rate(otel_swissknife_analyzer_replayed_segments_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "replayed segments",
-              "refId": "C"
+              "expr": "sum(increase(otel_swissknife_analyzer_duplicate_window_resets_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "duplicate window resets",
+              "refId": "A"
             },
             {
               "datasource": {
@@ -927,10 +1074,10 @@
               },
               "expr": "sum(increase(otel_swissknife_analyzer_findings_lost_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "lost findings",
-              "refId": "D"
+              "refId": "B"
             }
           ],
-          "title": "Durable findings",
+          "title": "Findings resets and losses",
           "type": "timeseries"
         },
         {
@@ -950,9 +1097,9 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 12,
-            "x": 0,
-            "y": 60
+            "w": 8,
+            "x": 8,
+            "y": 52
           },
           "id": 106,
           "options": {
@@ -995,9 +1142,9 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 12,
-            "x": 12,
-            "y": 60
+            "w": 8,
+            "x": 16,
+            "y": 52
           },
           "id": 107,
           "options": {
@@ -1039,7 +1186,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 68
+            "y": 60
           },
           "id": 128,
           "options": {
@@ -1083,7 +1230,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 76
+        "y": 68
       },
       "id": 115,
       "panels": [
@@ -1104,9 +1251,9 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 12,
+            "w": 8,
             "x": 0,
-            "y": 77
+            "y": 69
           },
           "id": 110,
           "options": {
@@ -1143,15 +1290,16 @@
               "custom": {
                 "fillOpacity": 10
               },
+              "noValue": "No errors, or the group is off",
               "unit": "ops"
             },
             "overrides": []
           },
           "gridPos": {
             "h": 8,
-            "w": 12,
-            "x": 12,
-            "y": 77
+            "w": 8,
+            "x": 8,
+            "y": 69
           },
           "id": 111,
           "options": {
@@ -1195,8 +1343,8 @@
           "gridPos": {
             "h": 8,
             "w": 8,
-            "x": 0,
-            "y": 85
+            "x": 16,
+            "y": 69
           },
           "id": 112,
           "options": {
@@ -1248,9 +1396,9 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 8,
-            "x": 8,
-            "y": 85
+            "w": 12,
+            "x": 0,
+            "y": 77
           },
           "id": 113,
           "options": {
@@ -1293,9 +1441,9 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 8,
-            "x": 16,
-            "y": 85
+            "w": 12,
+            "x": 12,
+            "y": 77
           },
           "id": 114,
           "options": {
@@ -1331,7 +1479,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 93
+        "y": 85
       },
       "id": 122,
       "panels": [
@@ -1354,7 +1502,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 94
+            "y": 86
           },
           "id": 116,
           "options": {
@@ -1399,7 +1547,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 94
+            "y": 86
           },
           "id": 117,
           "options": {
@@ -1453,7 +1601,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 94
+            "y": 86
           },
           "id": 118,
           "options": {
@@ -1490,6 +1638,7 @@
               "custom": {
                 "fillOpacity": 10
               },
+              "noValue": "No commands, or the group is off",
               "unit": "ops"
             },
             "overrides": []
@@ -1498,7 +1647,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 102
+            "y": 94
           },
           "id": 119,
           "options": {
@@ -1535,6 +1684,7 @@
               "custom": {
                 "fillOpacity": 10
               },
+              "noValue": "No commands, or the group is off",
               "unit": "s"
             },
             "overrides": []
@@ -1543,7 +1693,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 102
+            "y": 94
           },
           "id": 120,
           "options": {
@@ -1597,7 +1747,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 102
+            "y": 94
           },
           "id": 121,
           "options": {
@@ -1657,7 +1807,6 @@
         "type": "datasource"
       },
       {
-        "allValue": ".*",
         "current": {
           "selected": true,
           "text": [
@@ -1687,7 +1836,6 @@
         "type": "query"
       },
       {
-        "allValue": ".*",
         "current": {
           "selected": true,
           "text": [

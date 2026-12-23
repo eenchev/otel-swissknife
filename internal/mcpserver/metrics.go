@@ -142,7 +142,7 @@ func (m *metrics) serve(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprintf(&b, "%s{method=%q,protocol_version=%q} %d\n", metricRequests, k.method, k.version, m.requests[k])
 	}
 	m.mu.Unlock()
-	fmt.Fprintf(&b, "# HELP %s Requests without a valid bearer token.\n# TYPE %s counter\n",
+	fmt.Fprintf(&b, "# HELP %s Requests without valid credentials.\n# TYPE %s counter\n",
 		metricUnauthorized, metricUnauthorized)
 	fmt.Fprintf(&b, "%s %d\n", metricUnauthorized, m.unauthorized.Load())
 	if m.runtime {

@@ -28,6 +28,15 @@
       "description": "Version of the running proxy.",
       "fieldConfig": {
         "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
           "unit": "short"
         },
         "overrides": []
@@ -75,6 +84,19 @@
       "description": "Requests forwarded but not inspected, because the inspection queue was full.",
       "fieldConfig": {
         "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1e-06
+              }
+            ]
+          },
           "unit": "reqps"
         },
         "overrides": []
@@ -82,8 +104,8 @@
       "gridPos": {
         "h": 4,
         "w": 4,
-        "x": 4,
-        "y": 1
+        "x": 0,
+        "y": 5
       },
       "id": 5,
       "options": {
@@ -129,8 +151,8 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 16,
-        "x": 8,
+        "w": 10,
+        "x": 4,
         "y": 1
       },
       "id": 11,
@@ -156,6 +178,59 @@
       ],
       "title": "Not inspected",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "The role and the version of each process.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 14,
+        "y": 1
+      },
+      "id": 141,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (instance, role, version) (otel_swissknife_role{job=~\"$job\", instance=~\"$instance\"} * on (job, instance) group_left(version) otel_swissknife_build_info{job=~\"$job\", instance=~\"$instance\"})",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Processes",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true
+            },
+            "indexByName": {
+              "instance": 0,
+              "role": 1,
+              "version": 2
+            }
+          }
+        }
+      ],
+      "type": "table"
     },
     {
       "collapsed": true,
@@ -289,7 +364,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "CPU seconds per second that the Go runtime used.",
+          "description": "CPU cores that the process uses (CPU seconds per second).",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -334,13 +409,13 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Heap bytes allocated per second, and GC cycles per second.",
+          "description": "Heap bytes allocated per second.",
           "fieldConfig": {
             "defaults": {
               "custom": {
                 "fillOpacity": 10
               },
-              "unit": "short"
+              "unit": "Bps"
             },
             "overrides": []
           },
@@ -367,20 +442,56 @@
                 "uid": "${datasource}"
               },
               "expr": "sum by (instance) (rate(go_memstats_alloc_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "bytes/s {{instance}}",
+              "legendFormat": "{{instance}}",
               "refId": "A"
+            }
+          ],
+          "title": "Allocations",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "Garbage collection cycles per second.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 10
+              },
+              "unit": "ops"
             },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 18
+          },
+          "id": 142,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
             {
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
               "expr": "sum by (instance) (rate(go_gc_cycles_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "GC/s {{instance}}",
-              "refId": "B"
+              "legendFormat": "{{instance}}",
+              "refId": "A"
             }
           ],
-          "title": "Allocations and GC",
+          "title": "GC cycles",
           "type": "timeseries"
         },
         {
@@ -401,7 +512,7 @@
           "gridPos": {
             "h": 8,
             "w": 8,
-            "x": 8,
+            "x": 16,
             "y": 18
           },
           "id": 19,
@@ -459,7 +570,7 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 12,
+            "w": 8,
             "x": 0,
             "y": 27
           },
@@ -504,8 +615,8 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 12,
-            "x": 12,
+            "w": 8,
+            "x": 8,
             "y": 27
           },
           "id": 74,
@@ -549,9 +660,9 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 12,
-            "x": 0,
-            "y": 35
+            "w": 8,
+            "x": 16,
+            "y": 27
           },
           "id": 75,
           "options": {
@@ -587,7 +698,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 35
       },
       "id": 76,
       "panels": [
@@ -610,7 +721,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 44
+            "y": 36
           },
           "id": 77,
           "options": {
@@ -655,7 +766,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 44
+            "y": 36
           },
           "id": 78,
           "options": {
@@ -709,7 +820,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 44
+            "y": 36
           },
           "id": 79,
           "options": {
@@ -740,7 +851,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Bytes of the committed segments (stored, and before compression), and payloads that went to payload objects because the event was over ingest.max_event_size.",
+          "description": "Bytes of the committed segments: as stored, and before compression.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -754,7 +865,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 52
+            "y": 44
           },
           "id": 80,
           "options": {
@@ -783,19 +894,10 @@
               },
               "expr": "sum(rate(otel_swissknife_ingest_archive_raw_bytes_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "segment bytes before compression",
-              "refId": "C"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "expr": "sum(rate(otel_swissknife_ingest_offloaded_payloads_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
-              "legendFormat": "offloaded payloads",
               "refId": "B"
             }
           ],
-          "title": "Archive bytes and offloaded payloads",
+          "title": "Archive bytes",
           "type": "timeseries"
         },
         {
@@ -803,7 +905,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Committed segments, the events in them, and segments that the writer could not commit.",
+          "description": "Payloads that went to payload objects because the event was over ingest.max_event_size.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -817,7 +919,52 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 52
+            "y": 44
+          },
+          "id": 146,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum(rate(otel_swissknife_ingest_offloaded_payloads_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "payloads",
+              "refId": "A"
+            }
+          ],
+          "title": "Offloaded payloads",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "Committed segments, the events in them, and events of segments that the writer could not commit.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "fillOpacity": 10
+              },
+              "unit": "ops"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 44
           },
           "id": 81,
           "options": {
@@ -878,8 +1025,8 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 8,
-            "x": 16,
+            "w": 12,
+            "x": 0,
             "y": 52
           },
           "id": 82,
@@ -923,9 +1070,9 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 8,
-            "x": 0,
-            "y": 60
+            "w": 12,
+            "x": 12,
+            "y": 52
           },
           "id": 83,
           "options": {
@@ -965,20 +1112,20 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Bytes that wait for their write, and the runtime role of each instance.",
+          "description": "Bytes that wait for their write, by ingestor.",
           "fieldConfig": {
             "defaults": {
               "custom": {
                 "fillOpacity": 10
               },
-              "unit": "short"
+              "unit": "bytes"
             },
             "overrides": []
           },
           "gridPos": {
             "h": 8,
-            "w": 8,
-            "x": 8,
+            "w": 12,
+            "x": 0,
             "y": 60
           },
           "id": 84,
@@ -997,21 +1144,12 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "sum(otel_swissknife_ingest_archive_pending_bytes{job=~\"$job\", instance=~\"$instance\"})",
-              "legendFormat": "pending bytes",
+              "expr": "sum by (instance) (otel_swissknife_ingest_archive_pending_bytes{job=~\"$job\", instance=~\"$instance\"})",
+              "legendFormat": "{{instance}}",
               "refId": "A"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "expr": "max by (instance, role) (otel_swissknife_role{job=~\"$job\", instance=~\"$instance\"})",
-              "legendFormat": "{{instance}} {{role}}",
-              "refId": "B"
             }
           ],
-          "title": "Pending bytes and role",
+          "title": "Pending bytes",
           "type": "timeseries"
         },
         {
@@ -1031,8 +1169,8 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 8,
-            "x": 16,
+            "w": 12,
+            "x": 12,
             "y": 60
           },
           "id": 105,
@@ -1140,7 +1278,7 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 12,
+            "w": 8,
             "x": 0,
             "y": 77
           },
@@ -1179,14 +1317,15 @@
               "custom": {
                 "fillOpacity": 10
               },
+              "noValue": "No errors, or the group is off",
               "unit": "ops"
             },
             "overrides": []
           },
           "gridPos": {
             "h": 8,
-            "w": 12,
-            "x": 12,
+            "w": 8,
+            "x": 8,
             "y": 77
           },
           "id": 111,
@@ -1231,8 +1370,8 @@
           "gridPos": {
             "h": 8,
             "w": 8,
-            "x": 0,
-            "y": 85
+            "x": 16,
+            "y": 77
           },
           "id": 112,
           "options": {
@@ -1284,8 +1423,8 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 8,
-            "x": 8,
+            "w": 12,
+            "x": 0,
             "y": 85
           },
           "id": 113,
@@ -1329,8 +1468,8 @@
           },
           "gridPos": {
             "h": 8,
-            "w": 8,
-            "x": 16,
+            "w": 12,
+            "x": 12,
             "y": 85
           },
           "id": 114,
@@ -1526,6 +1665,7 @@
               "custom": {
                 "fillOpacity": 10
               },
+              "noValue": "No commands, or the group is off",
               "unit": "ops"
             },
             "overrides": []
@@ -1571,6 +1711,7 @@
               "custom": {
                 "fillOpacity": 10
               },
+              "noValue": "No commands, or the group is off",
               "unit": "s"
             },
             "overrides": []
@@ -1693,7 +1834,6 @@
         "type": "datasource"
       },
       {
-        "allValue": ".*",
         "current": {
           "selected": true,
           "text": [
@@ -1723,7 +1863,6 @@
         "type": "query"
       },
       {
-        "allValue": ".*",
         "current": {
           "selected": true,
           "text": [

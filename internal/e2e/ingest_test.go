@@ -711,9 +711,10 @@ func TestIngestStorageFailure(t *testing.T) {
 	eventually(t, "arrow after recovery", func() bool {
 		return exp.Send(t.Context(), model.Traces, pb, nil) == nil
 	})
-	if got := in.p.Stats.Get(model.Traces).Summary().Items; got < 4 {
-		t.Errorf("accepted %d spans after recovery", got)
-	}
+	// The pipeline counts a request after the client has its answer.
+	eventually(t, "the spans after recovery", func() bool {
+		return in.p.Stats.Get(model.Traces).Summary().Items >= 4
+	})
 }
 
 // An event over max_event_size goes to the archive with references to
