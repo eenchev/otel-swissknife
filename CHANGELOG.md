@@ -8,6 +8,132 @@ that are not released yet are in [changes/](changes/README.md).
 The 0.0.x releases are in [docs/changelog-0.0.md](docs/changelog-0.0.md), and the
 releases 0.1.0 to 0.1.6 in [docs/changelog-0.1.md](docs/changelog-0.1.md).
 
+## chart 0.4.0
+
+### What changed for you
+
+- The chart deploys OTEL SwissKnife 0.4.0 and the MCP server 0.4.0.
+- **Change `config` in your values before you upgrade.** It has the new
+  config format of the app, and 0.4.0 does not start with the old keys. The
+  table is in the notes of
+  [app 0.4.0](https://github.com/eenchev/otel-swissknife/releases/tag/v0.4.0).
+- The leader election settings of Main are now in
+  `main.config.cluster.leader_election`.
+- `mcp.metrics.disabled: true` is now `mcp.metrics.enabled: false`.
+
+## app 0.4.0
+
+### What changed for you
+
+- **Old config files stop working: change yours before you upgrade.** The
+  config file has a new, more consistent format, and the proxy does not start
+  with an old key. The error names the key and its line. The API uses the same
+  new names ([docs/configuration.md](docs/configuration.md)).
+
+  | Old | New |
+  |---|---|
+  | `disabled: true` | `enabled: false`, in all sections |
+  | `runtime.role` | `role` |
+  | `storage.instance_id` | `instance_id` |
+  | `config` | `config_file` |
+  | `capture.tail_size`, `capture.request_log_size` | `buffers.tail_items`, `buffers.requests` |
+  | `self_metrics.groups` | `telemetry.metrics.groups` |
+  | `telemetry.logs.otlp_disabled: true`, also in `telemetry.metrics` | `telemetry.logs.otlp.enabled: false` |
+  | `opamp.listen`, `tokens`, `tls`, `max_agents`, `forget_after` | the same keys in `opamp.server` |
+  | `opamp.client.enabled: true` | not necessary: `opamp.client.endpoint` turns on the client |
+  | `max_request_mib: 16` | `max_request_size: 16MiB` |
+  | `cors.max_age: 600` | `cors.max_age: 10m` |
+  | `loadbalance` | `load_balance` |
+  | `retry.initial`, `max`, `max_elapsed` | `retry.initial_interval`, `max_interval`, `max_elapsed_time`, as in the Collector |
+  | `batch.enabled: true` | not necessary: a `batch` section is on |
+  | `batch.max_bytes` | `batch.max_size` |
+  | `contracts.registry` | `contracts.registries` |
+  | `encryption_key`, `previous_encryption_keys`, `encryption_allow_plaintext` | `encryption.key`, `encryption.previous_keys`, `encryption.allow_plaintext` |
+  | `leader_election` | `cluster.leader_election` |
+  | `shared_storage.status_interval`, `settle_time`, `show_gone` | the same keys in `cluster` |
+  | `shared_storage.command_poll`, `disable_commands: true` | `cluster.commands.poll_interval`, `cluster.commands.enabled: false` |
+  | `shared_storage.settings_editors`, `traffic_editors`, `preflight_timeout`, `disable_settings: true` | `cluster.settings.editors`, `traffic_editors`, `preflight_timeout`, `enabled: false` |
+
+- In the config of the MCP server, `metrics.disabled: true` is now
+  `metrics.enabled: false`.
+- A config from an OpAMP server sets the metric groups in
+  `telemetry.metrics.groups`. The section `self_metrics` is gone.
+- Distributed setup with one S3 policy for each role: let the ingestors and
+  the analyzers read `resets/v1/<tenant>/history.json`
+  ([docs/cluster.md](docs/cluster.md#remove-the-stats-history)).
+- Import the Grafana dashboards again. In `job` and `instance`, **All** now
+  means all processes of the role of the dashboard
+  ([docs/dashboards.md](docs/dashboards.md)).
+
+### New
+
+- **Items** and **Requests** use the full width of the page. The detail opens
+  next to the list only when you select a row, and has a **✕** button
+  ([docs/ui-and-api.md](docs/ui-and-api.md)).
+- The UI is tidier on desktop and phone: smaller transform steps, shorter
+  forms, a thousands separator in counts and short durations (`2m`).
+- Main can remove the stats history of all ingestors and analyzers, with
+  `DELETE /api/v1/stats/history` or the MCP tool `delete_stats_history`.
+- `GET /api/v1/sampling` on Main shows the sampling counters of all
+  ingestors, added up.
+- The dashboards show the role and the version of each process, and the
+  rejected requests and the PII findings by signal. **Destination health** is
+  a timeline with the names of the states.
+- `make perf` measures a standalone process and a cluster under load
+  ([docs/performance.md](docs/performance.md#load-measurements)).
+
+### Fixed
+
+- **Prometheus remote write works with a real Prometheus server.** 0.3.0
+  refuses each request that has the header `Content-Encoding: snappy` with
+  400 ([docs/protocol-bridges.md](docs/protocol-bridges.md)).
+- The inspection no longer makes the forwarding of large requests slower, and
+  the search for sensitive data is about 5 times faster.
+- The inspection queue has a limit of 64 MiB too. Before, thousands of large
+  requests could use all the memory. Requests over the limit are forwarded
+  and count as **Not inspected** ([docs/health.md](docs/health.md)).
+- A settings change or a reload that does not change the sampling no longer
+  sets the sampling counters to zero, and no longer decides the waiting traces
+  too early.
+- The **Simulation** stage also reads the headers, the backend answers and the
+  receive time of items that come from the storage.
+- The Composer, a replay and a compare put items with equal resources and
+  scopes in one group and keep their order.
+- The answer to a stop of a load or a replay tells `stopped`, not `running`.
+- The removal of the stats history also removes the counts of the last minute.
+- An open request stays open when newer requests push it out of the list.
+- The **Version** tile on the Health page shows a short commit, and the full
+  commit on hover.
+- The error for a wrong key in the config file shows the line and the key.
+- Dashboards: with **All** selected, a dashboard no longer shows the processes
+  of other roles or the Go metrics of other programs. Wrong units, axes and
+  colors are corrected, and all panels use the **Destination** variable.
+- `process_cpu_seconds_total` is now the CPU time of the process (Linux and
+  macOS). Before, it changed only when the garbage collector ran.
+
+Distributed setup:
+
+- The duplicate detector also finds copies in different partitions or
+  analyzers, and copies before and after a restart or a takeover
+  ([docs/analyzer.md](docs/analyzer.md#duplicate-window)).
+- The cardinality pages of Main count each metric series and attribute value
+  one time ([docs/cluster.md](docs/cluster.md#findings-on-main)).
+- Main shows the answer of the destination for all items after a takeover of
+  a partition. Items of a request that the ingestor refused show `error`, and
+  no longer stay `pending`
+  ([docs/ingest.md](docs/ingest.md#delivery-results)).
+- On Main, a failed action gives the same status code and error text as the
+  standalone role. The ingestor is in the new field `ingestor`.
+- On Main, a load or a replay shows in the list immediately after its start
+  and its stop.
+- On Main, a backend compare can take 2 minutes and does not stop the other
+  commands of that ingestor. Items that are too large for the command count as
+  skipped.
+- Main shows the destination histograms of all ingestors when the self-metric
+  group `destination_histograms` is on.
+- On Main, the duplicate ratio of one analyzer has data in the dashboard.
+- The Collector config that Main makes has the note about the captures.
+
 ## chart 0.3.0
 
 ### What changed for you
