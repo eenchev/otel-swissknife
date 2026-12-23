@@ -124,6 +124,9 @@ message RawPayload {
   // http_body_decoded, grpc_message, arrow_batch, kafka_value or
   // udp_datagram (docs/ingest.md, "Preservation boundaries").
   string boundary = 5;
+  // True when the source sent OTLP protobuf: payload is empty, and its bytes
+  // are the ones of otlp_payload.
+  bool is_otlp_payload = 6;
 }
 
 message Header {

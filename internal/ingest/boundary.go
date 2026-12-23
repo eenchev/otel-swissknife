@@ -113,19 +113,22 @@ type Payloads interface {
 
 // Encode marshals the event within maxBytes. When it is too large, the
 // raw payload and then the canonical payload go to the payload store, and
-// the event keeps a reference. Without a store, or when even the
-// references do not fit, ErrTooLarge: the request is refused, never
-// dropped in silence.
+// the event keeps a reference. When both are the same bytes, they are one
+// payload. Without a store, or when even the references do not fit,
+// ErrTooLarge: the request is refused, never dropped in silence.
 func Encode(ev *Event, maxBytes int, store Payloads, storeType string) ([]byte, error) {
-	val := ev.Marshal()
-	if len(val) <= maxBytes {
-		return val, nil
+	var val []byte
+	if len(ev.Canonical) <= maxBytes { // else its copy is for nothing
+		if val = ev.Marshal(); len(val) <= maxBytes {
+			return val, nil
+		}
 	}
 	if store == nil {
 		Stats.TooLarge.Add(1)
-		return nil, fmt.Errorf("%w: %d bytes, the limit is %d and there is no payload store", ErrTooLarge, len(val), maxBytes)
+		return nil, fmt.Errorf("%w: the limit is %d bytes and there is no payload store", ErrTooLarge, maxBytes)
 	}
-	if ev.Raw != nil && len(ev.Raw.Data) > 0 {
+	same := ev.rawIsCanonical()
+	if ev.Raw != nil && len(ev.Raw.Data) > 0 && !same {
 		ref, err := offload(store, storeType, ev, "raw", ev.Raw.Data)
 		if err != nil {
 			return nil, err
@@ -140,6 +143,9 @@ func Encode(ev *Event, maxBytes int, store Payloads, storeType string) ([]byte, 
 		return nil, err
 	}
 	ev.CanonicalRef, ev.Canonical = ref, nil
+	if same {
+		ev.RawRef, ev.Raw.Data = ref, nil
+	}
 	if val = ev.Marshal(); len(val) > maxBytes {
 		Stats.TooLarge.Add(1)
 		return nil, fmt.Errorf("%w: %d bytes without its payloads, the limit is %d", ErrTooLarge, len(val), maxBytes)

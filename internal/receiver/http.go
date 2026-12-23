@@ -1,8 +1,10 @@
 package receiver
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net/http"
 	"strconv"
@@ -136,7 +138,11 @@ func readBody(
 	w http.ResponseWriter, req *http.Request, enc string, maxBytes int64,
 ) (data []byte, status int, err error) {
 	body := http.MaxBytesReader(w, req.Body, maxBytes)
-	data, err = compression.Decode(enc, body, maxBytes)
+	if enc == "" || enc == "identity" {
+		data, err = readSized(body, req.ContentLength, maxBytes)
+	} else {
+		data, err = compression.Decode(enc, body, maxBytes)
+	}
 	if errors.Is(err, compression.ErrUnsupported) {
 		return nil, http.StatusUnsupportedMediaType, err
 	}
@@ -151,6 +157,17 @@ func readBody(
 		return nil, http.StatusRequestEntityTooLarge, err
 	}
 	return nil, http.StatusBadRequest, err
+}
+
+// maxRoom is the most memory that a request gets before its bytes come.
+const maxRoom = 4 << 20
+
+// readSized reads r, at most limit+1 bytes. With size, the length that the
+// client told (-1: none), a large body is not copied while it grows.
+func readSized(r io.Reader, size, limit int64) ([]byte, error) {
+	buf := bytes.NewBuffer(make([]byte, 0, min(max(size, 0), limit, maxRoom)+bytes.MinRead))
+	_, err := buf.ReadFrom(io.LimitReader(r, limit+1))
+	return buf.Bytes(), err
 }
 
 // writeOutcome answers the client with the primary backend's outcome

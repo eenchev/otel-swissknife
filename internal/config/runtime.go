@@ -97,7 +97,7 @@ func (in *Ingest) defaults() {
 	orDefault(&in.ResultsInterval, Duration(time.Second))
 	orDefault(&in.Segment.MaxSize, ByteSize(8<<20))
 	orDefault(&in.Segment.MaxEvents, 10000)
-	orDefault(&in.Segment.MaxAge, Duration(200*time.Millisecond))
+	orDefault(&in.Segment.MaxAge, Duration(50*time.Millisecond))
 }
 
 // Analyzer configures how an analyzer processes the shared archive. Only

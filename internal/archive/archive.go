@@ -206,14 +206,14 @@ func telemetry(signals map[string]int) int {
 // segMagic starts each segment.
 const segMagic = "OSKSEG1\n"
 
-// encodeSegment is the segment (before compression) of the encoded events: the magic, then
-// each event with its length.
-func encodeSegment(events [][]byte) []byte {
+// encodeSegment appends the segment (before compression) of the encoded
+// events to b: the magic, then each event with its length.
+func encodeSegment(b []byte, events [][]byte) []byte {
 	n := len(segMagic)
 	for _, e := range events {
 		n += binary.MaxVarintLen64 + len(e)
 	}
-	b := make([]byte, 0, n)
+	b = slices.Grow(b, n)
 	b = append(b, segMagic...)
 	for _, e := range events {
 		b = binary.AppendUvarint(b, uint64(len(e)))

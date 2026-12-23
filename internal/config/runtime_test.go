@@ -106,7 +106,7 @@ func TestRoleDefaults(t *testing.T) {
 	}
 	in := c.Ingest
 	if c.Receivers.GRPC.Listen == "" || c.UI.Listen != "" || !in.RawOn() || in.Timeout.D() != 10*time.Second ||
-		in.MaxEventSize != 4<<20 || in.Segment.MaxAge.D() != 200*time.Millisecond ||
+		in.MaxEventSize != 4<<20 || in.Segment.MaxAge.D() != 50*time.Millisecond ||
 		c.Telemetry.Metrics.Prometheus.Listen != DefaultPrometheusListen || !c.Headless() {
 		t.Errorf("ingestor defaults %+v %+v", in, c.Receivers.GRPC)
 	}

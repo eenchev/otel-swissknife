@@ -11,11 +11,11 @@ flowchart LR
   B["Zipkin, Jaeger, Prometheus remote write"] --> A
   A["Adapter: one IngressEvent"] --> BD["Ingestion boundary"]
   BD -->|"append, wait for the commit"| AV[("Ingress archive<br/>shared storage: S3 or folder")]
-  BD -->|"after the commit"| P["Pipeline of the ingestor<br/>forward, inspect"]
+  BD -->|"after the commit"| P["Pipeline of the ingestor<br/>forward, count"]
   AV --> AN["Analyzer<br/>capture, inspect, no forward"]
 ```
 
-- The **ingestor** receives, writes the event and does the production forwarding. The commit is necessary for a successful answer, but it does not replace the answer of the primary destination. After the commit, the ingestor forwards as before. In the `primary` response mode, the client gets the answer of the primary destination. If the commit works but the primary destination fails, the client gets the error of the destination. A retry of the client then makes a second event with a new id.
+- The **ingestor** receives, writes the event and does the production forwarding. The commit is necessary for a successful answer, but it does not replace the answer of the primary destination. After the commit, the ingestor forwards as before. In the `primary` response mode, the client gets the answer of the primary destination. If the commit works but the primary destination fails, the client gets the error of the destination. A retry of the client then makes a second event with a new id. The ingestor counts the items, the series and the services of a request. It does not look for problems and does not capture: the analyzers do this work one time.
 - The **analyzer** takes data only from the archive. It has no receivers, thus no data can go around the boundary. It never forwards. The analyzer processing is in [shared storage](shared-storage.md).
 
 ## Configuration
@@ -35,17 +35,18 @@ ingest:                         # only for the ingestor role
   max_pending: 64MiB            # backpressure limit
   raw: true                     # keep the original payloads
   results_interval: 1s          # the time between two writes of the delivery results
-  segment: { max_size: 8MiB, max_events: 10000, max_age: 200ms }
+  segment: { max_size: 8MiB, max_events: 10000, max_age: 50ms }   # max_age: see "Latency and cost"
 ```
 
 The `s3` settings are the same as for the [capture store](storage.md). The examples are in [examples/distributed](../examples/distributed/ingestor.yaml).
 
 ## Durable acknowledgement
 
-The ingestor puts the events in open segments, one for each archive partition. A segment is sealed at `segment.max_size`, `segment.max_events` or `segment.max_age`, whichever is first. The writer uploads the segment, then writes its manifest. The manifest is the commit marker. The ingestor answers a client only after the manifest of the segment of its event is written. The archive contract is in [shared storage](shared-storage.md).
+The ingestor puts the events in open segments, one for each archive partition. A segment is sealed at `segment.max_size` or `segment.max_events`, or when `segment.max_age` passed since the segment before it was sealed. Thus the first request after a quiet time does not wait, and the requests that come during a commit share the next segment. The writer uploads the segment, then writes its manifest. The manifest is the commit marker. The ingestor answers a client only after the manifest of the segment of its event is written. The archive contract is in [shared storage](shared-storage.md).
 
 - Many requests share one segment write (group commit), thus the latency of the storage adds up one time for each segment, not for each request.
 - The Kafka source and the Jaeger agent UDP receiver also wait for many commits at the same time (up to 1000), thus their records and datagrams share the segments too.
+- `segment.max_age` sets the balance between latency and cost. A smaller value gives a faster answer and more storage writes. See [Latency and cost](performance.md#latency-and-cost).
 - When the storage fails, the writer tries again with a wait that increases to 5 s. A client that waits more than `ingest.timeout` gets a retryable error. The event can still be committed later: a retry of the client then makes a duplicate.
 - When more than `max_pending` bytes wait, a new request gets a retryable error at once (backpressure). No queue grows without a limit.
 
@@ -98,7 +99,7 @@ The event is protobuf. The schema is [api/ingress/v1/event.proto](../api/ingress
 | `raw_ref`, `otlp_payload_ref` | References to payload objects, for large events |
 | `deliveries` | The [delivery results](#delivery-results) of earlier events of the partition. An event with this field has no telemetry |
 
-The raw payload and the canonical data are separate fields. The forwarding payload of the proxy does not change.
+The raw payload and the canonical data are separate fields. When the source sent OTLP protobuf, they are the same bytes. Then the event has them one time, in `otlp_payload`, and `raw_payload.is_otlp_payload` is true. The forwarding payload of the proxy does not change.
 
 | Source | `protocol` | `transport` | `encoding` |
 |---|---|---|---|
@@ -143,7 +144,7 @@ The Arrow receiver makes one event for each batch, at the batch boundary that th
 The analyzer captures the items, but only the ingestor knows what the destinations answered. Thus the ingestor writes the delivery results to the archive too, and the items on Main show them as in the standalone role:
 
 1. When the last destination of a request answered (or its retries ended), the ingestor makes one result: the event id, the items that were forwarded, and for each destination the state, code, error, attempts, latency and batch.
-2. At each `ingest.results_interval` (default 1s), it writes all results of an archive partition as one event, in the partition of their requests. Thus a result always comes after its request. On a busy ingestor, the results go in the segments of the requests and add almost no storage calls.
+2. At each `ingest.results_interval` (default 1s), it writes all results of an archive partition as one event, in the partition of their requests. Thus a result always comes after its request. A result does not make a segment at once: it waits up to 500 ms for a segment with requests. Thus the results add almost no storage calls on a busy ingestor.
 3. The analyzer puts the result on the captured items. When the items are in the capture store already, it saves the result as one more line in the capture segments. It ignores the results of events that no capture kept.
 4. When an other analyzer took the partition over, the new analyzer saves the result for the items of the old one. Main joins them by the event id. When the two analyzers saved the items, Main shows one copy, with the answer of the copy that has it.
 
@@ -165,7 +166,7 @@ The status of an item on Main:
 
 `max_event_size` (default 4 MiB) is the largest event in a segment. When an event is larger:
 
-1. The ingestor writes the raw payload to a payload object of its own stream (`payloads/<ingestor>.<boot>/`). The event keeps `raw_ref` (store, key, size, sha256). If the event is still too large, the canonical payload goes to a payload object too (`otlp_payload_ref`).
+1. The ingestor writes the raw payload to a payload object of its own stream (`payloads/<ingestor>.<boot>/`). The event keeps `raw_ref` (store, key, size, sha256). If the event is still too large, the canonical payload goes to a payload object too (`otlp_payload_ref`). When both are the same bytes, there is one payload object, and both references point to it.
 2. The ingestor writes the payloads before the event. An event never points to a payload that is not stored.
 3. When the event is too large without its payloads, the request is refused (see above). The proxy never drops an event in silence.
 
@@ -207,6 +208,7 @@ When analyzer B stores an item that ingestor A received, `request.source` has th
 | `otel_swissknife_ingest_failures_total` | `protocol` |
 | `otel_swissknife_ingest_archive_events_total`, `_segments_total`, `_bytes_total` (stored), `_raw_bytes_total` (before compression), `_retries_total`, `_backpressure_total`, `_failures_total` | |
 | `otel_swissknife_ingest_archive_pending_bytes` | |
+| `otel_swissknife_ingest_archive_stage_duration_seconds` | `stage`: `fill` (the open segment waits for more events), `encode` (compression), `upload`, `order` (waits for the segment before it), `manifest` |
 | `otel_swissknife_ingest_delivery_results_total` | `result` (`written`, `dropped`) |
 | `otel_swissknife_ingest_too_large_total`, `_offloaded_payloads_total`, `_source_commits_total`, `_wait_seconds_total` | |
 

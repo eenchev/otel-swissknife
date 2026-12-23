@@ -29,6 +29,7 @@ The `bench` job of CI runs the same command on each pull request. The job fails 
 | `internal/e2e` `BenchmarkHandle` | The hot path of one request with 100 spans |
 | `internal/capture` `BenchmarkOffer` | The capture side of the hot path: one span offered to the live tail and three captures, from 4 goroutines |
 | `internal/archive` `BenchmarkAppend` | The durable append of events to the shared archive, with file storage |
+| `internal/archive` `BenchmarkCommit` | The same on a store that takes 30 ms for each call, for events of 1 KiB, 100 KiB and 2.5 MiB and 1, 4 and 16 partitions |
 | `internal/findstore` `BenchmarkCommit` | One commit of the findings of a partition at its full share of the caps |
 | `internal/capture` `BenchmarkFind` | The item list of a capture of 50,000 spans: the newest page, a text search, errors only |
 
@@ -37,6 +38,7 @@ To compare two versions of the shared storage, run these commands on the same ma
 ```sh
 go test -run '^$' -bench BenchmarkCommit -benchtime 10x -count 5 -benchmem ./internal/findstore
 go test -run '^$' -bench BenchmarkAppend -benchtime 50x -count 5 -benchmem ./internal/archive
+go test -run '^$' -bench BenchmarkCommit -benchtime 2s -benchmem ./internal/archive
 go test -run '^$' -bench BenchmarkHandle -benchtime 2000x -count 5 -benchmem ./internal/e2e
 ```
 
@@ -46,31 +48,99 @@ A web test renders an item list of 5,000 items. It checks that fewer than 100 ro
 
 ## Load measurements
 
-`make perf` builds the program and measures real processes in the two setups: one standalone process, and a cluster with Main, two ingestors, two analyzers and 8 partitions. The storage of the cluster is S3 in the memory of the test, and each call takes 10 to 20 ms, as with a real S3. A capture keeps the last 100,000 spans, and a user reads the API at the same time. The test prints the rates, the latency, the CPU, memory and garbage collection of each process, the storage calls, the lag and the API times.
+`make perf` builds the program and measures real processes in the two setups: one standalone process, and a cluster with Main, two ingestors, two analyzers and 8 partitions. The storage of the cluster is S3 in the memory of the test, and each call takes 10 to 20 ms, as with a real S3. A capture keeps the last 100,000 spans, and a user reads the API at the same time. The test prints the rates, the latency, the CPU, memory and garbage collection of each process, the segments and the time of each stage of their write, the storage calls, the data that waits, the lag and the API times.
 
 ```sh
 make perf                                         # 30 s for each workload
 make perf PERF_TIME=10m PERF_ONLY="bulk, 40/s"    # one long run
+make perf PERF_SPLIT=1                            # one CPU each for clients, storage, ingestors and the rest
+make perf PERF_BIN=/tmp/otel-swissknife-0.4.0     # measure another version
 ```
 
-These are the results of one computer with 4 CPU cores (2026-12-23, 25 s for each workload). The clients, the storage and all processes use the same 4 cores. Use the numbers to compare versions and workloads. They do not tell the capacity of a production cluster.
+With `PERF_SPLIT=1` (Linux, 4 CPU cores), the clients, the storage and the ingestors do not take CPU time from each other.
+
+These are the results of one computer with 4 CPU cores (2026-12-23, 15 s for each workload). The clients, the storage and all processes use the same 4 cores. Use the numbers to compare versions and workloads. They do not tell the capacity of a production cluster.
 
 | Workload | Setup | Requests/s | Spans/s | MiB/s | Answer p50 / p95 / p99 | Peak memory |
 |---|---|---|---|---|---|---|
-| 5 spans, 200 requests/s | Standalone | 195 | 974 | 0.2 | 0.5 / 0.6 / 0.8 ms | 228 MiB |
-| | Cluster | 193 | 965 | 0.2 | 186 / 321 / 334 ms | Main 115, ingestor 86, analyzer 137 MiB |
-| 5 spans, 128 clients | Standalone | 20,005 | 100,023 | 21.8 | 5.3 / 15 / 22 ms | 894 MiB |
-| | Cluster | 514 | 2,570 | 0.6 | 250 / 265 / 329 ms | Main 279, ingestor 90, analyzer 248 MiB |
-| 500 spans, 40 requests/s | Standalone | 39 | 19,373 | 4.1 | 2.1 / 3.2 / 5.0 ms | 945 MiB |
-| | Cluster | 39 | 19,284 | 4.1 | 191 / 323 / 332 ms | Main 937, ingestor 97, analyzer 678 MiB |
-| 500 spans, 32 clients | Standalone | 1,800 | 900,088 | 190 | 12 / 51 / 94 ms | 1,541 MiB |
-| | Cluster | 104 | 52,185 | 11 | 331 / 358 / 371 ms | Main 919, ingestor 152, analyzer 946 MiB |
-| 5,000 spans (2.5 MiB), 8 clients | Standalone | 152 | 761,314 | 382 | 45 / 116 / 156 ms | 1,363 MiB |
-| | Cluster | 23 | 114,975 | 58 | 364 / 437 / 466 ms | Main 1,188, ingestor 328, analyzer 962 MiB |
+| 5 spans, 200 requests/s | Standalone | 191 | 956 | 0.2 | 0.6 / 0.8 / 1.0 ms | 144 MiB |
+| | Cluster | 191 | 953 | 0.2 | 60 / 84 / 89 ms | Main 59, ingestor 49, analyzer 108 MiB |
+| 5 spans, 128 clients | Standalone | 19,027 | 95,137 | 20.8 | 5.7 / 15 / 22 ms | 819 MiB |
+| | Cluster | 2,388 | 11,942 | 2.6 | 52 / 80 / 95 ms | Main 69, ingestor 60, analyzer 484 MiB |
+| 500 spans, 40 requests/s | Standalone | 38 | 18,900 | 4.0 | 2.3 / 3.2 / 5.1 ms | 920 MiB |
+| | Cluster | 38 | 18,838 | 4.0 | 54 / 83 / 87 ms | Main 56, ingestor 55, analyzer 584 MiB |
+| 500 spans, 32 clients | Standalone | 1,606 | 802,953 | 170 | 13 / 57 / 101 ms | 1,476 MiB |
+| | Cluster | 381 | 190,282 | 40 | 83 / 116 / 130 ms | Main 459, ingestor 115, analyzer 1,052 MiB |
+| 5,000 spans (2.5 MiB), 8 clients | Standalone | 139 | 694,898 | 348 | 51 / 120 / 154 ms | 1,334 MiB |
+| | Cluster | 63 | 316,571 | 159 | 123 / 188 / 224 ms | Main 55, ingestor 267, analyzer 969 MiB |
 
 - **Standalone:** The proxy answers a client before the inspection. When the inspection cannot keep up, the proxy forwards the request without it and counts it as **Not inspected**. With 500 and 5,000 spans at full speed, this was about 3 of 4 requests. In the other workloads it was none.
-- **Cluster:** The client waits for the commit in the shared storage, which takes 190 to 360 ms here. One client connection thus sends 3 to 5 requests/s. For a higher rate, use larger batches or more connections. The ingestors dropped nothing, and the analyzers were 1 second behind at the end of each run. After the load, all events were complete in 4 to 7 seconds.
-- **Storage calls** do not grow with the rate: 40 to 50 writes and 120 to 170 reads per second in each workload.
+- **Cluster:** The client waits for the commit in the shared storage, which takes 50 to 190 ms here. For a higher rate, use larger batches or more connections. The ingestors refused and dropped nothing.
+- **Lag:** The events of the last 11 to 17 seconds were not yet complete at the end of a run. At a fixed rate, all events were complete 4 to 7 seconds after the load. At full speed with 500 and 5,000 spans, the ingestors are faster than the analyzers, and the backlog grows: it was empty 11 and 38 seconds after the load.
+- **Storage calls** do not grow with the rate: about 40 writes per second for each ingestor, and 90 to 100 writes and 140 to 260 reads per second for the cluster.
 - **Memory:** A capture of 100,000 spans is the largest part. In runs of 4 to 6 minutes with 20,000 spans/s, the memory after a garbage collection returned to the same level (about 450 MiB in the standalone process). The process used up to 1.7 GiB, because a save of the capture keeps the old spans for a short time.
 - **API:** Lists, statistics and the overview answer in 2 to 50 ms at the 95th percentile, and in 80 to 210 ms when the load uses all cores. A text search reads the full capture: with 100,000 spans it takes 0.3 to 1.7 seconds. Set a smaller `max_items`, or add a filter for the service or the name.
 - **Browser:** Chrome drew 60 frames per second without a long task (50 ms) for one minute on each page: the overview, the traces and the health page with 1,000 spans/s, and the live list with 40 spans/s. The memory of the page was 3 to 4 MiB and stayed level.
+
+## Ingestion: before and after
+
+An ingestor answers a client only after the [durable commit](ingest.md#durable-acknowledgement). This section compares version 0.4.0 with the next version. The commit protocol, the delivery guarantee and the limits of the memory are the same in both.
+
+The runs used `PERF_SPLIT=1`: one core for the clients, one for the storage, one for the two ingestors, and one for Main and the two analyzers. Each call to the storage takes 10 to 20 ms.
+
+| Workload | Version | Requests/s | Spans/s | Answer p50 / p95 / p99 | CPU of an ingestor for each span | Writes/s of an ingestor |
+|---|---|---|---|---|---|---|
+| 5 spans, 200 requests/s | 0.4.0 | 187 | 937 | 187 / 321 / 335 ms | 56 µs | 13 |
+| | Next | 190 | 952 | 59 / 83 / 88 ms | 68 µs | 39 |
+| 5 spans, 128 clients | 0.4.0 | 482 | 2,412 | 255 / 343 / 351 ms | 25 µs | 8 |
+| | Next | 2,187 | 10,933 | 54 / 93 / 102 ms | 15 µs | 40 |
+| 500 spans, 40 requests/s | 0.4.0 | 37 | 18,646 | 207 / 340 / 350 ms | 5.8 µs | 13 |
+| | Next | 38 | 18,846 | 53 / 80 / 84 ms | 4.6 µs | 38 |
+| 500 spans, 32 clients | 0.4.0 | 92 | 46,091 | 351 / 377 / 385 ms | 4.4 µs | 8 |
+| | Next | 387 | 193,490 | 80 / 114 / 124 ms | 1.9 µs | 38 |
+| 5,000 spans, 8 clients | 0.4.0 | 15 | 75,975 | 511 / 728 / 761 ms | 6.2 µs | 18 |
+| | Next | 42 | 210,074 | 187 / 275 / 325 ms | 2.3 µs | 28 |
+
+The peak memory of an ingestor did not grow in any workload (73 MiB for small requests, 119 MiB for 500 spans, 266 MiB for 5,000 spans). At most 20 MiB waited for a commit, in both versions. With shared cores, the results are similar: 507 to 2,388, 98 to 381 and 22 to 63 requests/s in the three workloads at full speed. The standalone mode is the same: in five pairs of runs with 5 spans, the mean was 17,400 requests/s before and 17,200 after, and one run differs from the next by up to 20%.
+
+### Where the time went
+
+The metric `otel_swissknife_ingest_archive_stage_duration_seconds` measures each stage of a segment write. Mean times in milliseconds, with shared cores:
+
+| Workload | Version | Open segment | Compression | Data upload | Manifest |
+|---|---|---|---|---|---|
+| 5 spans, 200 requests/s | 0.4.0 | 297 | 0.3 | 17 | 16 |
+| | Next | 46 | 0.2 | 17 | 17 |
+| 500 spans, 32 clients | 0.4.0 | 285 | 6 | 19 | 18 |
+| | Next | 30 | 3 | 19 | 18 |
+| 5,000 spans, 8 clients | 0.4.0 | 245 | 16 | 19 | 18 |
+| | Next | 25 | 14 | 20 | 19 |
+
+What changed:
+
+- **Sealing.** 0.4.0 waited until a segment was 200 to 300 ms old, also when no other request came. Now the time counts from the last seal, thus a request after a quiet time does not wait. The default is 50 ms.
+- **Partitions.** Full segments all went to one partition, whose commits are in order. Now each full segment moves to the next partition, and the partitions compress and commit at the same time. In `BenchmarkCommit` with events of 100 KiB, 4 partitions wrote 1,037 MB/s instead of 118 MB/s.
+- **One payload.** An event with OTLP protobuf had its payload two times. Now it has it one time.
+- **One inspection.** The ingestor looked for problems in each request, and the analyzers did it again. Now only the analyzers do it.
+- **Fewer copies.** The body of a request and an event get memory of the correct size at the start, and segments use their buffers again.
+
+### Latency and cost
+
+`ingest.segment.max_age` is the time between two segments of an ingestor. Each segment is two writes, and a bucket bills each write. The number of writes grows with the ingestors, not with the requests. An ingestor without requests writes no segments.
+
+| `max_age` | Answer p50 / p95 / p99, 200 requests/s | Requests/s, 128 clients | Writes/s of an ingestor |
+|---|---|---|---|
+| 0.4.0, `200ms` | 187 / 321 / 335 ms | 482 | 13 |
+| `200ms` | 135 / 225 / 235 ms | 1,090 | 20 |
+| `100ms` | 85 / 130 / 137 ms | 1,434 | 24 |
+| `50ms` (default) | 60 / 84 / 89 ms | 2,068 | 39 |
+| `25ms` | 47 / 62 / 67 ms | 2,266 | 75 |
+
+For example, at 0.005 USD for 1,000 writes, one busy ingestor costs about 500 USD each month at `50ms`, 310 USD at `100ms` and 170 USD in version 0.4.0. When the storage is slow, the segments grow and the writes decrease ([store latency](shared-storage.md#store-latency)).
+
+### What limits it now
+
+- **The analyzers.** Ingestion is now faster than the processing. With one core for Main and two analyzers, they processed about 30,000 spans/s, and the ingestors took 190,000. The backlog is safe in the storage, but it must be empty before the end of `retention.max_age`. About 70% of the CPU of an analyzer saves the captures as JSON. Watch the backlog on the Cluster page, and add analyzers.
+- **The storage latency.** A commit is two calls, one after the other: the data, then the manifest. With 15 ms for each call, no answer is faster than about 30 ms. This order is the durability guarantee.
+- **The CPU of the ingestor.** With batches of 500 spans, it uses about 2 µs for each span. Most of it decodes the protobuf data.
+- **The partitions.** A partition commits its segments in order. In `BenchmarkCommit` with 30 ms for each call, 1 partition gives about 250 MB/s, 4 give 1,000 MB/s, and 16 give 1,100 to 1,300 MB/s, where the 4 cores are the limit. These are bytes before compression. The rate of an ingestor thus grows with the partitions until the CPU is full.

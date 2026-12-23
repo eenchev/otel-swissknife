@@ -64,12 +64,12 @@ All keys of a tenant are under `ingress/v1/<tenant>/`. A stream is the events of
 
 The archive has a fixed partition count (default 8, at most 1024). The partition of an event comes from its key: all batches of one OTel Arrow stream, and all records of one source Kafka partition, go to one partition, in order. A partition is the unit of an analyzer lease.
 
-Other events have no key and can go to any partition. The writer puts them all in one open segment. When it seals that segment, it moves to the next partition whose commits do not wait. Thus the load spreads over all partitions, segment by segment, and an ingestor writes few large segments, not a small one for each partition. The first partition comes from the instance id and the boot id, thus the ingestors do not all start at the same one.
+Other events have no key and can go to any partition. The writer puts them all in one open segment. When it seals that segment, for its age or because it is full, it moves to the next partition whose commits do not wait. When all wait, it takes the one with the fewest. Thus the load spreads over all partitions, segment by segment, and an ingestor writes few large segments, not a small one for each partition. The first partition comes from the instance id and the boot id, thus the ingestors do not all start at the same one.
 
 ### Write and commit
 
 1. The writer adds the event to the open segment of its partition. An event over `MaxEventBytes` keeps a reference: its payloads go to the payload store first (see [event size](ingest.md#event-size)).
-2. The writer seals the segment when it has `MaxSegmentBytes` (default 8 MiB) or `MaxSegmentEvents` (default 10000), or when its first event is `MaxSegmentAge` (default 200 ms) old.
+2. The writer seals the segment when it has `MaxSegmentBytes` (default 8 MiB) or `MaxSegmentEvents` (default 10000), or when `MaxSegmentAge` (default 50 ms) passed since it sealed the segment before. Thus an event that comes after a quiet time is sealed at once, and a busy writer makes at most one segment in each `MaxSegmentAge`. The segments of the partitions with a key share this rate: with 2, 3, or 4 and more of them open, each one waits 2, 3 or 4 times as long. A segment that has only [delivery results](ingest.md#delivery-results) waits up to 500 ms for a segment with events.
 3. The writer compresses the segment with zstd (see [Compression](#compression)) and uploads the segment data with `Create`. The store checks the data (Content-MD5, or fsync). The writer compares the stored size.
 4. The writer writes the manifest with `Create`. The manifest has the stored size, the size before compression, the sha256, the event count, the signals and the receive times of the segment. **The segment is committed now.**
 5. `Append` returns. Only now can the receiver acknowledge the request.
@@ -83,7 +83,7 @@ The manifests of one stream are gap free and in order. The writer does not write
 S3 can be slow for some time. The writer has these protections:
 
 - **Parallel uploads.** The writer uploads the data of more than one segment of a partition at the same time. It writes only the manifests in order. Thus the latency of a manifest write and the latency of the next data upload overlap.
-- **Group commit.** While two segments of a partition wait for their commit, the age limit does not seal the open segment. The segment grows (to its size limits), and many requests share one commit. With 40 ms of latency for each store call, 300 parallel appends commit in a few segments in a fraction of a second (`TestSlowStore`).
+- **Group commit.** While two segments of a partition wait for their commit, the age limit does not seal the open segment. The segment grows (to its size limits), and many requests share one commit. When a commit ends, the writer seals the next segment at once if its time passed. With 40 ms of latency for each store call, 300 parallel appends commit in a few segments in a fraction of a second (`TestSlowStore`).
 - **Bounded waits.** Each S3 call has a timeout: 15 s, plus 1 s for each MiB of body. A slow call fails, and the writer tries it again. A call does not hang for minutes.
 - **Backpressure.** The bytes that wait for a commit are limited (`MaxPendingBytes`, default 64 MiB). Over the limit, `Append` fails at once with a retryable error (gRPC UNAVAILABLE, HTTP 503). Nothing waits in an unbounded queue.
 - **Client deadline.** `Append` waits at most until the context of the request ends. The client then gets a retryable error. The event can still commit later. The retry of the client is a duplicate with a new event id.
