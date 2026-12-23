@@ -46,11 +46,8 @@ var ErrVersion = errors.New("unsupported ingress event version")
 
 // Marshal encodes the event.
 func (e *Event) Marshal() []byte {
-	n := len(e.Canonical) + 256
-	if e.Raw != nil {
-		n += len(e.Raw.Data)
-	}
-	b := make([]byte, 0, n)
+	same := e.rawIsCanonical()
+	b := make([]byte, 0, e.room(same))
 	b = putVarint(b, fVersion, uint64(e.Version))
 	b = putString(b, fID, e.ID)
 	b = putString(b, fTenant, e.Tenant)
@@ -67,13 +64,7 @@ func (e *Event) Marshal() []byte {
 	b = putString(b, fEncoding, e.Encoding)
 	b = putString(b, fReceiver, e.Receiver)
 	if r := e.Raw; r != nil {
-		var m []byte
-		m = putBytes(m, 1, r.Data)
-		m = putString(m, 2, r.ContentType)
-		m = putString(m, 3, r.ContentEncoding)
-		m = putBool(m, 4, r.Decoded)
-		m = putString(m, 5, r.Boundary)
-		b = putMessage(b, fRaw, m)
+		b = putMessage(b, fRaw, r.marshal(same))
 	}
 	b = putBytes(b, fCanonical, e.Canonical)
 	b = putVarint(b, fItems, uint64(max(e.Items, 0)))
@@ -102,6 +93,40 @@ func (e *Event) Marshal() []byte {
 		b = putMessage(b, fDelivery, marshalDelivery(&e.Deliveries[i]))
 	}
 	return b
+}
+
+// room is the size of the encoding, or a little more: a large event must
+// not be copied to grow.
+func (e *Event) room(same bool) int {
+	n := len(e.Canonical) + 1024
+	for k, v := range e.Headers {
+		n += len(k) + len(v) + 16
+	}
+	if e.Raw != nil && !same {
+		n += len(e.Raw.Data)
+	}
+	return n
+}
+
+// marshal encodes the payload; with same, its bytes are in the canonical
+// data.
+func (r *Raw) marshal(same bool) []byte {
+	var m []byte
+	if !same {
+		m = putBytes(m, 1, r.Data)
+	}
+	m = putString(m, 2, r.ContentType)
+	m = putString(m, 3, r.ContentEncoding)
+	m = putBool(m, 4, r.Decoded)
+	m = putString(m, 5, r.Boundary)
+	return putBool(m, 6, same)
+}
+
+// rawIsCanonical tells that the source sent OTLP protobuf: the raw payload
+// and the canonical data are the same memory, and the event keeps it once.
+func (e *Event) rawIsCanonical() bool {
+	return e.Raw != nil && len(e.Raw.Data) > 0 && len(e.Raw.Data) == len(e.Canonical) &&
+		&e.Raw.Data[0] == &e.Canonical[0]
 }
 
 func (r *Ref) put(b []byte, f protowire.Number) []byte {
@@ -233,6 +258,9 @@ func Unmarshal(b []byte) (*Event, error) {
 	e := &Event{}
 	if err := fields(b, e.field); err != nil {
 		return nil, fmt.Errorf("ingress event: %w", err)
+	}
+	if e.Raw != nil && e.Raw.isOTLP {
+		e.Raw.Data, e.Raw.isOTLP = e.Canonical, false
 	}
 	if e.Version != Version {
 		return e, fmt.Errorf("%w %d (this reader: %d)", ErrVersion, e.Version, Version)
@@ -366,6 +394,8 @@ func (r *Raw) field(f field) error {
 		r.Decoded = f.v != 0
 	case 5:
 		r.Boundary = string(f.b)
+	case 6:
+		r.isOTLP = f.v != 0
 	default:
 	}
 	return nil

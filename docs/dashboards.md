@@ -58,7 +58,7 @@ The labels have a fixed set of values: no service names, attribute keys or value
 | `duplicates` | Duplicate items and the duplicate ratio, by signal |
 | `pipeline_map` | Active services, by signal |
 | `arrow` | Arrow bytes and OTLP bytes, the size ratios, the Arrow batches and the receiver streams. Needs `receivers.arrow` or a destination of type `arrow`. |
-| `ingest` | Accepted events and failures by source protocol, the commit wait, offloaded payloads, the archive segments, retries and backpressure, the pending bytes and the source offset commits. Only the `ingestor` role has these metrics. See [distributed ingestion](ingest.md). |
+| `ingest` | Accepted events and failures by source protocol, the commit wait, the time of each stage of a segment write, offloaded payloads, the archive segments, retries and backpressure, the pending bytes and the source offset commits. Only the `ingestor` role has these metrics. See [distributed ingestion](ingest.md). |
 | `analyzer` | Handled, duplicate and bad events, the processing lag of each analyzer, the leases held and lost, the processed, compacted and expired segments, and the failed steps. Only the `analyzer` role has these metrics. See [analyzer processing](analyzer.md). |
 | `cluster` | The processes by role and health, the oldest heartbeat, the partitions and the leased partitions, the pending events and bytes, the oldest pending event, the analyzers behind the capture catalog and the read errors. Only the `main` role has these metrics. See [cluster status](cluster.md#metrics). |
 | `leader_election` | The replica of Main that leads, the new leaders, the age of the lease and the failed requests for it. Needs `cluster.leader_election.enabled`. See [high availability](high-availability.md#metrics). |

@@ -85,6 +85,8 @@ type Raw struct {
 	// the grpc-encoding) before it kept Data.
 	Decoded  bool
 	Boundary string
+	// isOTLP is set while an event is decoded whose Data is its Canonical.
+	isOTLP bool
 }
 
 // Ref points to a payload that is too large for the event: an object in

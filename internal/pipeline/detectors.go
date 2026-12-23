@@ -133,6 +133,8 @@ type detecting struct {
 	card *cardinality.Session
 	scan *pii.Session
 	dup  *duplicates.Session
+	// seriesOnly leaves out all detectors but the cardinality.
+	seriesOnly bool
 }
 
 func (d *Detectors) begin(req *flow.Request) *detecting {
@@ -146,15 +148,18 @@ func (s *detecting) item(v *model.View) {
 	if s == nil {
 		return
 	}
-	s.chk.Item(v)
 	s.card.Item(v)
+	if s.seriesOnly {
+		return
+	}
+	s.chk.Item(v)
 	s.scan.Item(v)
 	s.dup.Item(v)
 	s.d.Clock.Observe(v, s.recv)
 }
 
 func (s *detecting) done() {
-	if s == nil {
+	if s == nil || s.seriesOnly {
 		return
 	}
 	s.chk.Done()

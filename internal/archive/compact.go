@@ -286,7 +286,7 @@ func (a *Archive) merge(
 	if err := errors.Join(errs...); err != nil {
 		return nil, nil, err
 	}
-	return ms, encodeSegment(slices.Concat(segs...)), nil
+	return ms, encodeSegment(nil, slices.Concat(segs...)), nil
 }
 
 // records reads the encoded events of the segment of m.

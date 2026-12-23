@@ -305,8 +305,14 @@ func (p *Pipeline) inspect(j job) {
 	rec := p.Stats.Get(j.sig).Begin(j.req.Transport, j.req.Bytes)
 	model.Scan(j.msg, rec.Item)
 	rec.Done()
+	// The analyzers find the problems and capture the items of an ingestor.
+	// It counts only the series, for the stats history.
+	ingestor := p.own != nil
 	var det *detecting
-	if !j.noDetect {
+	switch {
+	case ingestor:
+		det = &detecting{card: p.Cardinality.Begin(), seriesOnly: true}
+	case !j.noDetect:
 		det = cmp.Or(j.det, p.Detectors).begin(j.req)
 	}
 	flows := p.Map.Begin(pipemap.Request{
@@ -316,7 +322,7 @@ func (p *Pipeline) inspect(j job) {
 	fn := func(v *model.View) {
 		det.item(v)
 		flows.Item(v)
-		if !j.noCapture {
+		if !j.noCapture && !ingestor {
 			p.sink.Offer(v, j.req)
 		}
 	}

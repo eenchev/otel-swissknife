@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"math"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
+	"github.com/eenchev/otel-swissknife/internal/opstat"
 )
 
 var (
@@ -26,7 +28,8 @@ var (
 // WriterConfig sets the batching and the limits of a writer.
 type WriterConfig struct {
 	// A segment is sealed when it reaches MaxSegmentBytes or
-	// MaxSegmentEvents, or when its first event is MaxSegmentAge old.
+	// MaxSegmentEvents, or when the segment before it was sealed
+	// MaxSegmentAge ago: after a quiet time, the first event does not wait.
 	// While the queue of a partition is full, an open segment can get
 	// more than MaxSegmentEvents events, but never more bytes.
 	MaxSegmentBytes  int
@@ -43,6 +46,10 @@ type WriterConfig struct {
 	RetryMax time.Duration
 }
 
+// DefaultSegmentAge is the default of MaxSegmentAge. Each segment costs two
+// writes: a shorter age gives a faster answer and more storage calls.
+const DefaultSegmentAge = 50 * time.Millisecond
+
 func (c *WriterConfig) defaults() {
 	or := func(v *int, d int) {
 		if *v <= 0 {
@@ -55,7 +62,7 @@ func (c *WriterConfig) defaults() {
 	or(&c.MaxEventBytes, 4<<20)
 	c.MaxEventBytes = min(c.MaxEventBytes, c.MaxSegmentBytes)
 	if c.MaxSegmentAge <= 0 {
-		c.MaxSegmentAge = 200 * time.Millisecond
+		c.MaxSegmentAge = DefaultSegmentAge
 	}
 	if c.RetryMax <= 0 {
 		c.RetryMax = 5 * time.Second
@@ -72,7 +79,20 @@ type WriterStats struct {
 	Backpressure atomic.Uint64
 	Failed       atomic.Uint64
 	Pending      atomic.Int64
+	// Stages are the times that a segment spends in each part of its way
+	// (the Stage constants).
+	Stages opstat.Vec
 }
+
+// The parts of the way of a segment, in order. Their sum is the wait of
+// its first event.
+const (
+	StageFill     = "fill"     // it is open and takes events
+	StageEncode   = "encode"   // it waits for its flusher and is compressed
+	StageUpload   = "upload"   // the data goes to the store
+	StageOrder    = "order"    // it waits for the segments before it
+	StageManifest = "manifest" // the commit marker goes to the store
+)
 
 // Writer writes the events of one ingestor boot. Append returns only
 // after the segment of the event is committed: its manifest is written.
@@ -85,8 +105,10 @@ type Writer struct {
 	cfg   WriterConfig
 	parts []*wpart
 	quit  chan struct{}
-	// stop ends the ager; agerDone tells it ended.
+	// stop ends the ager; agerDone tells it ended. kick wakes it: a segment
+	// has a new due time, or a partition can take one more.
 	stop     chan struct{}
+	kick     chan struct{}
 	agerDone chan struct{}
 	wg       sync.WaitGroup
 	Stats    WriterStats
@@ -96,6 +118,10 @@ type Writer struct {
 	freeMu    sync.Mutex
 	free      int
 	freeBatch *batch
+	// freeDue is when the open segment of these events is due.
+	freeDue time.Time
+	// keyed is how many open segments have events with a key.
+	keyed atomic.Int32
 }
 
 type wpart struct {
@@ -103,6 +129,7 @@ type wpart struct {
 	mu     sync.Mutex
 	cur    *batch
 	seq    uint64
+	sealed time.Time // the last seal
 	closed bool
 	ch     chan *batch
 	// inflight counts the sealed segments that are not committed yet.
@@ -118,12 +145,17 @@ type batch struct {
 	bytes  int
 	// offloaded counts the events with payloads in the payload store.
 	offloaded int
-	opened    time.Time
-	first     time.Time
-	last      time.Time
-	sigs      map[string]int
-	done      chan struct{}
-	err       error
+	// opened is when the first event with telemetry came.
+	opened time.Time
+	sealed time.Time
+	// due is when the ager seals the segment.
+	due   time.Time
+	keyed bool // an event with a key set due
+	first time.Time
+	last  time.Time
+	sigs  map[string]int
+	done  chan struct{}
+	err   error
 }
 
 // sealedQueue is how many sealed segments of one partition can wait for
@@ -134,6 +166,16 @@ const sealedQueue = 4
 // seals while earlier ones are not committed yet.
 const pipelineDepth = 2
 
+// resultsAge is how long delivery results wait for a segment with events.
+// Nobody waits for them, and the next segments of a busy ingestor go round
+// the partitions: the results then need no segment of their own.
+const resultsAge = 500 * time.Millisecond
+
+// keyedShare is the most times that MaxSegmentAge grows for a partition with
+// a key while other such partitions have open segments too: each one makes
+// segments of its own.
+const keyedShare = 4
+
 // NewWriter starts the writer of the ingestor boot id.
 func (a *Archive) NewWriter(id Instance, cfg WriterConfig) (*Writer, error) {
 	if err := id.check("ingestor"); err != nil {
@@ -142,7 +184,7 @@ func (a *Archive) NewWriter(id Instance, cfg WriterConfig) (*Writer, error) {
 	cfg.defaults()
 	w := &Writer{
 		a: a, id: Stream{Ingestor: id.ID, Boot: id.Boot}, cfg: cfg, quit: make(chan struct{}),
-		stop: make(chan struct{}), agerDone: make(chan struct{}),
+		stop: make(chan struct{}), kick: make(chan struct{}, 1), agerDone: make(chan struct{}),
 		free: Partition([]byte(id.ID+id.Boot), a.Partitions()), // the ingestors do not go round in step
 	}
 	for p := range a.Partitions() {
@@ -232,8 +274,9 @@ func (w *Writer) place(ev *ingest.Event, val []byte) (*batch, error) {
 	}
 	w.freeMu.Lock()
 	defer w.freeMu.Unlock()
-	if !w.parts[w.free].has(w.freeBatch) {
+	if ok, sealed := w.takes(w.parts[w.free], w.freeBatch, len(val)); !ok {
 		w.nextFree()
+		w.freeDue = sealed.Add(w.cfg.MaxSegmentAge)
 	}
 	ev.Partition = w.free
 	b, err := w.add(w.parts[w.free], ev, val)
@@ -243,25 +286,37 @@ func (w *Writer) place(ev *ingest.Event, val []byte) (*batch, error) {
 	return b, err
 }
 
-// nextFree moves to the next partition whose commits keep up, or to the
-// next one when none does. The caller holds freeMu.
+// nextFree moves to the next partition whose commits keep up. When none
+// does, it moves to the one with the fewest waiting commits. The caller
+// holds freeMu.
 func (w *Writer) nextFree() {
 	n := len(w.parts)
-	next := (w.free + 1) % n
+	from, best := w.free+1, int32(math.MaxInt32)
 	for i := range n {
-		if p := (next + i) % n; w.parts[p].inflight.Load() < pipelineDepth {
-			next = p
-			break
+		p := (from + i) % n
+		if busy := max(w.parts[p].inflight.Load(), pipelineDepth-1); busy < best {
+			w.free, best = p, busy
 		}
 	}
-	w.free = next
 }
 
-// has tells if b is the open segment of wp.
-func (wp *wpart) has(b *batch) bool {
+// takes tells if b is the open segment of wp and has room for size bytes.
+// If not, it tells when b was sealed. It seals a full one: the next event goes
+// to another partition, so that the partitions compress and commit at the
+// same time.
+func (w *Writer) takes(wp *wpart, b *batch, size int) (ok bool, sealed time.Time) {
 	wp.mu.Lock()
 	defer wp.mu.Unlock()
-	return b != nil && wp.cur == b
+	if b == nil {
+		return false, time.Time{}
+	}
+	if wp.cur == b {
+		if b.bytes+size <= w.cfg.MaxSegmentBytes {
+			return true, time.Time{}
+		}
+		w.seal(wp) // when the queue is full, the ager seals it
+	}
+	return false, b.sealed
 }
 
 // add puts the event in the open segment of wp.
@@ -272,7 +327,7 @@ func (w *Writer) add(wp *wpart, ev *ingest.Event, val []byte) (*batch, error) {
 		return nil, ErrClosed
 	}
 	full := wp.cur != nil && (wp.cur.bytes+len(val) > w.cfg.MaxSegmentBytes)
-	if full && !wp.seal() {
+	if full && !w.seal(wp) {
 		w.Stats.Backpressure.Add(1)
 		return nil, fmt.Errorf("%w: %w", ingest.ErrUnavailable, ErrBackpressure)
 	}
@@ -281,15 +336,19 @@ func (w *Writer) add(wp *wpart, ev *ingest.Event, val []byte) (*batch, error) {
 		return nil, fmt.Errorf("%w: %w", ingest.ErrUnavailable, ErrBackpressure)
 	}
 	if wp.cur == nil {
-		wp.cur = &batch{opened: time.Now(), sigs: map[string]int{}, done: make(chan struct{})}
+		wp.cur = &batch{sigs: map[string]int{}, done: make(chan struct{})}
 	}
 	b := wp.cur
+	w.plan(wp, ev)
 	b.events = append(b.events, val)
 	b.bytes += len(val)
 	if ev.RawRef != nil || ev.CanonicalRef != nil {
 		b.offloaded++
 	}
 	if len(ev.Deliveries) == 0 {
+		if len(b.sigs) == 0 {
+			b.opened = time.Now()
+		}
 		b.sigs[string(ev.Signal)]++
 	}
 	if b.first.IsZero() || ev.Received.Before(b.first) {
@@ -300,53 +359,103 @@ func (w *Writer) add(wp *wpart, ev *ingest.Event, val []byte) (*batch, error) {
 	}
 	w.Stats.Pending.Add(int64(len(val)))
 	if len(b.events) >= w.cfg.MaxSegmentEvents || b.bytes >= w.cfg.MaxSegmentBytes {
-		wp.seal() // when the queue is full, the next event or the ager seals it
+		w.seal(wp) // when the queue is full, the next event or the ager seals it
 	}
 	return b, nil
 }
 
+// plan sets when the open segment of wp is due, now that it gets ev: the
+// earliest time of its events. The caller holds wp.mu.
+func (w *Writer) plan(wp *wpart, ev *ingest.Event) {
+	b := wp.cur
+	var due time.Time
+	switch {
+	case len(ev.Deliveries) > 0:
+		due = time.Now().Add(resultsAge)
+	case ingest.Key(ev) != nil:
+		if !b.keyed {
+			b.keyed = true
+			w.keyed.Add(1)
+		}
+		due = wp.sealed.Add(w.cfg.MaxSegmentAge * time.Duration(min(w.keyed.Load(), keyedShare)))
+	default:
+		due = w.freeDue // place holds freeMu
+	}
+	if len(b.events) == 0 || due.Before(b.due) {
+		b.due = due
+		w.wake()
+	}
+}
+
+// wake lets the ager look at the segments again.
+func (w *Writer) wake() {
+	select {
+	case w.kick <- struct{}{}:
+	default:
+	}
+}
+
 // seal hands the open segment to the flusher; false when the queue of
 // the partition is full. The caller holds wp.mu.
-func (wp *wpart) seal() bool {
-	if wp.cur == nil {
+func (w *Writer) seal(wp *wpart) bool {
+	b := wp.cur
+	if b == nil {
 		return true
 	}
-	b := wp.cur
-	b.seq = wp.seq + 1 // before the send: the flusher reads it
+	b.seq, b.sealed = wp.seq+1, time.Now() // before the send: the flusher reads them
 	select {
 	case wp.ch <- b:
-		wp.seq++
-		wp.cur = nil
-		wp.inflight.Add(1)
+		w.sealed(wp)
 		return true
 	default:
 		return false
 	}
 }
 
-// ager seals the segments that are MaxSegmentAge old.
+// sealed notes that the flusher has the open segment. The caller holds wp.mu.
+func (w *Writer) sealed(wp *wpart) {
+	if wp.cur.keyed {
+		w.keyed.Add(-1)
+	}
+	wp.seq, wp.sealed, wp.cur = wp.cur.seq, wp.cur.sealed, nil
+	wp.inflight.Add(1)
+}
+
+// ager seals the segments that are due.
 func (w *Writer) ager() {
 	defer close(w.agerDone)
-	t := time.NewTicker(max(w.cfg.MaxSegmentAge/2, time.Millisecond))
+	t := time.NewTimer(0)
 	defer t.Stop()
 	for {
 		select {
 		case <-w.stop:
 			return
-		case now := <-t.C:
-			for _, wp := range w.parts {
-				wp.mu.Lock()
-				// Group commit: while commits are slow (store latency),
-				// the open segment grows instead of many small ones
-				// queueing up. The size limits still seal it.
-				if wp.cur != nil && !wp.closed && now.Sub(wp.cur.opened) >= w.cfg.MaxSegmentAge &&
-					wp.inflight.Load() < pipelineDepth {
-					wp.seal()
-				}
-				wp.mu.Unlock()
+		case <-w.kick:
+		case <-t.C:
+		}
+		t.Reset(w.sealDue(time.Now()))
+	}
+}
+
+// sealDue seals the segments that are due at now, and returns the time until
+// the next one. While commits are slow (store latency), it leaves the open
+// segment of the partition: that one grows, instead of many small ones that
+// queue up. The size limits still seal it, and the end of a commit wakes the
+// ager.
+func (w *Writer) sealDue(now time.Time) time.Duration {
+	next := time.Hour
+	for _, wp := range w.parts {
+		wp.mu.Lock()
+		if wp.cur != nil && !wp.closed && wp.inflight.Load() < pipelineDepth {
+			if wait := wp.cur.due.Sub(now); wait > 0 {
+				next = min(next, wait)
+			} else {
+				w.seal(wp)
 			}
 		}
+		wp.mu.Unlock()
 	}
+	return next
 }
 
 // flusher commits the sealed segments of one partition. It uploads the
@@ -361,7 +470,13 @@ func (w *Writer) flusher(wp *wpart) {
 	go func() { w.committer(wp, ups); close(done) }()
 	for b := range wp.ch {
 		u := w.newUpload(wp.p, b)
-		go func() { u.data <- w.retry(func() error { return w.a.putSegment(context.Background(), u.m, u.stored) }) }()
+		go func() {
+			start := time.Now()
+			err := w.retry(func() error { return w.a.putSegment(context.Background(), u.m, u.stored) })
+			u.uploaded = time.Now()
+			w.Stats.Stages.Observe(u.uploaded.Sub(start), StageUpload)
+			u.data <- err
+		}()
 		ups <- u
 	}
 	close(ups)
@@ -373,19 +488,30 @@ type upload struct {
 	b      *batch
 	m      Manifest
 	stored []byte
-	data   chan error // the result of the data upload
+	// data is the result of the data upload, which ended at uploaded.
+	data     chan error
+	uploaded time.Time
 }
 
+// segBuffers keeps the memory of the segments before their compression.
+var segBuffers = sync.Pool{New: func() any { return new([]byte) }}
+
 func (w *Writer) newUpload(p int, b *batch) *upload {
-	raw := encodeSegment(b.events)
-	size := int64(len(raw))
-	raw = pack(raw)
+	buf, _ := segBuffers.Get().(*[]byte)
+	*buf = encodeSegment((*buf)[:0], b.events)
+	size, raw, events := int64(len(*buf)), pack(*buf), len(b.events)
+	segBuffers.Put(buf)
+	b.events = nil // the memory is free before the slow part
 	m := Manifest{
 		Version: Version, Tenant: w.a.tenant, Partition: p, Stream: w.id, First: b.seq, Last: b.seq,
-		Segment: w.a.segKey(p, w.id, b.seq), Events: len(b.events), Bytes: int64(len(raw)), RawBytes: size,
+		Segment: w.a.segKey(p, w.id, b.seq), Events: events, Bytes: int64(len(raw)), RawBytes: size,
 		SHA256: sha(raw), Offloaded: b.offloaded,
 		Signals: b.sigs, FirstReceived: b.first.UTC(), LastReceived: b.last.UTC(),
 	}
+	if len(b.sigs) > 0 { // nobody waits for results alone
+		w.Stats.Stages.Observe(b.sealed.Sub(b.opened), StageFill)
+	}
+	w.Stats.Stages.Observe(time.Since(b.sealed), StageEncode)
 	return &upload{b: b, m: m, stored: raw, data: make(chan error, 1)}
 }
 
@@ -398,15 +524,18 @@ func (w *Writer) committer(wp *wpart, ups <-chan *upload) {
 			stopped = err
 		}
 		if stopped == nil {
+			start := time.Now()
+			w.Stats.Stages.Observe(start.Sub(u.uploaded), StageOrder)
 			stopped = w.retry(func() error {
 				u.m.Created = time.Now().UTC()
 				return w.a.createManifest(context.Background(), w.a.manKey(u.m.Partition, u.m.Stream, u.m.Last), u.m)
 			})
+			w.Stats.Stages.Observe(time.Since(start), StageManifest)
 		}
 		b := u.b
 		if stopped != nil {
 			b.err = stopped
-			w.Stats.Failed.Add(uint64(len(b.events)))
+			w.Stats.Failed.Add(uint64(u.m.Events)) //nolint:gosec // a count
 		} else {
 			wp.tail.add(u.m)
 			w.Stats.Events.Add(uint64(telemetry(b.sigs))) //nolint:gosec // a count
@@ -415,7 +544,9 @@ func (w *Writer) committer(wp *wpart, ups <-chan *upload) {
 			w.Stats.RawBytes.Add(uint64(u.m.RawBytes)) //nolint:gosec // a length
 		}
 		w.Stats.Pending.Add(-int64(b.bytes))
-		wp.inflight.Add(-1)
+		if wp.inflight.Add(-1) == pipelineDepth-1 {
+			w.wake()
+		}
 		close(b.done)
 	}
 }
@@ -508,13 +639,12 @@ func (w *Writer) closePart(ctx context.Context, wp *wpart) {
 	}
 	wp.closed = true
 	if b := wp.cur; b != nil {
-		wp.cur = nil
-		b.seq = wp.seq + 1
+		b.seq, b.sealed = wp.seq+1, time.Now()
 		select {
 		case wp.ch <- b:
-			wp.seq++
-			wp.inflight.Add(1)
+			w.sealed(wp)
 		case <-ctx.Done():
+			wp.cur = nil
 			b.err = fmt.Errorf("%w: %w", ingest.ErrUnavailable, ErrClosed)
 			w.Stats.Failed.Add(uint64(len(b.events)))
 			w.Stats.Pending.Add(-int64(b.bytes))

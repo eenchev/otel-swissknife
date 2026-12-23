@@ -265,3 +265,45 @@ func TestRefusedRequestHasAResult(t *testing.T) {
 		t.Errorf("got %+v", r)
 	}
 }
+
+// The payload of a source that sent OTLP protobuf is in the event, and in
+// the payload store, one time.
+func TestOnePayload(t *testing.T) {
+	data := bytes.Repeat([]byte("otlp"), 1000)
+	ev := func() *Event {
+		return &Event{
+			Version: Version, ID: "e", Signal: model.Traces, Received: time.Unix(1700000000, 0),
+			Raw: &Raw{Data: data, ContentType: "application/x-protobuf"}, Canonical: data,
+		}
+	}
+	b, err := Encode(ev(), 5000, nil, "")
+	if err != nil || bytes.Count(b, data) != 1 {
+		t.Fatalf("%d copies, %v", bytes.Count(b, data), err)
+	}
+	got, err := Unmarshal(b)
+	if err != nil || !got.rawIsCanonical() || !bytes.Equal(got.Canonical, data) ||
+		got.Raw.ContentType != "application/x-protobuf" {
+		t.Errorf("%v %+v", err, got)
+	}
+	if again := got.Marshal(); !bytes.Equal(again, b) {
+		t.Error("a second encoding is different")
+	}
+	// Equal bytes of two payloads are two payloads.
+	e := ev()
+	e.Raw.Data = bytes.Clone(data)
+	if b := e.Marshal(); bytes.Count(b, data) != 2 {
+		t.Errorf("%d copies of two payloads", bytes.Count(b, data))
+	}
+
+	store := memPayloads{}
+	if b, err = Encode(ev(), 1000, store, "s3"); err != nil || len(store) != 1 {
+		t.Fatalf("%d objects, %v", len(store), err)
+	}
+	got, err = Unmarshal(b)
+	if err != nil || got.RawRef == nil || got.CanonicalRef == nil || *got.RawRef != *got.CanonicalRef {
+		t.Fatalf("%v %+v", err, got)
+	}
+	if err := Resolve(got, store); err != nil || !bytes.Equal(got.Canonical, data) {
+		t.Errorf("resolve: %v", err)
+	}
+}

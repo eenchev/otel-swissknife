@@ -43,6 +43,8 @@ type fleet struct {
 	otlps      map[string]string // the OTLP receiver of each ingestor
 	ledger     ledger
 	storage    storageCalls
+	// groups are the metric groups that the headless roles turn on.
+	groups string
 }
 
 // faults are the problems of one path to the storage.
@@ -190,7 +192,7 @@ cluster:
 func (f *fleet) headless(role, id, more string) {
 	ops := freeAddr(f.t)
 	f.nodes[id] = f.run(id, "http://"+ops, f.base(role, id, "")+
-		fmt.Sprintf("telemetry: {metrics: {prometheus: {listen: %q}}}\n", ops)+more)
+		fmt.Sprintf("telemetry: {metrics: {prometheus: {listen: %q}, groups: {%s}}}\n", ops, f.groups)+more)
 }
 
 // ingestor starts an ingestor; more goes below receivers.
@@ -253,17 +255,25 @@ type partition struct {
 	Leased    bool   `json:"leased"`
 	Holder    string `json:"holder"`
 	Pending   int    `json:"pending_events"`
+	Streams   []struct {
+		Pending int       `json:"pending_events"`
+		Oldest  time.Time `json:"oldest_pending"`
+	} `json:"streams"`
+}
+
+func (f *fleet) partitionsNow() []partition {
+	var ps struct {
+		Partitions []partition `json:"partitions"`
+	}
+	f.get("/cluster/partitions", &ps)
+	return ps.Partitions
 }
 
 // holders are the count of the leased partitions of each analyzer.
 func (f *fleet) holders() map[string]int {
 	f.t.Helper()
-	var ps struct {
-		Partitions []partition `json:"partitions"`
-	}
-	f.get("/cluster/partitions", &ps)
 	out := map[string]int{}
-	for _, p := range ps.Partitions {
+	for _, p := range f.partitionsNow() {
 		if p.Leased {
 			out[p.Holder]++
 		}
@@ -509,9 +519,15 @@ func (f *fleet) metric(id, name string) float64 {
 func (f *fleet) sum(id, name string) float64 {
 	f.t.Helper()
 	_, body := f.status(f.nodes[id], "/metrics")
+	return sample(body, name, "")
+}
+
+// sample is the sum of the samples of a metric in a scrape that have label
+// (for example `op="get"`; empty: all).
+func sample(body, name, label string) float64 {
 	sum := 0.0
 	for l := range strings.Lines(body) {
-		if rest, ok := strings.CutPrefix(l, name); ok && (rest[0] == ' ' || rest[0] == '{') {
+		if rest, ok := strings.CutPrefix(l, name); ok && (rest[0] == ' ' || rest[0] == '{') && strings.Contains(l, label) {
 			fields := strings.Fields(l)
 			v, _ := strconv.ParseFloat(fields[len(fields)-1], 64)
 			sum += v

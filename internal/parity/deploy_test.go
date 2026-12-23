@@ -25,6 +25,9 @@ import (
 
 // binary builds the real program once for all tests.
 var binary = sync.OnceValues(func() (string, error) {
+	if bin := os.Getenv("OSK_PERF_BIN"); bin != "" { // measure an other version
+		return bin, nil
+	}
 	dir, err := os.MkdirTemp("", "parity")
 	if err != nil {
 		return "", err
@@ -38,8 +41,15 @@ var binary = sync.OnceValues(func() (string, error) {
 })
 
 func TestMain(m *testing.M) {
+	if job := os.Getenv(driveEnv); job != "" { // the clients of TestPerformance
+		if err := driveProcess(job); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	code := m.Run()
-	if bin, err := binary(); err == nil {
+	if bin, err := binary(); err == nil && bin != os.Getenv("OSK_PERF_BIN") {
 		_ = os.RemoveAll(filepath.Dir(bin))
 	}
 	os.Exit(code)
@@ -222,7 +232,7 @@ func (d *deployment) run(name, url, config string) *process {
 	if err := os.WriteFile(file, []byte(config), 0o600); err != nil {
 		d.t.Fatal(err)
 	}
-	p := &process{args: []string{bin, "--config", file}, log: &bytes.Buffer{}, url: url}
+	p := &process{args: append(onCPU(name), bin, "--config", file), log: &bytes.Buffer{}, url: url}
 	d.start(p)
 	d.t.Cleanup(func() {
 		p.stop()
