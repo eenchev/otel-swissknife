@@ -188,7 +188,7 @@ func TestS3(t *testing.T) {
 }
 
 func TestRun(t *testing.T) {
-	if err := run(context.Background(), []string{"-kafka-port", "0", "-s3-port", "0", "-opamp", "", "-duration", "300ms"}); err != nil {
+	if err := run(context.Background(), []string{"-kafka-port", "0", "-s3-port", "0", "-opamp", "", "-http", "", "-arrow", "", "-duration", "300ms"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := run(context.Background(), []string{"-rate", "0"}); err == nil {
@@ -197,7 +197,11 @@ func TestRun(t *testing.T) {
 	if err := run(context.Background(), []string{"-bad"}); err == nil {
 		t.Error("bad flag accepted")
 	}
-	if err := run(context.Background(), []string{"-kafka-port", "-1", "-s3-port", "-1", "-opamp", "ws://127.0.0.1:1/v1/opamp", "-duration", "100ms"}); err != nil {
+	args := []string{
+		"-kafka-port", "-1", "-s3-port", "-1", "-opamp", "ws://127.0.0.1:1/v1/opamp",
+		"-http", "http://127.0.0.1:1", "-arrow", "127.0.0.1:1", "-duration", "100ms",
+	}
+	if err := run(context.Background(), args); err != nil {
 		t.Fatal(err)
 	}
 }

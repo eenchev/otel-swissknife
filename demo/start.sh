@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Starts the proxy of one demo (docs/demo.md) and waits until it is ready.
-# Start the demo feed (cmd/demofeed) first. The processes run until you
+# Starts the demo feed (cmd/demofeed) and the proxy of one demo
+# (docs/demo.md), and waits until it is ready. The processes run until you
 # stop them; their logs and data are in OSK_DEMO_DIR.
 #
-#   demo/start.sh standalone|distributed [path of the otel-swissknife binary]
+#   demo/start.sh standalone|distributed [otel-swissknife binary] [demofeed binary]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 demo=${1:-standalone}
 bin=${2:-otel-swissknife}
+feed=${3:-demofeed}
 export OSK_DEMO_DIR=${OSK_DEMO_DIR:-$(mktemp -d)}
 
 leads() { # url name
@@ -29,20 +30,24 @@ start() { # name config
   "$bin" --config="$2" > "$OSK_DEMO_DIR/$1.log" 2>&1 &
 }
 
+feed() { # flags
+  "$feed" "$@" > "$OSK_DEMO_DIR/demofeed.log" 2>&1 &
+}
+
 publish() { # url body
   curl -fsS --retry 5 --retry-all-errors -X PUT -H 'Content-Type: application/json' -d "$2" "$1" > /dev/null
 }
 
 case "$demo" in
   standalone)
+    feed -s3-port -1
     start standalone demo/config.yaml
     ;;
   distributed)
-    # The shared storage: the S3 server of the demo feed.
-    if ! curl -fs --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:9000/otel-swissknife; then
-      echo "no S3 server on 127.0.0.1:9000: start cmd/demofeed first" >&2
-      exit 1
-    fi
+    # The feed has the S3 server of the shared storage. It sends Zipkin and
+    # Prometheus data to ingestor-1, and OTel Arrow to ingestor-2.
+    feed -http http://127.0.0.1:14321 -arrow 127.0.0.1:14332
+    ready http://127.0.0.1:9000 demofeed /otel-swissknife
     # Main makes the capture catalog.
     OSK_ID=main-1 OSK_UI_PORT=8080 start main-1 demo/distributed/main.yaml
     ready http://127.0.0.1:8080 main-1
@@ -51,7 +56,7 @@ case "$demo" in
     OSK_ID=main-2 OSK_UI_PORT=8082 start main-2 demo/distributed/main.yaml
     ready http://127.0.0.1:8082 main-2
     for n in 1 2; do
-      OSK_ID=ingestor-$n OSK_GRPC_PORT=1431$n OSK_HTTP_PORT=1432$n OSK_METRICS_PORT=1946$n \
+      OSK_ID=ingestor-$n OSK_GRPC_PORT=1431$n OSK_HTTP_PORT=1432$n OSK_ARROW_PORT=1433$n OSK_METRICS_PORT=1946$n \
         start "ingestor-$n" demo/distributed/ingestor.yaml
       OSK_ID=analyzer-$n OSK_METRICS_PORT=1947$n start "analyzer-$n" demo/distributed/analyzer.yaml
     done

@@ -26,6 +26,8 @@ storage:
 receivers:
   grpc: { listen: "127.0.0.1:${OSK_GRPC_PORT}" }
   http: { listen: "127.0.0.1:${OSK_HTTP_PORT}" }
+  # demofeed sends OTel Arrow to ingestor-2 (docs/arrow.md).
+  arrow: { listen: "127.0.0.1:${OSK_ARROW_PORT}" }
   # Both ingestors are in one consumer group: they share the topics.
   kafka:
     brokers: [127.0.0.1:9092]

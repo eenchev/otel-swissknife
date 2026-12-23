@@ -9,11 +9,13 @@
 // For the distributed demo, OSK_URL is Main, and OTLP_URLS has the OTLP/HTTP
 // addresses of the ingestors (with commas): the load goes to them in turn.
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { chromium, type Page } from "playwright";
+import { prettyJSON } from "../../web/src/lib/json";
 import { EXAMPLES } from "../../web/src/lib/processors";
 import { MANIFEST_PATH, assetHeaders } from "../src/handler";
+import { DOWNLOAD_MAX, REQUESTS_MAX, RESEND, downloadType } from "../src/queries";
 import { LINKED_AT_S, type LoadSpec, WAVE_STEP_S, linked, otlpRequests, waveLoads } from "../src/seed";
 import {
   AGENTS,
@@ -33,6 +35,8 @@ import {
   requestKey,
   sha256,
   tokenize,
+  tracePath,
+  withoutItems,
   withoutOpAMPClient,
 } from "../src/snapshot";
 
@@ -61,6 +65,8 @@ interface Req {
   method: string;
   path: string;
   body: string;
+  /** An answer that the recorder already has (addSends, addDownloads). */
+  value?: unknown;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -152,8 +158,10 @@ const COMPUTE = [
   "/api/v1/sampling/simulate",
   "/api/v1/processors/preview",
   "/api/v1/pipeline/simulate",
-  "/api/v1/compose/from-capture",
+  RESEND,
 ];
+
+const SEND = "/api/v1/compose/send";
 
 // The item stream (server-sent events) never ends: the demo has none, and
 // the UI polls the rows instead (docs/item-feed.md).
@@ -415,7 +423,8 @@ async function addCaptures(reqs: Map<string, Req>): Promise<Map<string, string>>
       add(flamePath(id));
     }
   }
-  return new Map(captures.map((c) => [c.id, c.signal]));
+  const live = (id: string): number => (id.startsWith("tail-") ? 0 : 1);
+  return new Map(captures.toSorted((a, b) => live(a.id) - live(b.id)).map((c) => [c.id, c.signal]));
 }
 
 /**
@@ -566,9 +575,22 @@ async function addPicks(reqs: Map<string, Req>): Promise<void> {
     const res = await fetch(BASE + "/api/v1" + path);
     return res.ok ? ((await res.json()) as T) : undefined;
   };
-  const dests = await get<{ destinations: { name: string }[] }>("/destinations");
-  const batches = (dests?.destinations ?? []).map((d) => `/destinations/${d.name}/batches`);
+  const dests = await get<{ destinations: { config: { name: string } }[] }>("/destinations");
+  const names = (dests?.destinations ?? []).map((d) => d.config.name);
+  const batches = names.map((name) => `/destinations/${name}/batches`);
   batches.forEach(add);
+  // Test connection: a black hole has nothing to connect to, and says so.
+  const tests = names.map((name) => `/api/v1/destinations/${name}/test`);
+  const addTest = (path: string): void => {
+    reqs.set(`POST ${path} `, { method: "POST", path, body: "" });
+  };
+  tests.forEach(addTest);
+  // The complete list of requests: the Worker cuts the others from it.
+  for (const signal of ["traces", "metrics", "logs", "profiles"]) {
+    add(`/requests/${signal}?limit=${String(REQUESTS_MAX)}`);
+  }
+  ["/config?download=1", "/config/file/download"].forEach(add);
+  reqs.set("GET /metrics ", { method: "GET", path: "/metrics", body: "" });
   const page = await get<{ instances: { instance_id: string; role: string }[] }>("/cluster/instances?current=true");
   if (!page) {
     return; // The standalone role has no cluster.
@@ -576,11 +598,13 @@ async function addPicks(reqs: Map<string, Req>): Promise<void> {
   for (const { instance_id: id, role } of page.instances) {
     if (role !== "main") {
       OF_INSTANCE.forEach((p) => add(`${p}?instance=${id}`));
+      add(`/config?instance=${id}&download=1`);
     }
     if (role !== "ingestor") {
       continue;
     }
     [...OF_INGESTOR, ...batches].forEach((p) => add(`${p}?instance=${id}`));
+    tests.forEach((p) => addTest(`${p}?instance=${id}`));
     add(`/cluster/settings/${id}`);
     for (const signal of ["traces", "metrics", "logs", "profiles"]) {
       for (const range of ["1h", "24h", "7d", "30d"]) {
@@ -595,6 +619,69 @@ async function addPicks(reqs: Map<string, Req>): Promise<void> {
         add(`/cluster/instances?${new URLSearchParams([["offset", "0"], ["limit", "50"], ...picked]).toString()}`);
       }
     }
+  }
+}
+
+/**
+ * Sends each Composer template to each target, as the Send button does with
+ * a template that the visitor did not change (sendBody in
+ * web/src/pages/sendOptions.tsx). The list of the sends then has them all.
+ */
+async function addSends(rec: Recorder, reqs: Map<string, Req>): Promise<void> {
+  const get = async <T>(path: string): Promise<T> => (await rec.peek({ method: "GET", path, body: "" })) as T;
+  const { destinations } = await get<{ destinations: { config: { name: string } }[] }>("/api/v1/destinations");
+  const targets = [
+    ...destinations.map(({ config }) => ({ route: "direct", target: { destination: config.name } })),
+    { route: "proxy", target: undefined },
+  ];
+  for (const req of [...reqs.values()].filter((r) => r.path.startsWith("/api/v1/compose/template?"))) {
+    const { otlp } = await get<{ otlp: string }>(req.path);
+    for (const { route, target } of targets) {
+      const body = JSON.stringify({
+        signal: new URL(BASE + req.path).searchParams.get("signal"),
+        otlp: prettyJSON(otlp),
+        route,
+        repeat: 1,
+        origin: "composer",
+        edits: { shift_to_now: false, new_ids: false },
+        target,
+      });
+      const key = `POST ${SEND} ${body}`;
+      if (!reqs.has(key)) {
+        const send = { method: "POST", path: SEND, body };
+        reqs.set(key, { ...send, value: await rec.peek(send) });
+      }
+    }
+  }
+}
+
+/**
+ * Adds the downloads of each capture and its items as a request to resend
+ * (Start from, in the Composer), with the newest items only: the Worker has
+ * little time for a request.
+ */
+async function addDownloads(rec: Recorder, reqs: Map<string, Req>, captures: Iterable<string>): Promise<void> {
+  for (const capture of captures) {
+    const path = `/api/v1/captures/${encodeURIComponent(capture)}`;
+    const seqs = itemSeqs(await rec.peek({ method: "GET", path: `${path}/rows?limit=${String(DOWNLOAD_MAX)}`, body: "" }));
+    if (seqs.length === 0) {
+      continue;
+    }
+    const add = async (key: Req, real: Partial<Req>): Promise<void> => {
+      const value = await rec.peek({ ...key, ...real });
+      if (value !== undefined) {
+        reqs.set(`${key.method} ${key.path} ${key.body}`, { ...key, value });
+      }
+    };
+    const get = (p: string): Req => ({ method: "GET", path: path + p, body: "" });
+    await Promise.all([
+      add(get("/export"), get(`/export?seq=${seqs.join(",")}`)),
+      add(get("/bundle?download=1"), get(`/bundle?download=1&limit=${String(DOWNLOAD_MAX)}`)),
+      add(
+        { method: "POST", path: RESEND, body: JSON.stringify({ capture, all: true }) },
+        { body: JSON.stringify({ capture, seqs }) },
+      ),
+    ]);
   }
 }
 
@@ -626,7 +713,7 @@ async function saveFiles(files: Set<string>): Promise<void> {
  * DETAIL_WORKERS is how many details the recorder gets at the same time. They
  * run next to the frames, and must leave time for the answers of a frame.
  */
-const DETAIL_WORKERS = 8;
+const DETAIL_WORKERS = 12;
 
 /**
  * urgency sorts the details: first the items of the live tails, which keep an
@@ -637,17 +724,38 @@ function urgency(path: string): number {
   return path.includes("/tail-") ? seq : seq + Number.MAX_SAFE_INTEGER;
 }
 
+/**
+ * fileText is the text of an answer in its file: JSON with tokens for the
+ * times. A download keeps its own text; the lines of an export are JSON.
+ */
+function fileText(path: string, value: unknown, at: number): string {
+  const file = downloadType(new URL(BASE + path));
+  if (file?.type === "application/x-ndjson") {
+    const lines = String(value).trimEnd().split("\n");
+    return lines.map((l) => encode(tokenize(JSON.parse(l), at)) + "\n").join("");
+  }
+  return file && typeof value === "string" ? value : encode(tokenize(value, at));
+}
+
 class Recorder {
   /** The start of each frame (Unix ms). */
   readonly starts: number[] = [];
   private readonly frames: Record<string, string[]> = {};
-  private readonly details: { frame: number; path: string; value: unknown }[] = [];
+  private readonly details: { frame: number; path: string; value: unknown; otlp: unknown }[] = [];
   private readonly written = new Set<string>();
   /** The details that the app did not have any more. */
-  lost = 0;
+  readonly lost = new Set<string>();
+  /** The capture of each file with an item list. */
+  private readonly lists = new Map<string, string>();
+
+  /** @param signals the signal of each capture, the live tails first */
+  constructor(private readonly signals: Map<string, string>) {}
 
   /** The answer of a request, or undefined when the app refuses it. */
   private async answer(req: Req): Promise<{ value: unknown } | undefined> {
+    if (req.value !== undefined) {
+      return { value: req.value };
+    }
     const send = () =>
       fetch(BASE + req.path, {
         method: req.method,
@@ -665,6 +773,11 @@ class Recorder {
     }
     // A YAML answer (/config) becomes a JSON string: the UI gets the same text.
     const json = res.headers.get("Content-Type")?.startsWith("application/json");
+    if (req.path === RESEND) {
+      // The request as an object: its times get tokens too.
+      const answer = (await res.json()) as { otlp: string };
+      return { value: { ...answer, otlp: JSON.parse(answer.otlp) as unknown } };
+    }
     return { value: json ? withoutOpAMPClient(req.path, await res.json()) : await res.text() };
   }
 
@@ -680,9 +793,13 @@ class Recorder {
     if (!got) {
       return undefined;
     }
-    const value = listCapture(req.path) === undefined ? got.value : lastPage(got.value);
-    const text = encode(tokenize(value, this.starts[frame] ?? 0));
+    const capture = listCapture(req.path);
+    const value = capture === undefined ? got.value : lastPage(got.value);
+    const text = fileText(req.path, value, this.starts[frame] ?? 0);
     const file = (await sha256(text)).slice(0, 20) + ".json";
+    if (capture !== undefined && itemSeqs(value).length > 0) {
+      this.lists.set(file, decodeURIComponent(capture));
+    }
     if (!this.written.has(file)) {
       this.written.add(file);
       await write("/snap/" + file, text);
@@ -702,15 +819,41 @@ class Recorder {
     const todo = paths.toSorted((a, b) => urgency(a) - urgency(b)).values();
     const worker = async (): Promise<void> => {
       for (const path of todo) {
-        const got = await this.answer({ method: "GET", path, body: "" });
+        const [got, otlp] = await Promise.all([this.answer({ method: "GET", path, body: "" }), this.otlpOf(path)]);
         if (got) {
-          this.details.push({ frame, path, value: got.value });
+          this.details.push({ frame, path, value: got.value, otlp });
         } else {
-          this.lost++;
+          this.lost.add(path);
         }
       }
     };
     await Promise.all(Array.from({ length: DETAIL_WORKERS }, worker));
+  }
+
+  /** The OTLP request of an item, or of the spans and the logs of a trace; null when there is none. */
+  private async otlpOf(path: string): Promise<unknown> {
+    const get = async (body: object): Promise<unknown> =>
+      (await this.answer({ method: "POST", path: RESEND, body: JSON.stringify(body) }))?.value;
+    const [, capture, seq] = /^\/api\/v1\/captures\/([^/]+)\/items\/(\d+)$/.exec(path) ?? [];
+    if (capture) {
+      return get({ capture: decodeURIComponent(capture), seqs: [Number(seq)] });
+    }
+    const trace = /^\/api\/v1\/traces\/([0-9a-f]{32})$/.exec(path)?.[1];
+    if (!trace) {
+      return undefined;
+    }
+    // An older trace is only in a capture with a filter.
+    const first = async (signal: string): Promise<unknown> => {
+      for (const [capture] of [...this.signals].filter(([, s]) => s === signal)) {
+        const found = await get({ capture, trace_id: trace });
+        if (found) {
+          return found;
+        }
+      }
+      return undefined;
+    };
+    const [traces, logs] = await Promise.all([first("traces"), first("logs")]);
+    return { traces, logs };
   }
 
   /** Writes the packs of the details, and returns the entry of each request key. */
@@ -721,11 +864,28 @@ class Recorder {
         entries[await requestKey("GET", new URL(BASE + path), "")] = packEntry(frame, n);
       }
       for (let n = 0; n < details.length; n += PACK) {
-        const lines = details.slice(n, n + PACK).map((d) => encode(tokenize(d.value, this.starts[0] ?? 0)));
-        await write(packed(packEntry(frame, n)).file, lines.join("\n"));
+        const lines = (part: (d: (typeof details)[number]) => unknown): string =>
+          details
+            .slice(n, n + PACK)
+            .map((d) => (part(d) === undefined ? "" : encode(tokenize(part(d), this.starts[0] ?? 0))))
+            .join("\n");
+        const { file, otlp } = packed(packEntry(frame, n));
+        await write(file, lines((d) => d.value));
+        await write(otlp, lines((d) => d.otlp));
       }
     }
     return entries;
+  }
+
+  /** Removes the rows of the lost details from the lists: a visitor cannot open them. */
+  async dropLost(): Promise<void> {
+    for (const [file, capture] of this.lists) {
+      const text = await readFile(join(OUT, "snap", file), "utf8");
+      const left = withoutItems(text, capture, this.lost);
+      if (left !== text) {
+        await write("/snap/" + file, left);
+      }
+    }
   }
 
   /** The manifest of the frames until the time end. */
@@ -740,6 +900,7 @@ class Recorder {
       csp,
       frames: this.starts.map((t) => t - first),
       length_ms: end - first,
+      signals: Object.fromEntries(this.signals),
       routes: { ...(await this.writeDetails()), ...this.frames },
     };
   }
@@ -756,7 +917,7 @@ function detailPaths(req: Req, value: unknown, signals: Map<string, string>): st
   return [
     ...seqs.map((seq) => itemPath(id, seq)),
     ...(signals.get(id) === "profiles" ? seqs.map((seq) => flamePath(id, seq)) : []),
-    ...traceIds(value).map((trace) => "/api/v1/traces/" + trace),
+    ...traceIds(value).map(tracePath),
   ];
 }
 
@@ -800,7 +961,8 @@ async function main(): Promise<void> {
   // After the warm-up: the own metrics of the proxy come each 30 s, and the
   // Breakdown view lists them too.
   await addCardinality(reqs);
-  const rec = new Recorder();
+  const rec = new Recorder(signals);
+  await addSends(rec, reqs);
   const seen = new Set<string>();
   const newDetails = (answers: { req: Req; value: unknown }[]): string[] => {
     const all = new Set(answers.flatMap(({ req, value }) => detailPaths(req, value, signals)));
@@ -812,6 +974,7 @@ async function main(): Promise<void> {
   const lists = [...reqs.values()].filter((req) => listCapture(req.path) !== undefined);
   const before = await Promise.all(lists.map(async (req) => ({ req, value: await rec.peek(req) })));
   await rec.recordDetails(0, newDetails(before));
+  await addDownloads(rec, reqs, signals.keys());
   // The details of a frame come after the next frame starts: then a trace is
   // complete, and each item has the results of its destinations.
   let late: string[] = [];
@@ -823,8 +986,9 @@ async function main(): Promise<void> {
     const shown = late;
     details = details.then(() => rec.recordDetails(f - 1, shown));
     // All requests of a frame at the same time, so they agree. The answers of
-    // the buttons (POST) take long: the first frame has them for all frames.
-    const now = [...reqs.values()].filter((req) => f === 0 || req.method === "GET");
+    // the buttons (POST) take long, and the downloads are large: the first
+    // frame has them for all frames.
+    const now = [...reqs.values()].filter((req) => f === 0 || (req.method === "GET" && !downloadType(new URL(BASE + req.path))));
     const values = await Promise.all(now.map(async (req) => ({ req, value: await rec.record(req) })));
     // The detail of each agent, in each frame: the agents change.
     const agents = values.flatMap(({ req, value }) => (req.path === AGENTS ? agentIds(value) : []));
@@ -837,12 +1001,13 @@ async function main(): Promise<void> {
   await rec.recordDetails(FRAMES - 1, late);
   driving = false;
   await driver;
+  await rec.dropLost();
   const manifest = await rec.manifest(csp, end);
   await write(MANIFEST_PATH, JSON.stringify(manifest));
   await write("/_headers", assetHeaders());
   const slowest = Math.max(...manifest.frames.map((at, i) => (manifest.frames[i + 1] ?? manifest.length_ms) - at));
   console.log(
-    `recorded ${FRAMES} frames (the slowest ${slowest} ms), ${Object.keys(manifest.routes).length} requests, ${seen.size} details, ${rec.lost} lost`,
+    `recorded ${FRAMES} frames (the slowest ${slowest} ms), ${Object.keys(manifest.routes).length} requests, ${seen.size} details, ${rec.lost.size} lost`,
   );
 }
 

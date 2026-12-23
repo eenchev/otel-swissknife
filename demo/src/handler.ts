@@ -7,6 +7,17 @@
 
 import { BANNER_CSS, BANNER_PATH } from "./banner";
 import { NOTICE_JS, NOTICE_PATH, REFUSED_HEADER } from "./notice";
+import {
+  type Pick,
+  RESEND,
+  type Resend,
+  downloadType,
+  exportPick,
+  listQuery,
+  mergeResends,
+  resendAnswer,
+  resendPick,
+} from "./queries";
 import { type Manifest, detokenize, frameAt, packed, requestKey } from "./snapshot";
 
 export interface Deps {
@@ -143,20 +154,77 @@ async function api(request: Request, url: URL, deps: Deps): Promise<Response> {
     return json(413, "The body is too large for the demo.");
   }
   const method = request.method === "HEAD" ? "GET" : request.method;
-  const win = itemWindow(url);
-  const key = await requestKey(method, win ? win.url : url, body);
   const m = await loadManifest(deps);
-  const answer = m.routes[key];
-  if (answer === undefined) {
-    return method === "GET" ? json(404, "This view is not in the demo recording.") : refused();
+  const answer = m.routes[await requestKey(method, url, body)];
+  if (answer !== undefined) {
+    const text = await recorded(m, answer, deps);
+    return text === undefined ? notRecorded() : found(method, url, text);
   }
-  const text = await recorded(m, answer, deps);
-  if (text === undefined) {
-    return json(404, "This view is not in the demo recording.");
+  const made = method === "GET" ? await madeList(m, url, deps) : undefined;
+  if (made !== undefined) {
+    return answered(made);
   }
-  return new Response(win ? inWindow(text, win.from, win.to) : text, {
-    headers: { "Content-Type": "application/json; charset=utf-8" },
-  });
+  const pick = method === "GET" ? exportPick(url) : url.pathname === RESEND ? resendPick(body) : undefined;
+  const lines = pick && (await pickedLines(m, pick, method === "POST", deps));
+  if (!lines) {
+    return method === "GET" ? notRecorded() : refused();
+  }
+  if (method === "GET") {
+    return found(method, url, lines.join("\n") + "\n");
+  }
+  const merged = mergeResends(lines.map((l) => ofSignal(JSON.parse(l) as Resend, m, pick)).filter((r) => r !== undefined));
+  return merged ? answered(resendAnswer(merged)) : refused();
+}
+
+const notRecorded = (): Response => json(404, "This view is not in the demo recording.");
+
+function answered(text: string): Response {
+  return new Response(text, { headers: { "Content-Type": "application/json; charset=utf-8" } });
+}
+
+/** found is a recorded answer: JSON for the UI, or the file of a download. */
+function found(method: string, url: URL, text: string): Response {
+  if (method === "POST" && url.pathname === RESEND) {
+    return answered(resendAnswer(JSON.parse(text) as Resend));
+  }
+  const file = method === "GET" ? downloadType(url) : undefined;
+  if (!file) {
+    return answered(text);
+  }
+  const headers: Record<string, string> = { "Content-Type": file.type };
+  if (file.name) {
+    headers["Content-Disposition"] = `attachment; filename="${file.name}"`;
+  }
+  return new Response(text, { headers });
+}
+
+/** madeList is the answer of a list with a filter, from the recorded list. */
+async function madeList(m: Manifest, url: URL, deps: Deps): Promise<string | undefined> {
+  const q = listQuery(url);
+  for (const from of q?.from ?? []) {
+    const answer = m.routes[await requestKey("GET", from, "")];
+    const text = answer === undefined ? undefined : await recorded(m, answer, deps);
+    if (text !== undefined) {
+      return q?.cut(text);
+    }
+  }
+  return undefined;
+}
+
+/** pickedLines are the recorded items (or with otlp, their OTLP requests), or undefined when one is missing. */
+async function pickedLines(m: Manifest, pick: Pick, otlp: boolean, deps: Deps): Promise<string[] | undefined> {
+  const lines = await Promise.all(
+    pick.paths.map((p) => {
+      const entry = m.routes["GET " + p];
+      return typeof entry === "string" ? packLine(m, entry, otlp, deps) : undefined;
+    }),
+  );
+  return lines.every((l) => l !== undefined) ? lines : undefined;
+}
+
+/** ofSignal is the part of a trace that the capture of the pick keeps: its spans or its logs. */
+function ofSignal(r: Resend | Record<string, Resend>, m: Manifest, pick: Pick): Resend | undefined {
+  return pick.trace === undefined ? (r as Resend) : (r as Record<string, Resend>)[m.signals[pick.trace] ?? ""];
 }
 
 /**
@@ -165,52 +233,25 @@ async function api(request: Request, url: URL, deps: Deps): Promise<Response> {
  * they are the times of its detail.
  */
 async function recorded(m: Manifest, answer: string[] | string, deps: Deps): Promise<string | undefined> {
-  const { frame, loop } = frameAt(m, deps.now());
-  if (typeof answer !== "string") {
-    const res = await deps.asset("/snap/" + (answer[frame] ?? ""));
-    return res.ok ? detokenize(await res.text(), loop + (m.frames[frame] ?? 0)) : undefined;
+  if (typeof answer === "string") {
+    return packLine(m, answer, false, deps);
   }
-  // The times of a pack are relative to the first frame. A row of a later
-  // frame is from the loop before: the visitor opens it after the end of
-  // that loop.
-  const entry = packed(answer);
-  const res = await deps.asset(entry.file);
-  const text = res.ok ? (await res.text()).split("\n")[entry.line] : undefined;
-  return text ? detokenize(text, entry.frame > frame ? loop - m.length_ms : loop) : undefined;
+  const { frame, loop } = frameAt(m, deps.now());
+  const res = await deps.asset("/snap/" + (answer[frame] ?? ""));
+  return res.ok ? detokenize(await res.text(), loop + (m.frames[frame] ?? 0)) : undefined;
 }
-
-// The item list (full items or rows) of a capture, which the UI asks for
-// with a time window.
-const ITEMS = /^\/api\/v1\/captures\/[^/]+\/(items|rows)$/;
 
 /**
- * itemWindow gives the From and To times of an item list request, and the
- * request without them. The times change with every visit, so the
- * recording has the list without them, and the Worker cuts it to the window.
+ * packLine gives one line of a pack. The times of a pack are relative to the
+ * first frame. A row of a later frame is from the loop before: the visitor
+ * opens it after the end of that loop.
  */
-export function itemWindow(url: URL): { url: URL; from: number; to: number } | undefined {
-  const from = url.searchParams.get("from");
-  const to = url.searchParams.get("to");
-  if (!ITEMS.test(url.pathname) || (from === null && to === null)) {
-    return undefined;
-  }
-  const bare = new URL(url);
-  bare.searchParams.delete("from");
-  bare.searchParams.delete("to");
-  const ms = (v: string | null, none: number): number => (v ? Date.parse(v) : none);
-  return { url: bare, from: ms(from, -Infinity), to: ms(to, Infinity) };
-}
-
-/** inWindow keeps the items of a page that were captured from..to. */
-export function inWindow(text: string, from: number, to: number): string {
-  const page = JSON.parse(text) as { items?: { captured?: string }[]; next_before?: number };
-  const items = page.items ?? [];
-  page.items = items.filter((i) => {
-    const at = Date.parse(i.captured ?? "");
-    return at >= from && at <= to;
-  });
-  delete page.next_before;
-  return JSON.stringify(page);
+async function packLine(m: Manifest, answer: string, otlp: boolean, deps: Deps): Promise<string | undefined> {
+  const { frame, loop } = frameAt(m, deps.now());
+  const entry = packed(answer);
+  const res = await deps.asset(otlp ? entry.otlp : entry.file);
+  const text = res.ok ? (await res.text()).split("\n")[entry.line] : undefined;
+  return text ? detokenize(text, entry.frame > frame ? loop - m.length_ms : loop) : undefined;
 }
 
 /**

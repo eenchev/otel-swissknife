@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/eenchev/otel-swissknife/internal/bridge"
+	"github.com/eenchev/otel-swissknife/internal/compression"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/forwarder"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
@@ -79,8 +80,11 @@ func (r *Receivers) bridgeExport(w http.ResponseWriter, req *http.Request, b bri
 		http.Error(w, "use POST", http.StatusMethodNotAllowed)
 		return
 	}
-	// Remote write is snappy-compressed itself, not via Content-Encoding.
-	data, code, err := readBody(w, req, maxBytes)
+	enc := contentEncoding(req)
+	if b.protocol == ingest.ProtocolPrometheus && enc == compression.Snappy {
+		enc = "" // a remote write is snappy with and without the header: convert decodes it
+	}
+	data, code, err := readBody(w, req, enc, maxBytes)
 	if err != nil {
 		r.p.Rejected(b.signal, b.transport, bodyReason(code))
 		http.Error(w, err.Error(), code)
@@ -100,7 +104,7 @@ func (r *Receivers) bridgeExport(w http.ResponseWriter, req *http.Request, b bri
 		NoCapture: marked,
 	}}
 	in.ev = ingest.Event{
-		Protocol: b.protocol, Transport: ingest.TransportHTTP, Encoding: b.encoding(req), Raw: httpRaw(req, data),
+		Protocol: b.protocol, Transport: ingest.TransportHTTP, Encoding: b.encoding(req), Raw: httpRaw(req, data, enc),
 	}
 	reply, err := r.ingest(req.Context(), in)
 	if err != nil {

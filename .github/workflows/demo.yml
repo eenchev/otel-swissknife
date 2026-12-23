@@ -59,12 +59,10 @@ jobs:
         with:
           cache: test
           save: 'false'
-      # The Kafka broker with made-up messages, the S3 server of the
-      # distributed demo and the fake OpAMP agents (cmd/demofeed). All of it uses only 127.0.0.1 of the runner.
-      - name: Start the demo feed
-        run: |
-          go build -o "$RUNNER_TEMP/demofeed" ./cmd/demofeed
-          "$RUNNER_TEMP/demofeed" > "$RUNNER_TEMP/demofeed.log" 2>&1 &
+      # The Kafka broker with made-up messages, the data of other protocols,
+      # the S3 server of the distributed demo and the fake OpAMP agents.
+      - name: Build the demo feed
+        run: go build -o "$RUNNER_TEMP/demofeed" ./cmd/demofeed
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
@@ -86,7 +84,7 @@ jobs:
           go build -o "$RUNNER_TEMP/otel-swissknife" ./cmd/otel-swissknife
       # All processes run on 127.0.0.1 of the runner.
       - name: Start the ${{ matrix.demo }} demo
-        run: demo/start.sh "$DEMO" "$RUNNER_TEMP/otel-swissknife"
+        run: demo/start.sh "$DEMO" "$RUNNER_TEMP/otel-swissknife" "$RUNNER_TEMP/demofeed"
       # The runner has Google Chrome: the recorder uses it (PW_CHANNEL), so
       # there is no browser download.
       - name: Install dependencies

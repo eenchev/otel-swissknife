@@ -9,6 +9,7 @@ import (
 	"github.com/klauspost/compress/s2"
 	"google.golang.org/protobuf/encoding/protowire"
 
+	"github.com/eenchev/otel-swissknife/internal/config"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
@@ -67,6 +68,27 @@ func TestBridges(t *testing.T) {
 	eventually(t, "backend got the span", func() bool { return backend.p.Stats.Get(model.Traces).Summary().Items == 1 })
 	eventually(t, "backend got the sample", func() bool { return backend.p.Stats.Get(model.Metrics).Summary().Items == 1 })
 	eventually(t, "zipkin counted", func() bool { return proxy.p.Stats.Get(model.Traces).Detail(5).ByTransport["zipkin"] == 1 })
+}
+
+// Prometheus sets Content-Encoding: snappy on each remote write.
+func TestRemoteWriteContentEncoding(t *testing.T) {
+	proxy := start(t, "primary", config.Destination{Name: "main", Type: config.TypeBlackhole, Primary: true})
+	for enc, want := range map[string]int{"snappy": http.StatusNoContent, "": http.StatusNoContent, "gzip": http.StatusBadRequest} {
+		req, err := http.NewRequest(http.MethodPost, "http://"+proxy.httpAddr+"/api/v1/write", bytes.NewReader(sampleRemoteWrite()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/x-protobuf")
+		req.Header.Set("Content-Encoding", enc)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != want {
+			t.Errorf("encoding %q: status %d, want %d", enc, res.StatusCode, want)
+		}
+	}
 }
 
 // Remote write 2.0 is chosen by the content type and answers with the

@@ -8,6 +8,8 @@
 // that changes something (Apply, Save, Add, Edit and so on) on each page:
 // a click must show the notice or change the page, and a refused change
 // must show only the notice, never also a red box with the refusal text.
+// It also uses the pages as a visitor does: a search, "Edit & resend" of an
+// item, the downloads, older requests, and the send of a template.
 //
 //   OUT=dist npx tsx record/check.ts
 
@@ -103,6 +105,13 @@ const WRITE =
 // their answers for a fresh page, so a click on one must not show the notice.
 const COMPUTE = /^(Run simulation|Preview|Compare|Compare backends|Check contract)$/;
 
+// MENU_WORKS are the actions of the ⋯ menus that the recording has an answer
+// for. NO_CHANGE are the ones that do not show on the page: a file dialog,
+// the downloads (use checks these), and Move up of the first step.
+const MENU_WORKS = /^(Batches|Test|Edit & resend all|Replay|Columns…)$/;
+const NO_CHANGE = /^(Import bundle|Export |Download|Move up)/;
+const MENUS = 'main button[aria-haspopup="menu"]:visible:enabled';
+
 // SAME are the buttons that change nothing on a fresh page: Reset of the
 // Simulation loads the live pipeline, which the draft already is.
 const SAME = new Set(["#/pipeline?stage=simulate Reset"]);
@@ -116,6 +125,8 @@ interface Target {
   name: string;
   /** The control only calculates: the demo must not refuse it. */
   works?: boolean;
+  /** The control is in the nth ⋯ menu of the page: open it first. */
+  menu?: number;
   find: (page: Page) => Locator;
 }
 
@@ -148,6 +159,28 @@ async function targets(page: Page): Promise<Target[]> {
   return out;
 }
 
+/** menuTargets are the actions of the ⋯ menus of the page, each one once. */
+async function menuTargets(page: Page): Promise<Target[]> {
+  const out = new Map<string, Target>();
+  const menus = page.locator(MENUS);
+  for (let i = 0; i < (await menus.count()); i++) {
+    await menus.nth(i).click();
+    for (const text of await page.getByRole("menuitem").allInnerTexts()) {
+      const label = text.trim();
+      if (!NO_CHANGE.test(label) && !out.has(label)) {
+        out.set(label, {
+          name: `⋯ ${label}`,
+          works: MENU_WORKS.test(label),
+          menu: i,
+          find: (p) => p.getByRole("menuitem", { name: label, exact: true }),
+        });
+      }
+    }
+    await page.keyboard.press("Escape");
+  }
+  return [...out.values()];
+}
+
 /** Clicks is the count of the clicks of the sweep, and of the notices they showed. */
 const clicks = { total: 0, notices: 0 };
 
@@ -161,6 +194,9 @@ async function clickWrite(page: Page, url: string, t: Target): Promise<string> {
   await page.goto("about:blank");
   await page.goto(url);
   await page.waitForTimeout(1500);
+  if (t.menu !== undefined) {
+    await page.locator(MENUS).nth(t.menu).click({ timeout: 3000 });
+  }
   // A string: this file has no DOM types. It counts the elements that the
   // page adds after the click.
   await page.evaluate(`(() => {
@@ -190,12 +226,89 @@ async function clickWrite(page: Page, url: string, t: Target): Promise<string> {
   }
   const added = await page.evaluate<number>("window.oskAdded");
   const flipped = before !== undefined && (await sw.isChecked()) !== before;
-  for (const e of await page.locator(ERRORS).filter({ visible: true }).allInnerTexts()) {
-    if (notice || e.includes(RECORDED_START)) {
+  // The red text in a list is the data: an item with an error.
+  const errors = page.locator(ERRORS).filter({ visible: true });
+  const data = await errors.and(page.locator("tr.clickable *")).allInnerTexts();
+  for (const e of await errors.allInnerTexts()) {
+    if ((notice && !data.includes(e)) || e.includes(RECORDED_START)) {
       return `"${t.name}": the notice and also the error "${e.slice(0, 80)}"`;
     }
   }
   return notice || added > 0 || flipped ? "" : `"${t.name}": the click does nothing`;
+}
+
+/** more waits until there are more than min of the elements, and gives a problem when there are not. */
+async function more(l: Locator, min: number, what: string): Promise<string> {
+  for (let i = 0; i < 25; i++) {
+    if ((await l.count()) > min) {
+      return "";
+    }
+    await l.page().waitForTimeout(200);
+  }
+  return `${what}: nothing shows`;
+}
+
+/** The downloads of a page answer with a file. */
+async function downloads(page: Page, paths: string[]): Promise<string> {
+  for (const path of paths) {
+    const res = await page.request.get(`http://127.0.0.1:${String(PORT)}/api/v1${path}`);
+    if (!res.ok() || !res.headers()["content-disposition"] || (await res.body()).length < 100) {
+      return `download ${path}: ${String(res.status())}, or no file`;
+    }
+  }
+  return "";
+}
+
+/** useItems searches in a list, opens an item in the Composer, and downloads the capture. */
+async function useItems(page: Page, signal: string): Promise<string> {
+  await page.getByPlaceholder("Search text in items").fill("payment");
+  await page.waitForTimeout(1500);
+  const rows = page.locator("tr.clickable");
+  const none = await more(rows, 0, "search");
+  if (none) {
+    return none;
+  }
+  await rows.first().click();
+  await page.waitForTimeout(1000);
+  await page.getByRole("button", { name: "Edit & resend", exact: true }).click();
+  const capture = `/captures/tail-${signal}`;
+  return (
+    (await more(page.getByText("Edit & resend captured data"), 0, "Edit & resend")) ||
+    (await downloads(page, [`${capture}/export`, `${capture}/bundle?download=1`, "/config?download=1"]))
+  );
+}
+
+/** useRequests loads the older requests. */
+async function useRequests(page: Page): Promise<string> {
+  const rows = page.locator("tr.clickable");
+  const button = page.getByRole("button", { name: /^Load \d+ older/ });
+  if ((await button.count()) === 0) {
+    return ""; // a short recording has few requests
+  }
+  const before = await rows.count();
+  await button.click();
+  return more(rows, before, "older requests");
+}
+
+/** useComposer sends the template of the page to a destination. */
+async function useComposer(page: Page): Promise<string> {
+  await page.locator("label.field", { hasText: /^\s*Target/ }).getByRole("combobox").click();
+  await page.locator('.listbox [role=option][data-value="backend"]').click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Send", exact: true }).click();
+  return more(page.getByRole("heading", { name: /^Send #/ }), 0, "send");
+}
+
+/** use does what a visitor does on the page. It gives a problem, or "". */
+async function use(page: Page, route: string): Promise<string> {
+  const [, signal = ""] = /^#\/(\w+)\?tab=captures$/.exec(route) ?? [];
+  if (signal) {
+    return useItems(page, signal);
+  }
+  if (route.endsWith("?tab=requests")) {
+    return useRequests(page);
+  }
+  return /^#\/composer\?signal=\w+$/.test(route) ? useComposer(page) : "";
 }
 
 async function main(): Promise<void> {
@@ -277,6 +390,14 @@ async function main(): Promise<void> {
           await check(route + " (detail)");
         }
       }
+      await page.goto("about:blank");
+      await page.goto(`http://127.0.0.1:${String(PORT)}/${route}`);
+      await page.waitForTimeout(1500);
+      const failed = await use(page, route).catch((e: unknown) => String(e).split("\n")[0] ?? "");
+      if (failed) {
+        problems.push(`${route}: ${failed}`);
+      }
+      await check(route + " (use)");
       if (!CLICKS) {
         continue;
       }
@@ -284,7 +405,7 @@ async function main(): Promise<void> {
       await page.goto("about:blank");
       await page.goto(url);
       await page.waitForTimeout(1500);
-      for (const t of await targets(page)) {
+      for (const t of [...(await targets(page)), ...(await menuTargets(page))]) {
         if (SAME.has(`${route} ${t.name}`)) {
           continue;
         }
