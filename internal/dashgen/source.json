@@ -2721,7 +2721,7 @@
         {
           "type": "timeseries",
           "title": "Metrics with too many series",
-          "description": "The most series in 1 hour of each metric over limits.max_metric_series, and the attribute with the most values. Needs the self_metrics group cardinality.",
+          "description": "The most series in 1 hour of each metric over limits.max_metric_series, and the attribute with the most values. Needs the self-metric group cardinality.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -2767,7 +2767,7 @@
         {
           "type": "timeseries",
           "title": "Attributes with too many values",
-          "description": "The most values in 1 hour of each attribute over limits.max_attribute_values. Needs the self_metrics group cardinality.",
+          "description": "The most values in 1 hour of each attribute over limits.max_attribute_values. Needs the self-metric group cardinality.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"

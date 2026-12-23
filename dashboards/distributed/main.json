@@ -2707,7 +2707,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "The most series in 1 hour of each metric over limits.max_metric_series, and the attribute with the most values. Needs the self_metrics group cardinality.",
+          "description": "The most series in 1 hour of each metric over limits.max_metric_series, and the attribute with the most values. Needs the self-metric group cardinality.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -2753,7 +2753,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "The most values in 1 hour of each attribute over limits.max_attribute_values. Needs the self_metrics group cardinality.",
+          "description": "The most values in 1 hour of each attribute over limits.max_attribute_values. Needs the self-metric group cardinality.",
           "fieldConfig": {
             "defaults": {
               "custom": {
