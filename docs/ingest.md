@@ -146,7 +146,9 @@ The analyzer captures the items, but only the ingestor knows what the destinatio
 1. When the last destination of a request answered (or its retries ended), the ingestor makes one result: the event id, the items that were forwarded, and for each destination the state, code, error, attempts, latency and batch.
 2. At each `ingest.results_interval` (default 1s), it writes all results of an archive partition as one event, in the partition of their requests. Thus a result always comes after its request. On a busy ingestor, the results go in the segments of the requests and add almost no storage calls.
 3. The analyzer puts the result on the captured items. When the items are in the capture store already, it saves the result as one more line in the capture segments. It ignores the results of events that no capture kept.
-4. When an other analyzer took the partition over, the new analyzer saves the result for the items of the old one. Main joins them by the event id.
+4. When an other analyzer took the partition over, the new analyzer saves the result for the items of the old one. Main joins them by the event id. When the two analyzers saved the items, Main shows one copy, with the answer of the copy that has it.
+
+A request can be committed after its time limit. The ingestor refused it then, and no destination got it, but its items are in the captures. They have the status `error` with a result of `ingestor` that tells the reason. When the client sends the request again, the retry is a new event with its own items.
 
 The default interval of 1 s is a good value also under load: with 800 requests in one second, an interval of 5 s saved only 1% of the write calls.
 

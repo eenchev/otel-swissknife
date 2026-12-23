@@ -63,8 +63,8 @@ func historyStory(d *deployment) any {
 	d.send(traces(2, "two"))
 	d.wait("the traffic in the history", func() bool { return items() == 2 })
 	out := m{"remove": d.code(http.MethodDelete, "/stats/history", nil), "after": items()}
-	d.send(traces(3, "three"))
-	out["new traffic"] = poll(absent, func() bool { return items() == 1 })
+	// A removal takes the full second in which it runs: send until it shows.
+	out["new traffic"] = poll(absent, func() bool { d.send(traces(3, "three")); return items() > 0 })
 	return out
 }
 

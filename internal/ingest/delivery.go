@@ -116,6 +116,10 @@ func readBatch(b []byte, ba *flow.Batch) error {
 	})
 }
 
+// RefusedBy is the name in place of a destination in the result of a
+// request that the ingestor refused.
+const RefusedBy = "ingestor"
+
 const (
 	// maxDeliveries is the most deliveries that wait for their write; more
 	// are dropped and counted.
@@ -174,13 +178,32 @@ func (d *Deliveries) add(req *flow.Request) {
 			r.Results[i].Error = strings.ToValidUTF8(e[:maxDeliveryError], "") + "…"
 		}
 	}
+	d.put(req.Source.Partition, r)
+}
+
+// refused adds the result of a request that no destination got, because
+// the commit of its event took too long. If the commit comes later, the
+// captured items tell why they have no answer of a destination.
+func (d *Deliveries) refused(ev *Event) {
+	none := 0
+	d.put(ev.Partition, flow.Delivery{
+		EventID: ev.ID, Signal: ev.Signal, Forwarded: &none,
+		Results: []flow.DestResult{{Destination: RefusedBy, Result: flow.Result{
+			State: flow.StateError, Code: "Unavailable", At: time.Now(),
+			Error: "refused: the commit in the shared storage took too long, or the client went away. " +
+				"No destination got the request",
+		}}},
+	})
+}
+
+func (d *Deliveries) put(partition int, r flow.Delivery) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.n >= maxDeliveries {
 		Stats.DeliveriesDropped.Add(1)
 		return
 	}
-	d.waiting[req.Source.Partition] = append(d.waiting[req.Source.Partition], r)
+	d.waiting[partition] = append(d.waiting[partition], r)
 	d.n++
 }
 

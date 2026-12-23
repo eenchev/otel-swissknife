@@ -111,6 +111,44 @@ func TestDeliverToMain(t *testing.T) {
 	check("restart of the analyzer", want)
 }
 
+// Two analyzers processed one event after a takeover, and only the copy
+// that Main does not show got the answer.
+func TestAnswerOfTheOtherCopy(t *testing.T) {
+	dir := t.TempDir()
+	open := func(id storage.Identity) storage.Store { return storage.NewFile(dir, id) }
+	a, b := ingestor(t, open, "an-a"), ingestor(t, open, "an-b")
+	fill(t, a, "c")
+	fill(t, b, "c")
+	main := NewManager(100, "")
+	main.SetStore(open(testID(t, "main")))
+	mustSync(t, main, catalogDef("c", 1))
+	check := func(when, want string) {
+		t.Helper()
+		mustRefresh(t, main)
+		s, _ := main.Session("c")
+		if got := statuses(s); len(got) != 2 || got["c-1"] != want || got["c-2"] != "pending" {
+			t.Errorf("%s: %v, want c-1 %s and c-2 pending", when, got, want)
+		}
+	}
+	for _, n := range []string{"c-1", "c-2"} {
+		offerEvent(a, n)
+	}
+	mustSave(t, a)
+	check("before the takeover", "pending")
+
+	for _, n := range []string{"c-1", "c-2"} {
+		offerEvent(b, n)
+	}
+	b.Deliver(delivery("c-1", flow.StateError), all)
+	mustSave(t, b) // b saves its copy with the answer, thus there is no update
+	check("after the takeover", "error")
+	check("again", "error")
+	main = NewManager(100, "")
+	main.SetStore(open(testID(t, "main")))
+	mustSync(t, main, catalogDef("c", 1))
+	check("restart of Main", "error")
+}
+
 // Without an answer, an item on Main becomes unknown, never ok. An answer
 // that comes later still counts.
 func TestUnknownDelivery(t *testing.T) {

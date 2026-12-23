@@ -634,7 +634,8 @@ func settle(recs []*Record, sig model.Signal, capture string) []*Record {
 // a lease takeover, the old and the new holder can both save the items of
 // one event, each in its own partition. The items of one processing are
 // in one partition, thus this drops the second processing and nothing
-// else. The partition with the lowest key wins, the same at each load.
+// else. The partition with the lowest key wins, the same at each load. Its
+// items get the answer that only the dropped ones have.
 func onePartitionPerEvent(recs []*Record, capture string) []*Record {
 	first := map[string]storage.Part{}
 	for _, r := range recs {
@@ -647,17 +648,31 @@ func onePartitionPerEvent(recs []*Record, capture string) []*Record {
 	}
 	out := recs[:0]
 	dropped := 0
+	answers := map[string]*flow.Delivery{}
 	for _, r := range recs {
 		if r.EventID != "" && r.origin != nil && r.origin.Part != first[r.EventID] {
 			dropped++
+			if answers[r.EventID] == nil {
+				answers[r.EventID] = r.answer()
+			}
 			continue
 		}
 		out = append(out, r)
 	}
 	if dropped > 0 {
+		setAnswers(out, answers)
 		slog.Info("dropped the items of events that two analyzers processed", "capture", capture, "items", dropped)
 	}
 	return out
+}
+
+// setAnswers gives the answers, by event, to the records that have none.
+func setAnswers(recs []*Record, answers map[string]*flow.Delivery) {
+	for _, r := range recs {
+		if d := answers[r.EventID]; d != nil && r.loaded != nil && r.answer() == nil {
+			r.loaded.delivery.Store(d)
+		}
+	}
 }
 
 func partLess(a, b storage.Part) bool {

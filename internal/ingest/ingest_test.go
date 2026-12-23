@@ -14,6 +14,7 @@ import (
 
 	"google.golang.org/protobuf/encoding/protowire"
 
+	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
@@ -235,5 +236,32 @@ func TestSchemaFile(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("schema fields %v\nwant %v", got, want)
+	}
+}
+
+// A request that the client got an error for can still be committed: its
+// items get a result that tells it. A Kafka record is tried again with the
+// same id, and backpressure stores nothing.
+func TestRefusedRequestHasAResult(t *testing.T) {
+	to := &fakeAppender{got: map[int][]flow.Delivery{}}
+	d := NewDeliveries(to, time.Hour)
+	app := &fakeApp{err: ErrUncommitted}
+	b := NewBoundary(app, false, time.Second)
+	b.SetDeliveries(d)
+	for _, ev := range []*Event{{ID: "late", Signal: model.Logs, Partition: 3}, {ID: "kafka", Kafka: &KafkaSource{}}} {
+		if err := b.Admit(t.Context(), ev); !errors.Is(err, ErrUnavailable) {
+			t.Errorf("%s: %v", ev.ID, err)
+		}
+	}
+	app.err = ErrUnavailable
+	_ = b.Admit(t.Context(), &Event{ID: "full"})
+	d.Close(t.Context())
+	if len(to.got) != 1 || len(to.got[3]) != 1 {
+		t.Fatalf("got %+v", to.got)
+	}
+	r := to.got[3][0]
+	if r.EventID != "late" || r.Signal != model.Logs || r.Overall() != flow.StateError || r.Forwarded == nil ||
+		*r.Forwarded != 0 || r.Results[0].Destination != RefusedBy {
+		t.Errorf("got %+v", r)
 	}
 }

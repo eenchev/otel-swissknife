@@ -166,10 +166,10 @@ func logsOf(service string, trace byte, bodies ...string) *collogspb.ExportLogsS
 func traceStory(d *deployment) any {
 	d.record("logs", "logs", func() {
 		d.send(shop())
+		d.holds("all", shopSpans) // the page has the order of the captures
 		d.export("/v1/logs", logsOf("checkout", 1, "card declined", "retry"))
 		d.export("/v1/logs", logsOf("web", 9, "another trace"))
 	}, 3)
-	d.holds("all", shopSpans)
 	id := strings.Repeat("01", 16)
 	out := m{
 		"trace":         d.value(http.MethodGet, "/traces/"+id, nil),
