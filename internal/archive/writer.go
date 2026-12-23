@@ -340,6 +340,16 @@ func (w *Writer) add(wp *wpart, ev *ingest.Event, val []byte) (*batch, error) {
 	}
 	b := wp.cur
 	w.plan(wp, ev)
+	b.add(ev, val)
+	w.Stats.Pending.Add(int64(len(val)))
+	if len(b.events) >= w.cfg.MaxSegmentEvents || b.bytes >= w.cfg.MaxSegmentBytes {
+		w.seal(wp) // when the queue is full, the next event or the ager seals it
+	}
+	return b, nil
+}
+
+// add appends the event with the encoding val.
+func (b *batch) add(ev *ingest.Event, val []byte) {
 	b.events = append(b.events, val)
 	b.bytes += len(val)
 	if ev.RawRef != nil || ev.CanonicalRef != nil {
@@ -357,11 +367,6 @@ func (w *Writer) add(wp *wpart, ev *ingest.Event, val []byte) (*batch, error) {
 	if ev.Received.After(b.last) {
 		b.last = ev.Received
 	}
-	w.Stats.Pending.Add(int64(len(val)))
-	if len(b.events) >= w.cfg.MaxSegmentEvents || b.bytes >= w.cfg.MaxSegmentBytes {
-		w.seal(wp) // when the queue is full, the next event or the ager seals it
-	}
-	return b, nil
 }
 
 // plan sets when the open segment of wp is due, now that it gets ev: the
