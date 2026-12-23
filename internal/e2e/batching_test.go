@@ -115,9 +115,10 @@ func TestBatchTimeout(t *testing.T) {
 	if _, err := exportTraces(t, proxy.grpcAddr, sampleTraces()); err != nil {
 		t.Fatal(err) // the primary answers after the batch is sent
 	}
-	if s := backend.p.Stats.Get(model.Traces).Summary(); s.Items != 2 {
-		t.Errorf("backend items %d", s.Items)
-	}
+	// The pipeline counts a request after the client has its answer.
+	eventually(t, "the items on the backend", func() bool {
+		return backend.p.Stats.Get(model.Traces).Summary().Items == 2
+	})
 }
 
 // The HTTP receiver reads zstd and both snappy formats, and refuses
