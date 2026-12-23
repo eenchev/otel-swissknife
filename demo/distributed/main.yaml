@@ -7,12 +7,18 @@
 runtime:
   role: main
 
-# A folder is enough here: all processes run on one host. A real setup
-# uses S3 (examples/distributed). The short intervals make the recording
-# move at each frame.
+# The in-memory S3 server of demofeed (cmd/demofeed). It accepts all
+# credentials. The short intervals make the recording move at each frame.
 shared_storage:
-  type: file
-  dir: ${OSK_DEMO_DIR}/shared
+  type: s3
+  s3:
+    endpoint: 127.0.0.1:9000
+    bucket: otel-swissknife
+    region: us-east-1
+    access_key: demo
+    secret_key: demo-secret
+    insecure: true
+    path_style: true
   partitions: 8
   status_interval: 2s
   settle_time: 5s
@@ -32,15 +38,9 @@ storage:
 ui:
   listen: 127.0.0.1:${OSK_UI_PORT}
 
-# The fake agents of demofeed connect here (docs/opamp.md). The demo also
-# connects to its own server as an agent (docs/opamp-client.md): the Agents
-# page shows it, and demo/start.sh sends it a config. In a real setup, the
-# server is another program.
+# The fake agents of demofeed connect here (docs/opamp.md).
 opamp:
   listen: 127.0.0.1:4320
-  client:
-    enabled: true
-    endpoint: ws://127.0.0.1:4320/v1/opamp
 
 self_metrics:
   groups:
@@ -49,7 +49,6 @@ self_metrics:
     shared_storage: true
     control_plane: true
     api: true
-    opamp_client: true
     cardinality: true
 
 # Main exports the metrics of the pipeline of all processes; the first

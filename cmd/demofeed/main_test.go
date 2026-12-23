@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
+	"net"
 	"strings"
 	"testing"
 	"time"
@@ -12,7 +14,9 @@ import (
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/opamp"
+	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
 func eventually(t *testing.T, what string, ok func() bool) {
@@ -150,8 +154,41 @@ func agentID(t *testing.T, srv *opamp.Server, host string) string {
 	return ""
 }
 
+// The shared storage of the distributed demo works on the S3 server.
+func TestS3(t *testing.T) {
+	ctx := context.Background()
+	s, err := startS3(ctx, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.close()
+	st, err := objstore.NewS3(storage.S3Config{
+		Endpoint: s.addr, Bucket: s3Bucket, Region: "us-east-1", AccessKey: "demo", SecretKey: "demo-secret",
+		Insecure: true, PathStyle: true,
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Create(ctx, "a", []byte("one")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Create(ctx, "a", []byte("two")); !errors.Is(err, objstore.ErrExists) {
+		t.Errorf("second create: %v, want ErrExists", err)
+	}
+	if data, _, err := st.Get(ctx, "a", 10); err != nil || string(data) != "one" {
+		t.Errorf("get: %q %v", data, err)
+	}
+	_, port, err := net.SplitHostPort(s.addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := run(ctx, []string{"-kafka-port", "-1", "-opamp", "", "-s3-port", port}); err == nil {
+		t.Error("a port in use is accepted")
+	}
+}
+
 func TestRun(t *testing.T) {
-	if err := run(context.Background(), []string{"-kafka-port", "0", "-opamp", "", "-duration", "300ms"}); err != nil {
+	if err := run(context.Background(), []string{"-kafka-port", "0", "-s3-port", "0", "-opamp", "", "-duration", "300ms"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := run(context.Background(), []string{"-rate", "0"}); err == nil {
@@ -160,7 +197,7 @@ func TestRun(t *testing.T) {
 	if err := run(context.Background(), []string{"-bad"}); err == nil {
 		t.Error("bad flag accepted")
 	}
-	if err := run(context.Background(), []string{"-kafka-port", "-1", "-opamp", "ws://127.0.0.1:1/v1/opamp", "-duration", "100ms"}); err != nil {
+	if err := run(context.Background(), []string{"-kafka-port", "-1", "-s3-port", "-1", "-opamp", "ws://127.0.0.1:1/v1/opamp", "-duration", "100ms"}); err != nil {
 		t.Fatal(err)
 	}
 }

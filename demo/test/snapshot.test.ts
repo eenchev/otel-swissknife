@@ -16,6 +16,7 @@ import {
   requestKey,
   sha256,
   tokenize,
+  withoutOpAMPClient,
 } from "../src/snapshot";
 
 const AT = Date.parse("2026-12-17T10:00:00.000Z");
@@ -120,5 +121,12 @@ describe("agents", () => {
     expect(agentIds({ agents: [{ id: "a-1" }, { id: "" }, {}, { id: 3 }, { id: "b/2" }] })).toEqual(["a-1", "b/2"]);
     expect(agentIds(undefined)).toEqual([]);
     expect(agentPath("b/2")).toBe("/api/v1/opamp/agents/b%2F2");
+  });
+
+  it("leaves the group of the OpAMP client out of the self-metrics", () => {
+    const value = { groups: [{ name: "opamp" }, { name: "opamp_client" }], x: 1 };
+    expect(withoutOpAMPClient("/api/v1/self-metrics", value)).toEqual({ groups: [{ name: "opamp" }], x: 1 });
+    expect(withoutOpAMPClient("/api/v1/other", value)).toBe(value);
+    expect(withoutOpAMPClient("/api/v1/self-metrics", undefined)).toBeUndefined();
   });
 });

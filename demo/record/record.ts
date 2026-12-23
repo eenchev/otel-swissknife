@@ -33,6 +33,7 @@ import {
   requestKey,
   sha256,
   tokenize,
+  withoutOpAMPClient,
 } from "../src/snapshot";
 
 const BASE = process.env.OSK_URL ?? "http://127.0.0.1:8080";
@@ -664,7 +665,7 @@ class Recorder {
     }
     // A YAML answer (/config) becomes a JSON string: the UI gets the same text.
     const json = res.headers.get("Content-Type")?.startsWith("application/json");
-    return { value: json ? await res.json() : await res.text() };
+    return { value: json ? withoutOpAMPClient(req.path, await res.json()) : await res.text() };
   }
 
   /** The answer of a request, without a record of it. */

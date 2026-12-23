@@ -22,15 +22,9 @@ receivers:
     topics: { traces: otlp_spans, logs: otlp_logs }
 ui:
   listen: 127.0.0.1:8080
-# The fake agents of demofeed connect here (docs/opamp.md). The demo also
-# connects to its own server as an agent (docs/opamp-client.md): the Agents
-# page shows it, and demo/start.sh sends it a config. In a real setup, the
-# server is another program.
+# The fake agents of demofeed connect here (docs/opamp.md).
 opamp:
   listen: 127.0.0.1:4320
-  client:
-    enabled: true
-    endpoint: ws://127.0.0.1:4320/v1/opamp
 response_mode: primary
 
 destinations:
@@ -47,14 +41,13 @@ destinations:
     batch: { enabled: true, timeout: 500ms }
     faults: { latency: 30ms, jitter: 20ms, error_percent: 5, error_code: unavailable, partial_percent: 5, partial_rejected: 1 }
 
-# All self-metric groups, so the Settings page shows them on
+# The self-metric groups that are off by default, so the Settings page shows them on
 # (docs/self-metrics.md).
 self_metrics:
   groups:
     destination_histograms: true
     runtime: true
     api: true
-    opamp_client: true
     cardinality: true
 
 # Backend limits (docs/limits.md). The SQL text of a demo span is longer

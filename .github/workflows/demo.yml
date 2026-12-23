@@ -59,8 +59,8 @@ jobs:
         with:
           cache: test
           save: 'false'
-      # The Kafka broker with made-up messages and the fake OpAMP agents
-      # (cmd/demofeed). All of it uses only 127.0.0.1 of the runner.
+      # The Kafka broker with made-up messages, the S3 server of the
+      # distributed demo and the fake OpAMP agents (cmd/demofeed). All of it uses only 127.0.0.1 of the runner.
       - name: Start the demo feed
         run: |
           go build -o "$RUNNER_TEMP/demofeed" ./cmd/demofeed

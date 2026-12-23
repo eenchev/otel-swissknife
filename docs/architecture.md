@@ -37,7 +37,7 @@ flowchart LR
 | `cmd/otel-swissknife` | The proxy: loads the configuration, connects the components, handles signals (SIGHUP reloads the configuration), stops gracefully |
 | `cmd/otel-swissknife-mcp` | The [MCP server](mcp.md), a separate binary |
 | `internal/otlpgen` | `otel-swissknife loadgen`: a small traffic generator for tests and demos |
-| `cmd/demofeed` | The Kafka broker with made-up messages and the fake OpAMP agents of the demo (docs/demo.md) |
+| `cmd/demofeed` | The Kafka broker with made-up messages, the S3 server and the fake OpAMP agents of the demo (docs/demo.md) |
 | `internal/config` | YAML configuration, flags, `${env:}` and `${file:}` references, validation |
 | `internal/confval` | The config values that the MCP server also uses: durations, TLS, host names, references. The MCP server imports no other package of the application except `internal/hostguard` |
 | `internal/receiver`, `internal/bridge`, `internal/kafkaotlp` | OTLP gRPC and HTTP listeners, protocol bridges, Kafka |
