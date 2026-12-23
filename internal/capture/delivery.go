@@ -299,6 +299,22 @@ func applyUpdates(recs []*Record, us map[storedKey]*update, now time.Time) {
 	}
 }
 
+// RequestView is the request that the item came in, with the answers of the
+// destinations; ok is false for an item without one. The item can be from
+// this process or from the store.
+func (r *Record) RequestView() (v flow.RequestView, ok bool) {
+	if r.Request != nil {
+		return r.Request.View(), true
+	}
+	switch req := r.loadedRequest().(type) {
+	case flow.RequestView:
+		return req, true
+	case json.RawMessage:
+		return v, json.Unmarshal(req, &v) == nil
+	}
+	return v, false
+}
+
 // loadedRequest is the stored request with the delivery that came later.
 func (r *Record) loadedRequest() any {
 	raw := r.requestJSON()

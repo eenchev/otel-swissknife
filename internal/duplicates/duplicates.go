@@ -49,19 +49,12 @@ type Report struct {
 	ResetAt *time.Time `json:"reset_at,omitempty"`
 }
 
-type seen struct {
-	key uint64
-	at  int64 // unix nanoseconds
-}
-
 // Detector remembers the recent items.
 type Detector struct {
 	settings atomic.Pointer[config.Duplicates]
 
 	mu        sync.Mutex
-	keys      map[uint64]int64 // key → when first seen
-	queue     []seen           // keys in arrival order, from head
-	head      int
+	win       *window
 	sources   findings.Table[string, Source]
 	forgotten uint64
 	totals    map[model.Signal]uint64 // Reset keeps them
@@ -70,7 +63,7 @@ type Detector struct {
 
 // New returns a detector with the default settings.
 func New() *Detector {
-	d := &Detector{totals: map[model.Signal]uint64{}, rows: maxSources}
+	d := &Detector{win: newWindow(), totals: map[model.Signal]uint64{}, rows: maxSources}
 	d.clear()
 	def := config.DefaultDuplicates()
 	d.settings.Store(&def)
@@ -78,7 +71,7 @@ func New() *Detector {
 }
 
 func (d *Detector) clear() {
-	d.keys, d.queue, d.head = map[uint64]int64{}, nil, 0
+	d.win.forget(d)
 	d.sources, d.forgotten = findings.New[string, Source](d.rows), 0
 }
 
@@ -173,19 +166,18 @@ func (s *Session) Done() {
 	now := s.recv.UnixNano()
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	d.win.mu.Lock()
+	defer d.win.mu.Unlock()
 	before := now - int64(set.Window.D())
-	d.expire(before, set.MaxItems)
+	d.forgotten += d.win.expire(before, set.MaxItems)
 	first := map[uint64]bool{} // keys that this request added
 	for _, it := range s.items {
-		dup := false
-		if _, ok := d.keys[it.key]; ok {
-			dup = true
-		} else {
-			if len(d.keys) >= set.MaxItems {
-				d.expire(before, set.MaxItems) // a large request stays in the cap
+		_, dup := d.win.keys[it.key]
+		if !dup {
+			if len(d.win.keys) >= set.MaxItems {
+				d.forgotten += d.win.expire(before, set.MaxItems) // a large request stays in the cap
 			}
-			d.keys[it.key] = now
-			d.queue = append(d.queue, seen{key: it.key, at: now})
+			d.win.add(it.key, stamp{at: now, by: d})
 			first[it.key] = true
 		}
 		d.count(it, dup, dup && first[it.key], s.recv)
@@ -214,32 +206,12 @@ func (d *Detector) count(it item, dup, same bool, recv time.Time) {
 	}
 }
 
-// expire forgets the keys older than before, and the oldest keys over max.
-func (d *Detector) expire(before int64, maxItems int) {
-	for d.head < len(d.queue) {
-		e := d.queue[d.head]
-		full := len(d.keys) >= maxItems
-		if e.at >= before && !full {
-			break
-		}
-		if full && e.at >= before {
-			d.forgotten++
-		}
-		delete(d.keys, e.key)
-		d.head++
-	}
-	if d.head > len(d.queue)/2 {
-		d.queue = append(d.queue[:0], d.queue[d.head:]...)
-		d.head = 0
-	}
-}
-
 // Report returns the sources of one signal, or of all when sig is "".
 func (d *Detector) Report(sig model.Signal) Report {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	out := Report{
-		Settings: d.Settings(), Remembered: len(d.keys),
+		Settings: d.Settings(), Remembered: d.win.remembered(d),
 		Forgotten: d.forgotten, Overflow: d.sources.Overflow(),
 	}
 	out.Sources = d.sources.Rows(func(s *Source) bool { return sig == "" || s.Signal == sig }, nil,

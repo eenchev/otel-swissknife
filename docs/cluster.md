@@ -320,7 +320,7 @@ The detectors of Main (**Insights**: clock skew, duplicates, checks, PII, the ca
 
 1. At each checkpoint, each analyzer commits a snapshot of the findings of each partition that it holds to `findings/v1/<tenant>/` ([durable findings](analyzer.md#durable-findings)). Main reads the committed snapshots only, and tells their age and the partitions that are stale, missing or bad ([On Main](analyzer.md#on-main)). The PII examples are masked, as in the standalone role. The live record of an analyzer (`live/v1/<tenant>/<analyzer_id>.json`) also has its merged findings, and Main reads the backend limits from it.
 2. Each ingestor adds its pipeline map to its live record: its flows and its destinations, by name only (no endpoints, no headers).
-3. Main adds them up (`GET /api/v1/checks`, `/pii`, `/duplicates`, `/clockskew`, `/cardinality`, `/cardinality/metric` and `/map`). Two analyzers can see the same metric series: a merged series or distinct-value count is the largest count of one analyzer (a lower bound). The data points and the item counts add up.
+3. Main adds them up (`GET /api/v1/checks`, `/pii`, `/duplicates`, `/clockskew`, `/cardinality`, `/cardinality/metric` and `/map`). Two analyzers can see the same metric series: Main counts it one time. The data points and the item counts add up.
 
 On Main, the `DELETE` routes of the findings are a logical clear (see [Reset on Main](#reset-on-main)). The `PUT` routes of the detector settings publish to the analyzers (see [Settings of the analyzers](#settings-of-the-analyzers)); Main shows the settings of the first analyzer.
 

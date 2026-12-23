@@ -60,7 +60,7 @@ func TestParity(t *testing.T) {
 			var alone, cluster map[string]any
 			t.Run("run", func(t *testing.T) {
 				t.Run("standalone", func(t *testing.T) { t.Parallel(); alone = flat(t, sc.run(newStandalone(t))) })
-				t.Run("cluster", func(t *testing.T) { t.Parallel(); cluster = flat(t, sc.run(newCluster(t))) })
+				t.Run("cluster", func(t *testing.T) { t.Parallel(); cluster = flat(t, sc.run(newClusterOf(t, max(sc.analyzers, 1)))) })
 			})
 			if !t.Failed() {
 				for _, p := range judge(sc.name, alone, cluster, known) {

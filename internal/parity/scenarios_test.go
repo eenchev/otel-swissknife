@@ -25,34 +25,46 @@ import (
 type scenario struct {
 	name string
 	run  func(*deployment) any
+	// analyzers is the number of analyzers of the cluster (0: one).
+	analyzers int
 }
 
 type m = map[string]any
 
 var scenarios = []scenario{
-	{"capture", captureStory},
-	{"cardinality", cardinalityLimits},
-	{"composer-proxy", composerProxy},
-	{"destinations", destinationStory},
-	{"detector-settings", detectorSettings},
-	{"errors", errorAnswers},
-	{"histograms", histogramStory},
-	{"history", historyStory},
-	{"load", loadStory},
-	{"mcp", mcpStory},
-	{"opamp", opampStory},
-	{"pages", pages},
-	{"pii-redact", piiRedact},
-	{"receivers", receiverStory},
-	{"replay", replayStory},
-	{"resets", resetStory},
-	{"restart", restartStory},
-	{"runs", runStory},
-	{"sampling", samplingStory},
-	{"self-metrics", selfMetrics},
-	{"service-attributes", serviceAttributes},
-	{"transforms", transforms},
-	{"without-capture", withoutCapture},
+	{name: "bundles", run: bundleStory},
+	{name: "capture", run: captureStory},
+	{name: "compare", run: compareStory},
+	{name: "config", run: configStory},
+	{name: "contracts", run: contractStory},
+	{name: "cardinality", run: cardinalityLimits},
+	{name: "composer-proxy", run: composerProxy},
+	{name: "destinations", run: destinationStory},
+	{name: "detector-settings", run: detectorSettings},
+	{name: "errors", run: errorAnswers},
+	{name: "histograms", run: histogramStory},
+	{name: "history", run: historyStory},
+	{name: "insights", run: insightStory},
+	{name: "load", run: loadStory},
+	{name: "mcp", run: mcpStory},
+	{name: "opamp", run: opampStory},
+	{name: "pages", run: pages},
+	{name: "pii-redact", run: piiRedact},
+	{name: "previews", run: previewStory},
+	{name: "profiles", run: profileStory},
+	{name: "receivers", run: receiverStory},
+	{name: "replay", run: replayStory},
+	{name: "resets", run: resetStory},
+	{name: "restart", run: restartStory},
+	{name: "runs", run: runStory},
+	{name: "sampling", run: samplingStory},
+	{name: "series", run: seriesStory, analyzers: 2},
+	{name: "self-metrics", run: selfMetrics},
+	{name: "service-attributes", run: serviceAttributes},
+	{name: "tools", run: toolStory},
+	{name: "traces", run: traceStory},
+	{name: "transforms", run: transforms},
+	{name: "without-capture", run: withoutCapture},
 }
 
 // absent is how long a scenario waits for an effect that may never come. It

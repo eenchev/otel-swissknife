@@ -62,6 +62,7 @@ func (p *Pipeline) AddDetectors(d *Detectors) {
 	d.Checks.ShareWindow(p.Checks)
 	_ = d.Clock.SetSettings(p.Clock.Settings()) // valid: the pipeline has them
 	_ = d.Dups.SetSettings(p.Dups.Settings())
+	d.Dups.ShareWindow(p.Dups)
 	p.sets = append(p.sets, d)
 }
 
@@ -74,6 +75,7 @@ func (p *Pipeline) RemoveDetectors(d *Detectors) {
 		return
 	}
 	p.addTotals(d)
+	d.Dups.Forget()
 	p.sets = slices.Delete(p.sets, i, i+1)
 }
 

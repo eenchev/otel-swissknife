@@ -1,9 +1,79 @@
 package cardinality
 
 import (
+	"reflect"
+	"strconv"
 	"testing"
 	"time"
+
+	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
+
+	"github.com/eenchev/otel-swissknife/internal/model"
+	"github.com/eenchev/otel-swissknife/internal/testutil"
 )
+
+// Two trackers that saw a part of the data together give the counts of one
+// tracker that saw all.
+func TestMergeTrackers(t *testing.T) {
+	all, parts := New(), []*Tracker{New(), New()}
+	for i := range 30 {
+		item := func(tr *Tracker) {
+			tr.Begin().Item(&model.View{
+				Signal: model.Metrics, Name: []string{"requests", "queue"}[i%2], Type: "gauge",
+				Resource: testutil.Resource("shop"), Attrs: []*commonpb.KeyValue{testutil.Int("pod", int64(i%20))},
+			})
+		}
+		item(all)
+		item(parts[i/2%2])
+	}
+	got := MergeTrackers(parts)
+	for _, name := range []string{"requests", "queue"} {
+		w, _ := all.Detail(name)
+		g, ok := got.Detail(name)
+		w.LastSeen, g.LastSeen = time.Time{}, time.Time{}
+		if !ok || w.Series != 10 || !reflect.DeepEqual(g, w) {
+			t.Errorf("%s: got %+v, want %+v", name, g, w)
+		}
+	}
+	if o := MergeTrackers(nil).Overview(); len(o.Metrics) != 0 {
+		t.Errorf("no trackers: %+v", o)
+	}
+}
+
+// The merged tracker has the limits of one tracker, and tells it.
+func TestMergeTrackersLimits(t *testing.T) {
+	tracker := func(from int) *Tracker {
+		m := &metric{typ: "sum", points: 1, series: map[uint64]struct{}{}, keys: map[keyID]*keyStat{}}
+		vals := map[string]uint64{}
+		for i := range maxSeries * 2 / 3 {
+			m.series[uint64(from+i)] = struct{}{}
+			if i < maxValues*2/3 {
+				vals[strconv.Itoa(from+i)] = 1
+			}
+		}
+		for i := range maxKeys * 2 / 3 {
+			m.keys[keyID{name: strconv.Itoa(from + i)}] = &keyStat{values: map[string]uint64{}}
+		}
+		m.keys[keyID{name: "pod"}] = &keyStat{values: vals}
+		tr := New()
+		for i := range maxMetrics * 2 / 3 {
+			tr.metrics[strconv.Itoa(from+i)] = &metric{points: 2}
+		}
+		tr.metrics["a"] = m
+		return tr
+	}
+	got := MergeTrackers([]*Tracker{tracker(0), tracker(1_000_000)})
+	m := got.metrics["a"]
+	if len(m.series) != maxSeries || !m.seriesCapped || len(m.keys) != maxKeys {
+		t.Errorf("%d series (capped %v), %d keys", len(m.series), m.seriesCapped, len(m.keys))
+	}
+	if k := m.keys[keyID{name: "pod"}]; len(k.values) != maxValues || !k.capped {
+		t.Errorf("%d values, capped %v", len(k.values), k.capped)
+	}
+	if len(got.metrics) != maxMetrics || got.dropped == 0 {
+		t.Errorf("%d metrics, %d points dropped", len(got.metrics), got.dropped)
+	}
+}
 
 func TestMergeOverviews(t *testing.T) {
 	o := MergeOverviews([]Overview{

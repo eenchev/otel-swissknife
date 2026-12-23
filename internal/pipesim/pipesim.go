@@ -49,7 +49,6 @@ const MaxItems = 20000
 func Inputs(recs []*capture.Record) ([]Input, error) {
 	type group struct {
 		first uint64
-		at    time.Time
 		sig   model.Signal
 		recs  []*capture.Record
 	}
@@ -62,7 +61,7 @@ func Inputs(recs []*capture.Record) ([]Input, error) {
 		}
 		g, ok := groups[key]
 		if !ok {
-			g = &group{first: r.Seq, at: received(r), sig: r.Signal}
+			g = &group{first: r.Seq, sig: r.Signal}
 			groups[key] = g
 		}
 		g.first = min(g.first, r.Seq)
@@ -80,37 +79,28 @@ func Inputs(recs []*capture.Record) ([]Input, error) {
 		if err != nil {
 			return nil, err
 		}
-		first := g.recs[0]
-		out = append(out, Input{
-			Signal: g.sig, Msg: msg, Received: g.at, Headers: headers(first), Results: results(first),
-		})
+		in := input(g.recs[0])
+		in.Msg = msg
+		out = append(out, in)
 	}
 	return out, nil
 }
 
-func headers(r *capture.Record) map[string]string {
-	if r.Request == nil {
-		return nil
+// input is the request that r came in, without its message.
+func input(r *capture.Record) Input {
+	in := Input{Signal: r.Signal, Received: r.Captured}
+	req, ok := r.RequestView()
+	if !ok {
+		return in
 	}
-	return r.Request.Headers
-}
-
-func results(r *capture.Record) map[string]flow.Result {
-	if r.Request == nil {
-		return nil
+	if !req.Received.IsZero() {
+		in.Received = req.Received
 	}
-	out := map[string]flow.Result{}
-	for _, d := range r.Request.Results() {
-		out[d.Destination] = d.Result
+	in.Headers, in.Results = req.Headers, make(map[string]flow.Result, len(req.Results))
+	for _, d := range req.Results {
+		in.Results[d.Destination] = d.Result
 	}
-	return out
-}
-
-func received(r *capture.Record) time.Time {
-	if r.Request != nil && !r.Request.Received.IsZero() {
-		return r.Request.Received
-	}
-	return r.Captured
+	return in
 }
 
 // Count is the size of the data at one point of the pipeline.

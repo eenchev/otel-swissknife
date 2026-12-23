@@ -111,7 +111,18 @@ const mainConfig = `
 opamp: {listen: %q}
 captures:
   - {id: all, name: all, signal: traces, persist: true}
+contracts: {registry: [%q]}
 `
+
+// registry is the folder with the semantic conventions of the deployments.
+func registry(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.Abs("../../examples/contracts/registry")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
 
 // newStandalone starts one standalone process.
 func newStandalone(t *testing.T) *deployment {
@@ -121,13 +132,19 @@ func newStandalone(t *testing.T) *deployment {
 	d.opamp = freeAddr(t)
 	d.api, d.otlp = "http://"+ui, "http://"+otlp
 	p := d.run("standalone", d.api, fmt.Sprintf("ui: {listen: %q}\nstorage: {type: file, data_dir: %q, save_interval: 200ms}\n",
-		ui, t.TempDir())+fmt.Sprintf(pipelineConfig, otlp, d.backend.url)+fmt.Sprintf(mainConfig, d.opamp))
+		ui, t.TempDir())+fmt.Sprintf(pipelineConfig, otlp, d.backend.url)+fmt.Sprintf(mainConfig, d.opamp, registry(t)))
 	d.procs[partAPI], d.procs[partData], d.procs[partAnalysis] = p, p, p
 	return d
 }
 
 // newCluster starts Main, two ingestors and an analyzer on one folder.
 func newCluster(t *testing.T) *deployment {
+	t.Helper()
+	return newClusterOf(t, 1)
+}
+
+// newClusterOf is newCluster with more analyzers: an-1, an-2 and so on.
+func newClusterOf(t *testing.T, analyzers int) *deployment {
 	t.Helper()
 	d := &deployment{t: t, backend: newBackend(t), procs: map[string]*process{}}
 	role := func(name string) string {
@@ -149,9 +166,12 @@ shared_storage: {type: file, dir: %q, partitions: 2, status_interval: 1s, settle
 	d.procs[partData] = headless("ingestor", "ing-1", fmt.Sprintf(pipelineConfig, otlp, d.backend.url))
 	headless("ingestor", "ing-2", fmt.Sprintf(pipelineConfig, freeAddr(t), d.backend.url))
 	d.procs[partAPI] = d.run("main", d.api, role("main")+
-		fmt.Sprintf("ui: {listen: %q}\nstorage: {data_dir: %q, instance_id: main-1}\n", ui, t.TempDir())+fmt.Sprintf(mainConfig, d.opamp))
-	d.procs[partAnalysis] = headless("analyzer", "an-1",
-		"analyzer: {checkpoint_interval: 200ms, poll_interval: 100ms}\n")
+		fmt.Sprintf("ui: {listen: %q}\nstorage: {data_dir: %q, instance_id: main-1}\n", ui, t.TempDir())+fmt.Sprintf(mainConfig, d.opamp, registry(t)))
+	const analyzer = "analyzer: {checkpoint_interval: 200ms, poll_interval: 100ms}\n"
+	d.procs[partAnalysis] = headless("analyzer", "an-1", analyzer)
+	for i := 2; i <= analyzers; i++ {
+		headless("analyzer", fmt.Sprintf("an-%d", i), analyzer)
+	}
 	d.wait("the cluster to be complete", func() bool {
 		var in struct {
 			Instances []struct {
@@ -173,7 +193,7 @@ shared_storage: {type: file, dir: %q, partitions: 2, status_interval: 1s, settle
 			} `json:"partitions"`
 		}
 		d.get("/cluster/partitions", &ps)
-		return up["ingestor"] == 2 && up["analyzer"] == 1 && len(ps.Partitions) == 2 &&
+		return up["ingestor"] == 2 && up["analyzer"] == analyzers && len(ps.Partitions) == 2 &&
 			ps.Partitions[0].Holder != "" && ps.Partitions[1].Holder != "" && d.code(http.MethodGet, "/processors", nil) == 200
 	})
 	return d
