@@ -60,7 +60,7 @@ func (r *Receivers) httpExport(w http.ResponseWriter, req *http.Request, sig mod
 	if isJSON {
 		transport = "http/json"
 	}
-	data, code, err := readBody(w, req, maxBytes)
+	data, code, err := readBody(w, req, contentEncoding(req), maxBytes)
 	if err != nil {
 		r.p.Rejected(sig, transport, bodyReason(code))
 		writeStatus(w, isJSON, code, err.Error())
@@ -90,7 +90,8 @@ func (r *Receivers) httpExport(w http.ResponseWriter, req *http.Request, sig mod
 		enc = ingest.EncodingJSON
 	}
 	in.ev = ingest.Event{
-		Protocol: ingest.ProtocolOTLP, Transport: ingest.TransportHTTP, Encoding: enc, Raw: httpRaw(req, data),
+		Protocol: ingest.ProtocolOTLP, Transport: ingest.TransportHTTP, Encoding: enc,
+		Raw: httpRaw(req, data, contentEncoding(req)),
 	}
 	reply, err := r.ingest(req.Context(), in)
 	if err != nil {
@@ -114,23 +115,28 @@ func lowerHeaders(h http.Header) map[string][]string {
 	return out
 }
 
+func contentEncoding(req *http.Request) string {
+	return strings.ToLower(req.Header.Get("Content-Encoding"))
+}
+
 // httpRaw is the raw payload of an HTTP request: the body after the
-// Content-Encoding is removed, with the content type and encoding.
-func httpRaw(req *http.Request, body []byte) *ingest.Raw {
-	ce := req.Header.Get("Content-Encoding")
+// encoding enc is removed, with the content type and encoding.
+func httpRaw(req *http.Request, body []byte, enc string) *ingest.Raw {
 	return &ingest.Raw{
-		Data: body, ContentType: req.Header.Get("Content-Type"), ContentEncoding: ce,
-		Decoded: ce != "" && !strings.EqualFold(ce, "identity"), Boundary: ingest.BoundaryHTTPBody,
+		Data: body, ContentType: req.Header.Get("Content-Type"), ContentEncoding: req.Header.Get("Content-Encoding"),
+		Decoded: enc != "" && enc != "identity", Boundary: ingest.BoundaryHTTPBody,
 	}
 }
 
 var errTooLarge = errors.New("request too large")
 
-// readBody reads the body (plain, gzip, zstd or snappy), at most maxBytes after
-// decompression. On error it also returns the HTTP status to answer.
-func readBody(w http.ResponseWriter, req *http.Request, maxBytes int64) (data []byte, status int, err error) {
+// readBody reads the body with the encoding enc (plain, gzip, zstd or snappy),
+// at most maxBytes after decompression. On error it also returns the HTTP status to answer.
+func readBody(
+	w http.ResponseWriter, req *http.Request, enc string, maxBytes int64,
+) (data []byte, status int, err error) {
 	body := http.MaxBytesReader(w, req.Body, maxBytes)
-	data, err = compression.Decode(strings.ToLower(req.Header.Get("Content-Encoding")), body, maxBytes)
+	data, err = compression.Decode(enc, body, maxBytes)
 	if errors.Is(err, compression.ErrUnsupported) {
 		return nil, http.StatusUnsupportedMediaType, err
 	}

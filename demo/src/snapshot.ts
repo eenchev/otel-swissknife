@@ -27,6 +27,8 @@ export interface Manifest {
   frames: number[];
   /** The length of the recording in ms: the frames play in a loop. */
   length_ms: number;
+  /** The signal of each capture, by its id. */
+  signals: Record<string, string>;
   /**
    * The answers of each request key: a list has one file per frame. A string
    * is an answer that does not change (the detail of an item, a trace): its
@@ -56,11 +58,16 @@ export function packEntry(frame: number, n: number): string {
   return `${String(frame)}-${String(Math.floor(n / PACK))}#${String(n % PACK)}`;
 }
 
-/** The file, the line and the frame of a pack entry. */
-export function packed(entry: string): { file: string; line: number; frame: number } {
+/**
+ * The file, the line and the frame of a pack entry. The file otlp has, in the
+ * same line, the OTLP request of the item, or of the spans and the logs of
+ * the trace: "Edit & resend" asks for it.
+ */
+export function packed(entry: string): { file: string; otlp: string; line: number; frame: number } {
   const [name = "", line] = entry.split("#");
   return {
     file: `/snap/pack-${name}.jsonl`,
+    otlp: `/snap/otlp-${name}.jsonl`,
     line: Number(line),
     frame: Number(name.split("-")[0]),
   };
@@ -152,6 +159,11 @@ export function lastPage(value: unknown): unknown {
   return page;
 }
 
+/** The request of a trace, as the item detail makes it. */
+export function tracePath(id: string): string {
+  return `/api/v1/traces/${encodeURIComponent(id)}`;
+}
+
 /** The request of one full item, as the item detail makes it (web/src/pages/items.tsx). */
 export function itemPath(capture: string, seq: number): string {
   return `/api/v1/captures/${encodeURIComponent(capture)}/items/${String(seq)}`;
@@ -170,6 +182,16 @@ export function itemSeqs(value: unknown): number[] {
 export function flamePath(capture: string, seq?: number): string {
   const item = seq === undefined ? "" : `&seq=${String(seq)}`;
   return `/api/v1/profiles/flame?sample_type=&capture=${encodeURIComponent(capture)}${item}`;
+}
+
+/**
+ * withoutItems is the text of a recorded item list without the rows of these
+ * paths (itemPath). The recording does not have their details.
+ */
+export function withoutItems(text: string, capture: string, lost: ReadonlySet<string>): string {
+  // The number tokens are no JSON: encode makes them again.
+  const page = JSON.parse(text.replace(/(?<!")(@@[SsM]-?\d+@@)(?!")/g, '{"__token":"$1"}')) as { items: { seq: number }[] };
+  return encode({ ...page, items: page.items.filter(({ seq }) => !lost.has(itemPath(capture, seq))) });
 }
 
 /** The OpAMP agent list. */

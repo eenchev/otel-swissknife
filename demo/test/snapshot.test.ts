@@ -17,6 +17,7 @@ import {
   sha256,
   tokenize,
   withoutOpAMPClient,
+  withoutItems,
 } from "../src/snapshot";
 
 const AT = Date.parse("2026-12-17T10:00:00.000Z");
@@ -41,12 +42,19 @@ describe("frameAt", () => {
 
 describe("packs", () => {
   it("gives each answer a line in a pack of its frame", () => {
-    expect(packed(packEntry(3, 0))).toEqual({ file: "/snap/pack-3-0.jsonl", line: 0, frame: 3 });
+    expect(packed(packEntry(3, 0))).toEqual({ file: "/snap/pack-3-0.jsonl", otlp: "/snap/otlp-3-0.jsonl", line: 0, frame: 3 });
     expect(packed(packEntry(12, 2 * PACK + 7))).toEqual({
-      file: "/snap/pack-12-2.jsonl",
+      file: "/snap/pack-12-2.jsonl", otlp: "/snap/otlp-12-2.jsonl",
       line: 7,
       frame: 12,
     });
+  });
+});
+
+describe("withoutItems", () => {
+  it("removes the lost rows and keeps the tokens", () => {
+    const text = '{"at":@@S-5@@,"items":[{"seq":2,"t":"@@T1@@"},{"seq":1,"m":@@M7@@}]}';
+    expect(withoutItems(text, "c", new Set([itemPath("c", 2)]))).toBe('{"at":@@S-5@@,"items":[{"seq":1,"m":@@M7@@}]}');
   });
 });
 

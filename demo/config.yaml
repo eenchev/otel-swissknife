@@ -1,6 +1,7 @@
 # The config of the public demo (docs/demo.md). The recorder starts
 # synthetic load through the proxy pipeline, and demofeed (cmd/demofeed)
-# sends made-up Kafka messages and OpAMP agents. No real data comes in:
+# sends made-up Kafka messages, Zipkin, Prometheus and OTel Arrow data, and
+# OpAMP agents. No real data comes in:
 #   - the receivers, the Kafka broker and the OpAMP server use only
 #     127.0.0.1 of the CI runner;
 #   - all destinations are black holes.
@@ -13,6 +14,8 @@ receivers:
     listen: 127.0.0.1:4318
     # Browser apps of this origin can send OTLP/HTTP (docs/receiver-auth.md).
     cors: { allowed_origins: ["https://standalone.otel-swissknife.interesting.services"], max_age: 600 }
+  # demofeed sends the data of a "notification" service (docs/arrow.md).
+  arrow: { listen: 127.0.0.1:4319 }
   # The in-process broker of demofeed, with made-up order events of an
   # "inventory" service (docs/kafka.md).
   kafka:
@@ -26,6 +29,12 @@ ui:
 opamp:
   listen: 127.0.0.1:4320
 response_mode: primary
+
+# The captures are in an SQLite database (persist: true), so a restart keeps them
+# (docs/storage.md). demo/start.sh sets the folder.
+storage:
+  type: sqlite
+  data_dir: ${OSK_DEMO_DIR}/standalone
 
 destinations:
   # The primary: a backend that is a little slow.
@@ -106,33 +115,39 @@ sampling:
 captures:
   - name: checkout flow
     signal: traces
+    persist: true
     match:
       - { field: resource.app.flow, op: eq, value: checkout }
     limits: { max_items: 5000 }
   - name: payment logs
     signal: logs
+    persist: true
     match:
       - { field: service, op: eq, value: payment }
       - { field: body, op: not_regex, value: "^debug" }
     limits: { max_items: 500 }
   - name: orders placed
     signal: metrics
+    persist: true
     match:
       - { field: metric.name, op: eq, value: orders.placed }
     limits: { max_items: 500 }
   - name: payment profiles
     signal: profiles
+    persist: true
     match:
       - { field: service, op: eq, value: payment }
     limits: { max_items: 500 }
   - name: error spans
     signal: traces
+    persist: true
     match:
       - { field: error, op: eq, value: "true" }
     limits: { max_items: 500 }
   # Structured log bodies, with the filter op json (docs/capture.md).
   - name: JSON logs
     signal: logs
+    persist: true
     match:
       - { field: body, op: json }
     limits: { max_items: 500 }
