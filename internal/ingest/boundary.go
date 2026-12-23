@@ -17,6 +17,9 @@ var (
 	// ErrTooLarge means the event is larger than the limit, also without
 	// its payloads: a retry cannot help.
 	ErrTooLarge = errors.New("ingress event too large")
+	// ErrUncommitted is an ErrUnavailable for an event that the writer
+	// has: the caller stopped to wait, but the commit can still come.
+	ErrUncommitted = fmt.Errorf("%w: the commit did not come in time", ErrUnavailable)
 )
 
 // Appender writes an event durably (archive.Writer). Append returns nil
@@ -31,6 +34,7 @@ type Boundary struct {
 	app     Appender
 	raw     bool
 	timeout time.Duration
+	results *Deliveries
 }
 
 // NewBoundary makes the boundary of an ingestor: it writes each event
@@ -39,6 +43,10 @@ type Boundary struct {
 func NewBoundary(app Appender, raw bool, timeout time.Duration) *Boundary {
 	return &Boundary{app: app, raw: raw, timeout: timeout}
 }
+
+// SetDeliveries tells the analyzers through d that a request was refused
+// although its event can still be committed. Call it before the first Admit.
+func (b *Boundary) SetDeliveries(d *Deliveries) { b.results = d }
 
 // Active tells whether events cross the boundary. When it is false, the
 // adapters need not make events.
@@ -71,6 +79,11 @@ func (b *Boundary) Admit(ctx context.Context, ev *Event) error {
 	if err != nil {
 		if !errors.Is(err, ErrTooLarge) && !errors.Is(err, ErrUnavailable) {
 			err = fmt.Errorf("%w: %w", ErrUnavailable, err)
+		}
+		// The client sends the request again, as a new event. A Kafka record
+		// keeps its id: the next try has the results.
+		if b.results != nil && ev.Kafka == nil && errors.Is(err, ErrUncommitted) {
+			b.results.refused(ev)
 		}
 		Stats.failed(ev, err)
 		return err

@@ -218,7 +218,7 @@ func (b *batch) wait(ctx context.Context) error {
 	case <-b.done:
 		return b.err
 	case <-ctx.Done():
-		return fmt.Errorf("%w: %w", ingest.ErrUnavailable, ctx.Err())
+		return fmt.Errorf("%w: %w", ingest.ErrUncommitted, ctx.Err())
 	}
 }
 

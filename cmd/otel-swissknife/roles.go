@@ -178,6 +178,7 @@ func (a *proc) startRole(cfg *config.Config, id storage.Identity, st objstore.St
 	a.pipe.SetBoundary(b, int64(in.MaxPending)/4)
 	a.dist.deliveries = ingest.NewDeliveries(w, in.ResultsInterval.D())
 	a.pipe.SetDeliveries(a.dist.deliveries)
+	b.SetDeliveries(a.dist.deliveries)
 	a.startCommands(cmds, id, cfg.SharedStorage)
 	a.startSettings(cfg.SharedStorage, id, a.dist.desired, a.dist.preflight)
 	return nil

@@ -315,6 +315,25 @@ func (r *Record) RequestView() (v flow.RequestView, ok bool) {
 	return v, false
 }
 
+// answer is what the destinations answered to the request of a stored
+// record; nil when the record does not have it.
+func (r *Record) answer() *flow.Delivery {
+	if r.loaded == nil {
+		return nil
+	}
+	if d := r.loaded.delivery.Load(); d != nil {
+		if d == unknown {
+			return nil
+		}
+		return d
+	}
+	var v flow.RequestView
+	if r.loaded.pending || json.Unmarshal(r.requestJSON(), &v) != nil {
+		return nil
+	}
+	return &flow.Delivery{EventID: r.EventID, Signal: r.Signal, Forwarded: v.Forwarded, Results: v.Results}
+}
+
 // loadedRequest is the stored request with the delivery that came later.
 func (r *Record) loadedRequest() any {
 	raw := r.requestJSON()

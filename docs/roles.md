@@ -161,6 +161,16 @@ An ingestor forwards like the standalone app, also with a [`loadbalance` destina
 | `TestDistributedLoad` | 600 requests from 12 clients through 2 ingestors and 2 analyzers. It logs the rates (`go test -run DistributedLoad -v`). |
 | `TestCaptureCatalogSync` | Main publishes a capture, the analyzer applies it and saves the items, Main shows them, and a delete reaches the analyzer. |
 
+`internal/parity/multi_test.go` starts Main, two ingestors and up to three analyzers as real processes on S3 storage with faults (`go test -run Fleet ./internal/parity`). After each test, each accepted span is on Main one time, with the answer of the destination, the findings are exact, and no event waits:
+
+| Test | What it shows |
+|---|---|
+| `TestFleetAnalyzerFaults` | One analyzer is killed and one hangs during the load, with compaction each second and reads of the full capture. The other analyzers take the partitions 7 to 12 seconds later, with a lease of 4 seconds. |
+| `TestFleetIngestorRestart` | An ingestor is killed and starts again during the load. The clients go on through the other one. |
+| `TestFleetBadStorage` | The storage is slow, then slow with errors while an analyzer is killed, then away. The clients get retryable errors, the memory stays limited, and all recovers. |
+| `TestFleetUnevenPartitions` | 20,000 events of Kafka go to one partition. The events of the other partitions do not wait for them. |
+| `TestFleetConcurrentSettings` | Many users change the settings on two Mains, and the leader is killed. Each version has one winner and one audit record. |
+
 `web/src/pages/clusterPerf.test.tsx` renders the Cluster page with 500 boots and 1024 partitions, and fails when the render becomes slow.
 
 ## Examples
