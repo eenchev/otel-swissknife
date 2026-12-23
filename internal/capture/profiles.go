@@ -107,7 +107,7 @@ func (s *Session) profileViews() ([]*model.View, error) {
 }
 
 // views returns the item of a record as views: its own view, or the views
-// of its OTLP/JSON when it is loaded from disk.
+// of its body.
 func (r *Record) views() ([]*model.View, error) {
 	if r.view != nil {
 		return []*model.View{r.view}, nil

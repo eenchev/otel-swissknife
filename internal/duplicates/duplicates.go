@@ -7,11 +7,11 @@ package duplicates
 import (
 	"cmp"
 	"encoding/binary"
-	"hash/fnv"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/cespare/xxhash/v2"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	"google.golang.org/protobuf/proto"
 
@@ -104,6 +104,8 @@ type Session struct {
 	res   *resourcepb.Resource // the resource of rHash
 	rSet  bool
 	rHash uint64
+	hash  xxhash.Digest
+	buf   []byte
 }
 
 type item struct {
@@ -118,7 +120,8 @@ func (d *Detector) Begin(recv time.Time) *Session { return &Session{d: d, recv: 
 
 // Item adds one item of the request.
 func (s *Session) Item(v *model.View) {
-	h := fnv.New64a()
+	h := &s.hash
+	h.Reset()
 	switch {
 	case v.Span() != nil:
 		if len(v.Span().GetSpanId()) == 0 {
@@ -127,12 +130,12 @@ func (s *Session) Item(v *model.View) {
 		_, _ = h.Write(v.Span().GetTraceId())
 		_, _ = h.Write(v.Span().GetSpanId())
 	case v.Log() != nil:
-		s.resource(h, v)
-		write(h, v.Log())
+		s.resource(v)
+		s.content(v, v.Log())
 	case v.Point() != nil:
-		s.resource(h, v)
-		_, _ = h.Write([]byte(v.Name))
-		write(h, v.Point())
+		s.resource(v)
+		_, _ = h.WriteString(v.Name)
+		s.content(v, v.Point())
 	case len(v.Profile().GetProfileId()) > 0:
 		_, _ = h.Write(v.Profile().GetProfileId())
 	default:
@@ -143,18 +146,30 @@ func (s *Session) Item(v *model.View) {
 
 // resource adds the hash of the resource. The items of one resource come
 // one after another, so the session hashes it one time.
-func (s *Session) resource(h interface{ Write([]byte) (int, error) }, v *model.View) {
+func (s *Session) resource(v *model.View) {
 	if !s.rSet || s.res != v.Resource {
-		r := fnv.New64a()
-		write(r, v.Resource)
-		s.res, s.rSet, s.rHash = v.Resource, true, r.Sum64()
+		s.res, s.rSet, s.rHash = v.Resource, true, xxhash.Sum64(s.encode(v.Resource))
 	}
-	_, _ = h.Write(binary.LittleEndian.AppendUint64(nil, s.rHash))
+	var b [8]byte
+	binary.LittleEndian.PutUint64(b[:], s.rHash)
+	_, _ = s.hash.Write(b[:])
 }
 
-func write(h interface{ Write([]byte) (int, error) }, m proto.Message) {
-	b, _ := proto.MarshalOptions{Deterministic: true}.Marshal(m)
-	_, _ = h.Write(b)
+// content adds the item m of v. The senders write the fields in the order
+// of their numbers, as encode does: the bytes of the sender and the bytes
+// of encode are the same.
+func (s *Session) content(v *model.View, m proto.Message) {
+	b := v.Bytes()
+	if b == nil {
+		b = s.encode(m)
+	}
+	_, _ = s.hash.Write(b)
+}
+
+// encode returns the encoding of m, valid until the next call.
+func (s *Session) encode(m proto.Message) []byte {
+	s.buf, _ = proto.MarshalOptions{Deterministic: true}.MarshalAppend(s.buf[:0], m)
+	return s.buf
 }
 
 // Done records the items of the request.

@@ -17,7 +17,7 @@ import (
 )
 
 // recentVersion is the version of a recent record.
-const recentVersion = 1
+const recentVersion = 2
 
 // maxRecent limits a recent record, stored and decoded.
 const maxRecent = 64 << 20
@@ -35,9 +35,10 @@ type recent struct {
 }
 
 type recentTail struct {
-	ID    string            `json:"id"`
-	Meta  json.RawMessage   `json:"meta"`
-	Items []json.RawMessage `json:"items"`
+	ID   string          `json:"id"`
+	Meta json.RawMessage `json:"meta"`
+	// Items is the result of storage.EncodeItems.
+	Items []byte `json:"items"`
 }
 
 // RecentStore keeps the recent records: an analyzer writes its own, Main
@@ -72,7 +73,7 @@ func NewRecentStore(st objstore.Store, tenant string) (*RecentStore, error) {
 	}, nil
 }
 
-func (s *RecentStore) prefix() string { return "recent/v1/" + s.tenant + "/" }
+func (s *RecentStore) prefix() string { return "recent/v2/" + s.tenant + "/" }
 
 func (s *RecentStore) key(instance string) string { return s.prefix() + instance + ".json.zst" }
 
@@ -86,11 +87,7 @@ func (s *RecentStore) Publish(ctx context.Context, id storage.Identity, tails []
 	}
 	r := recent{Version: recentVersion, Identity: id}
 	for _, c := range tails {
-		t := recentTail{ID: c.ID, Meta: c.Meta, Items: make([]json.RawMessage, 0, len(c.Items))}
-		for _, it := range c.Items {
-			t.Items = append(t.Items, it.Data)
-		}
-		r.Tails = append(r.Tails, t)
+		r.Tails = append(r.Tails, recentTail{ID: c.ID, Meta: c.Meta, Items: storage.EncodeItems(c.Items)})
 	}
 	data, err := json.Marshal(r)
 	if err != nil {
@@ -174,15 +171,11 @@ func (s *RecentStore) read(ctx context.Context, key string) ([]storage.Capture, 
 	}
 	var out []storage.Capture
 	for _, t := range r.Tails {
-		c := storage.Capture{ID: t.ID, Origin: r.Identity, Meta: t.Meta}
-		for _, raw := range t.Items {
-			it, err := storage.NewItem(raw)
-			if err != nil {
-				return nil, fmt.Errorf("recent items: %s: %w", key, err)
-			}
-			c.Items = append(c.Items, it)
+		items, err := storage.DecodeItems(t.Items)
+		if err != nil {
+			return nil, fmt.Errorf("recent items: %s: %w", key, err)
 		}
-		out = append(out, c)
+		out = append(out, storage.Capture{ID: t.ID, Origin: r.Identity, Meta: t.Meta, Items: items})
 	}
 	return out, nil
 }

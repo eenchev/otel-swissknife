@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -86,11 +85,9 @@ func feed(t *testing.T, p *pipeline.Pipeline, s *Store, part int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var wg sync.WaitGroup
 	p.Handle(model.Traces, req, raw, pipeline.Meta{
-		Transport: "test", NoForward: true, Wait: true, Done: &wg, Detectors: s.Detectors(part),
+		Transport: "test", NoForward: true, Inline: true, Detectors: s.Detectors(part),
 	})
-	wg.Wait()
 }
 
 func piiCount(d *pipeline.Detectors) uint64 {
@@ -365,11 +362,9 @@ func feedKeys(t *testing.T, p *pipeline.Pipeline, s *Store, part, n int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var wg sync.WaitGroup
 	p.Handle(model.Traces, req, raw, pipeline.Meta{
-		Transport: "test", NoForward: true, Wait: true, Done: &wg, Detectors: s.Detectors(part),
+		Transport: "test", NoForward: true, Inline: true, Detectors: s.Detectors(part),
 	})
-	wg.Wait()
 }
 
 // One hot partition and three mostly idle ones: the hot one stops at its
@@ -439,13 +434,11 @@ func TestRoundTrip(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var wg sync.WaitGroup
 			sig := model.Traces
 			if _, ok := req.(*colmetricspb.ExportMetricsServiceRequest); ok {
 				sig = model.Metrics
 			}
-			pa.Handle(sig, req, raw, pipeline.Meta{Transport: "t", NoForward: true, Wait: true, Done: &wg, Detectors: a.Detectors(0)})
-			wg.Wait()
+			pa.Handle(sig, req, raw, pipeline.Meta{Transport: "t", NoForward: true, Inline: true, Detectors: a.Detectors(0)})
 		}
 	}
 	feed(t, pa, a, 0)

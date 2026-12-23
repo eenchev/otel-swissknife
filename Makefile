@@ -36,9 +36,10 @@ bench:
 # (docs/performance.md). PERF_ONLY picks workloads by a part of their name.
 # PERF_SPLIT=1 gives the clients, the storage, the ingestors and the other
 # processes one CPU each (Linux). PERF_BIN measures another binary.
+# PERF_SIGNAL is traces (default), metrics, logs or profiles.
 PERF_TIME ?= 30s
 perf:
-	OSK_PERF=$(PERF_TIME) OSK_PERF_ONLY="$(PERF_ONLY)" OSK_PERF_SPLIT=$(PERF_SPLIT) OSK_PERF_BIN=$(PERF_BIN) go test -count=1 -timeout 60m -v -run TestPerformance ./internal/parity
+	OSK_PERF=$(PERF_TIME) OSK_PERF_ONLY="$(PERF_ONLY)" OSK_PERF_SPLIT=$(PERF_SPLIT) OSK_PERF_BIN=$(PERF_BIN) OSK_PERF_SIGNAL=$(PERF_SIGNAL) go test -count=1 -timeout 60m -v -run TestPerformance ./internal/parity
 
 test:
 	go test ./...

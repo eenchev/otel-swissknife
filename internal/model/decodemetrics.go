@@ -1,0 +1,182 @@
+package model
+
+import (
+	"encoding/binary"
+	"math"
+
+	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
+)
+
+func (d *decoder) resourceMetrics(b []byte) *metricspb.ResourceMetrics {
+	r := &metricspb.ResourceMetrics{ScopeMetrics: repeated[metricspb.ScopeMetrics](d, b, 2)}
+	d.container(b, &r.SchemaUrl,
+		func(b []byte) { set(d, &r.Resource, d.resource(b)) },
+		func(b []byte) { r.ScopeMetrics = append(r.ScopeMetrics, d.scopeMetrics(b)) })
+	return r
+}
+
+func (d *decoder) scopeMetrics(b []byte) *metricspb.ScopeMetrics {
+	s := &metricspb.ScopeMetrics{Metrics: repeated[metricspb.Metric](d, b, 2)}
+	d.container(b, &s.SchemaUrl,
+		func(b []byte) { set(d, &s.Scope, d.scope(b)) },
+		func(b []byte) { s.Metrics = append(s.Metrics, d.metric(b)) })
+	return s
+}
+
+func (d *decoder) metric(b []byte) *metricspb.Metric {
+	m := &metricspb.Metric{}
+	kvs := d.attrs(b, 12)
+	for c := d.read(b); c.next(); {
+		switch c.tag {
+		case 1<<3 | bytesT:
+			m.Name = c.str()
+		case 2<<3 | bytesT:
+			m.Description = c.str()
+		case 3<<3 | bytesT:
+			m.Unit = c.str()
+		case 12<<3 | bytesT:
+			kvs.add(&c)
+		default:
+			if m.Data != nil {
+				d.odd = true
+				return m
+			}
+			d.metricData(&c, m)
+		}
+	}
+	m.Metadata = kvs.list
+	return m
+}
+
+func (d *decoder) metricData(c *cursor, m *metricspb.Metric) {
+	switch c.tag {
+	case 5<<3 | bytesT:
+		m.Data = &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: list(d, c.s, 1, d.numberPoint)}}
+	case 7<<3 | bytesT:
+		m.Data = &metricspb.Metric_Sum{Sum: d.sum(c.s)}
+	case 9<<3 | bytesT:
+		m.Data = &metricspb.Metric_Histogram{Histogram: d.histogram(c.s)}
+	case 10<<3 | bytesT:
+		m.Data = &metricspb.Metric_ExponentialHistogram{
+			ExponentialHistogram: slow(d, c.s, &metricspb.ExponentialHistogram{}),
+		}
+	case 11<<3 | bytesT:
+		m.Data = &metricspb.Metric_Summary{Summary: slow(d, c.s, &metricspb.Summary{})}
+	default:
+		d.odd = true
+	}
+}
+
+func (d *decoder) sum(b []byte) *metricspb.Sum {
+	s := &metricspb.Sum{DataPoints: repeated[metricspb.NumberDataPoint](d, b, 1)}
+	for c := d.read(b); c.next(); {
+		switch c.tag {
+		case 1<<3 | bytesT:
+			s.DataPoints = append(s.DataPoints, d.numberPoint(c.s))
+		case 2<<3 | varint:
+			s.AggregationTemporality = metricspb.AggregationTemporality(c.i32())
+		case 3<<3 | varint:
+			s.IsMonotonic = c.v != 0
+		default:
+			d.odd = true
+		}
+	}
+	return s
+}
+
+func (d *decoder) histogram(b []byte) *metricspb.Histogram {
+	h := &metricspb.Histogram{DataPoints: repeated[metricspb.HistogramDataPoint](d, b, 1)}
+	for c := d.read(b); c.next(); {
+		switch c.tag {
+		case 1<<3 | bytesT:
+			h.DataPoints = append(h.DataPoints, d.histogramPoint(c.s))
+		case 2<<3 | varint:
+			h.AggregationTemporality = metricspb.AggregationTemporality(c.i32())
+		default:
+			d.odd = true
+		}
+	}
+	return h
+}
+
+func (d *decoder) numberPoint(b []byte) *metricspb.NumberDataPoint {
+	p := &metricspb.NumberDataPoint{}
+	kvs := d.attrs(b, 7)
+	for c := d.read(b); c.next(); {
+		switch c.tag {
+		case 2<<3 | fixed64:
+			p.StartTimeUnixNano = c.v
+		case 3<<3 | fixed64:
+			p.TimeUnixNano = c.v
+		case 4<<3 | fixed64: // the last value counts
+			p.Value = &metricspb.NumberDataPoint_AsDouble{AsDouble: c.float()}
+		case 5<<3 | bytesT:
+			p.Exemplars = append(p.Exemplars, slow(d, c.s, &metricspb.Exemplar{}))
+		case 6<<3 | fixed64:
+			p.Value = &metricspb.NumberDataPoint_AsInt{AsInt: c.i64()}
+		case 7<<3 | bytesT:
+			kvs.add(&c)
+		case 8<<3 | varint:
+			p.Flags = c.u32()
+		default:
+			d.odd = true
+		}
+	}
+	p.Attributes = kvs.list
+	return p
+}
+
+func (d *decoder) histogramPoint(b []byte) *metricspb.HistogramDataPoint {
+	p := &metricspb.HistogramDataPoint{}
+	kvs := d.attrs(b, 9)
+	for c := d.read(b); c.next(); {
+		switch c.tag {
+		case 2<<3 | fixed64:
+			p.StartTimeUnixNano = c.v
+		case 3<<3 | fixed64:
+			p.TimeUnixNano = c.v
+		case 4<<3 | fixed64:
+			p.Count = c.v
+		case 5<<3 | fixed64:
+			p.Sum = c.optional()
+		case 6<<3 | bytesT:
+			p.BucketCounts = packed(d, p.BucketCounts, c.s, func(v uint64) uint64 { return v })
+		case 7<<3 | bytesT:
+			p.ExplicitBounds = packed(d, p.ExplicitBounds, c.s, math.Float64frombits)
+		case 8<<3 | bytesT:
+			p.Exemplars = append(p.Exemplars, slow(d, c.s, &metricspb.Exemplar{}))
+		case 9<<3 | bytesT:
+			kvs.add(&c)
+		case 10<<3 | varint:
+			p.Flags = c.u32()
+		case 11<<3 | fixed64:
+			p.Min = c.optional()
+		case 12<<3 | fixed64:
+			p.Max = c.optional()
+		default:
+			d.odd = true
+		}
+	}
+	p.Attributes = kvs.list
+	return p
+}
+
+func (c *cursor) optional() *float64 {
+	v := c.float()
+	return &v
+}
+
+// packed adds the fixed64 values in b to out.
+func packed[T any](d *decoder, out []T, b []byte, conv func(uint64) T) []T {
+	if len(b)%8 != 0 {
+		d.odd = true
+		return out
+	}
+	if out == nil && len(b) > 0 {
+		out = make([]T, 0, len(b)/8)
+	}
+	for ; len(b) > 0; b = b[8:] {
+		out = append(out, conv(binary.LittleEndian.Uint64(b)))
+	}
+	return out
+}

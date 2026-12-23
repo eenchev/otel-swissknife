@@ -31,6 +31,7 @@ The `bench` job of CI runs the same command on each pull request. The job fails 
 | `internal/archive` `BenchmarkAppend` | The durable append of events to the shared archive, with file storage |
 | `internal/archive` `BenchmarkCommit` | The same on a store that takes 30 ms for each call, for events of 1 KiB, 100 KiB and 2.5 MiB and 1, 4 and 16 partitions |
 | `internal/findstore` `BenchmarkCommit` | One commit of the findings of a partition at its full share of the caps |
+| `internal/model` `BenchmarkUnmarshal` | The decode of a request with 500 spans, with the fast decoder and with the protobuf library |
 | `internal/capture` `BenchmarkFind` | The item list of a capture of 50,000 spans: the newest page, a text search, errors only |
 
 To compare two versions of the shared storage, run these commands on the same machine, before and after the change:
@@ -48,18 +49,19 @@ A web test renders an item list of 5,000 items. It checks that fewer than 100 ro
 
 ## Load measurements
 
-`make perf` builds the program and measures real processes in the two setups: one standalone process, and a cluster with Main, two ingestors, two analyzers and 8 partitions. The storage of the cluster is S3 in the memory of the test, and each call takes 10 to 20 ms, as with a real S3. A capture keeps the last 100,000 spans, and a user reads the API at the same time. The test prints the rates, the latency, the CPU, memory and garbage collection of each process, the segments and the time of each stage of their write, the storage calls, the data that waits, the lag and the API times.
+`make perf` builds the program and measures real processes in the two setups: one standalone process, and a cluster with Main, two ingestors, two analyzers and 8 partitions. The storage of the cluster is S3 in the memory of the test, and each call takes 10 to 20 ms, as with a real S3. A capture keeps the last 100,000 items, and a user reads the API at the same time. The test prints the rates, the latency, the CPU, memory and garbage collection of each process, the segments and the time of each stage of their write, the storage calls, the data that waits, the lag and the API times.
 
 ```sh
 make perf                                         # 30 s for each workload
 make perf PERF_TIME=10m PERF_ONLY="bulk, 40/s"    # one long run
 make perf PERF_SPLIT=1                            # one CPU each for clients, storage, ingestors and the rest
 make perf PERF_BIN=/tmp/otel-swissknife-0.4.0     # measure another version
+make perf PERF_SIGNAL=logs                        # traces (default), metrics, logs or profiles
 ```
 
 With `PERF_SPLIT=1` (Linux, 4 CPU cores), the clients, the storage and the ingestors do not take CPU time from each other.
 
-These are the results of one computer with 4 CPU cores (2026-12-23, 15 s for each workload). The clients, the storage and all processes use the same 4 cores. Use the numbers to compare versions and workloads. They do not tell the capacity of a production cluster.
+These are the results of one computer with 4 CPU cores (2026-12-23, 15 s for each workload, before the [faster analyzers](#analyzers-before-and-after)). The clients, the storage and all processes use the same 4 cores. Use the numbers to compare versions and workloads. They do not tell the capacity of a production cluster.
 
 | Workload | Setup | Requests/s | Spans/s | MiB/s | Answer p50 / p95 / p99 | Peak memory |
 |---|---|---|---|---|---|---|
@@ -138,9 +140,36 @@ What changed:
 
 For example, at 0.005 USD for 1,000 writes, one busy ingestor costs about 500 USD each month at `50ms`, 310 USD at `100ms` and 170 USD in version 0.4.0. When the storage is slow, the segments grow and the writes decrease ([store latency](shared-storage.md#store-latency)).
 
-### What limits it now
+## Analyzers: before and after
 
-- **The analyzers.** Ingestion is now faster than the processing. With one core for Main and two analyzers, they processed about 30,000 spans/s, and the ingestors took 190,000. The backlog is safe in the storage, but it must be empty before the end of `retention.max_age`. About 70% of the CPU of an analyzer saves the captures as JSON. Watch the backlog on the Cluster page, and add analyzers.
+This section compares the version with the faster ingestion (above) with the version after it. The delivery guarantee is the same: an analyzer saves the captures, commits the findings, and only then moves the checkpoints.
+
+The runs used `PERF_SPLIT=1` and `PERF_ONLY="bulk, full speed"`: 30 s of requests with 500 items from 32 clients, and one CPU core for Main and the two analyzers together. The ingestors take more than this one core can process, thus a backlog grows. The last column is the time until this backlog was empty, after the load.
+
+| Signal | Version | Items/s processed | CPU of the analyzers for each item | Peak memory of an analyzer | Backlog empty after |
+|---|---|---|---|---|---|
+| Spans | Before | 61,693 | 14.4 µs | 1,332 MiB | 140 s |
+| | After | 94,761 | 8.1 µs | 968 MiB | 39 s |
+| Data points | Before | 60,684 | 12.4 µs | 957 MiB | More than 300 s |
+| | After | 99,626 | 6.5 µs | 726 MiB | 68 s |
+| Log records | Before | 81,101 | 11.2 µs | 1,179 MiB | More than 300 s |
+| | After | 110,255 | 6.5 µs | 870 MiB | 63 s |
+| Profile samples | Before | 123,425 | 6.1 µs | 2,323 MiB | 60 s |
+| | After | 231,608 | 2.5 µs | 2,453 MiB | 9 s |
+
+One run differs from the next by up to 20%, and more in short runs. With shared cores (no `PERF_SPLIT`, 15 s), the two analyzers processed 124,961 spans/s before and 178,770 after, and the backlog was empty after 15 s and 5 s. The rates of the standalone process are the same within this difference. With small requests, its peak memory decreased from about 1,360 to about 390 MiB.
+
+What changed:
+
+- **Binary captures.** An analyzer made JSON from each captured item, at each save. Now a capture keeps an item as OTLP protobuf, and the store has the same bytes ([segments](storage.md#segments)).
+- **No second encoding.** The analyzer copies the bytes of an item from the request. It does not encode the decoded item again. The [duplicate detector](duplicates.md) makes its hash from the same bytes.
+- **Less work for the garbage collector.** A captured item is one block of memory, not a tree of objects.
+- **A faster decoder.** The proxy decodes traces, metrics and logs with its own code. The protobuf library decodes the requests that this code does not know, for example with new fields.
+- **All cores.** An analyzer decoded the events one after the other. Now it decodes and inspects one event for each CPU core at the same time.
+
+## What limits it now
+
+- **The analyzers.** Ingestion is still faster than the processing: the ingestors took 145,000 to 190,000 spans, data points or log records each second with one core, and Main and two analyzers processed 95,000 to 110,000 with one core. The backlog is safe in the storage, but it must be empty before the end of `retention.max_age`. An analyzer uses 6 to 8 µs of CPU for each item, or 2.5 µs for each profile sample. Give the analyzers more cores than the ingestors, watch the backlog on the Cluster page, and add analyzers.
 - **The storage latency.** A commit is two calls, one after the other: the data, then the manifest. With 15 ms for each call, no answer is faster than about 30 ms. This order is the durability guarantee.
 - **The CPU of the ingestor.** With batches of 500 spans, it uses about 2 µs for each span. Most of it decodes the protobuf data.
 - **The partitions.** A partition commits its segments in order. In `BenchmarkCommit` with 30 ms for each call, 1 partition gives about 250 MB/s, 4 give 1,000 MB/s, and 16 give 1,100 to 1,300 MB/s, where the 4 cores are the limit. These are bytes before compression. The rate of an ingestor thus grows with the partitions until the CPU is full.

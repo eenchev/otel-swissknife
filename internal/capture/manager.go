@@ -342,6 +342,9 @@ func (m *Manager) Offer(v *model.View, req *flow.Request) {
 			rec = newRecord(m.seq.Add(1), v, req)
 			rec.origin = m.origin
 		}
+		if !s.tail {
+			rec = rec.packed(v)
+		}
 		if r := c.sampler.ratio(); r < 1 {
 			// Records are shared between sessions; copy to carry this
 			// session's ratio.

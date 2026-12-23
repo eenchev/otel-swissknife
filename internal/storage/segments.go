@@ -1,13 +1,10 @@
 package storage
 
 import (
-	"bufio"
-	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"slices"
 	"sort"
@@ -15,8 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/klauspost/compress/gzip"
-
+	"github.com/eenchev/otel-swissknife/internal/compression"
 	"github.com/eenchev/otel-swissknife/internal/par"
 )
 
@@ -47,17 +43,15 @@ var errNoBlob = errors.New("no such blob")
 
 const (
 	manifestName = "manifest.json"
-	// legacyManifest is the manifest version of the layout without
-	// partitions; partManifest of a partition.
-	legacyManifest = 1
-	partManifest   = 2
+	// manifestVersion changes with the format of the segments.
+	manifestVersion = 3
 	// DefaultSegmentSize is the size of the items of one segment,
 	// before compression.
 	DefaultSegmentSize = 8 << 20
 )
 
-// segment is one immutable file of items: gzip JSON lines, oldest first,
-// optionally encrypted.
+// segment is one immutable file of items (appendItem), oldest first,
+// compressed with zstd and optionally encrypted.
 type segment struct {
 	Name  string    `json:"name"`
 	First uint64    `json:"first_seq"`
@@ -73,7 +67,7 @@ type segment struct {
 // save replaces; a save writes the new segments first.
 type manifest struct {
 	Version int `json:"version"`
-	// Tenant, Ingestor and Boot name the writer (version 2).
+	// Tenant, Ingestor and Boot name the writer.
 	Tenant   string          `json:"tenant_id,omitempty"`
 	Ingestor string          `json:"ingestor_id,omitempty"`
 	Boot     string          `json:"boot_id,omitempty"`
@@ -104,8 +98,7 @@ type pkey struct {
 // Segments keeps each partition of a capture as a manifest and immutable
 // segments, in files or in a bucket (docs/storage.md):
 //
-//	<capture>/<ingestor>/<boot>/manifest.json and seg-<first>-<last>.jsonl.gz
-//	<capture>/manifest.json and seg-*: the layout before partitions (read only)
+//	<capture>/<ingestor>/<boot>/manifest.json and seg-<first>-<last>.zst
 type Segments struct {
 	b       blobs
 	kind    string // file or s3
@@ -142,9 +135,8 @@ func newSegments(b blobs, kind string, w Identity) *Segments {
 // Writer is the identity whose partition Save writes.
 func (s *Segments) Writer() Identity { return s.w }
 
-// Owns is true for the partitions of all boots of the writer's instance,
-// and for the layout before partitions, from a single writer.
-func (s *Segments) Owns(p Part) bool { return p.IsZero() || p.Ingestor == s.w.Ingestor }
+// Owns is true for the partitions of all boots of the writer's instance.
+func (s *Segments) Owns(p Part) bool { return p.Ingestor == s.w.Ingestor }
 
 // checkID refuses an id that is not one folder name: the id is a part of
 // each key.
@@ -157,30 +149,24 @@ func checkID(id string) error {
 
 // prefix is the folder of a partition, with a "/" at the end.
 func prefix(id string, p Part) string {
-	if p.IsZero() {
-		return id + "/"
-	}
 	return id + "/" + p.Ingestor + "/" + p.Boot + "/"
 }
 
 func manifestKey(id string, p Part) string { return prefix(id, p) + manifestName }
 
 func segmentKey(id string, p Part, first, last uint64) string {
-	return fmt.Sprintf("%sseg-%020d-%020d.jsonl.gz", prefix(id, p), first, last)
+	return fmt.Sprintf("%sseg-%020d-%020d.zst", prefix(id, p), first, last)
 }
 
 // splitKey splits a key into its capture, partition and file name. ok is
 // false for a key that is not in a capture or partition folder.
 func splitKey(key string) (k pkey, name string, ok bool) {
 	parts := strings.Split(key, "/")
-	switch len(parts) {
-	case 2:
-		return pkey{id: parts[0]}, parts[1], true
-	case 4:
-		p := Part{Ingestor: parts[1], Boot: parts[2]}
-		return pkey{id: parts[0], p: p}, parts[3], p.check() == nil
+	if len(parts) != 4 {
+		return pkey{}, "", false
 	}
-	return pkey{}, "", false
+	p := Part{Ingestor: parts[1], Boot: parts[2]}
+	return pkey{id: parts[0], p: p}, parts[3], p.check() == nil
 }
 
 // getOpen reads and decrypts a blob.
@@ -215,10 +201,8 @@ func (s *Segments) state(k pkey) (*capState, error) {
 	if err := checkID(k.id); err != nil {
 		return nil, err
 	}
-	if !k.p.IsZero() {
-		if err := k.p.check(); err != nil {
-			return nil, err
-		}
+	if err := k.p.check(); err != nil {
+		return nil, err
 	}
 	st = &capState{}
 	key := manifestKey(k.id, k.p)
@@ -246,10 +230,9 @@ func (s *Segments) state(k pkey) (*capState, error) {
 // segment name is a key that a save can delete.
 func checkManifest(k pkey, m *manifest) error {
 	switch {
-	case k.p.IsZero() && m.Version != legacyManifest,
-		!k.p.IsZero() && m.Version != partManifest:
+	case m.Version != manifestVersion:
 		return fmt.Errorf("unknown manifest version %d", m.Version)
-	case !k.p.IsZero() && (m.Ingestor != k.p.Ingestor || m.Boot != k.p.Boot):
+	case m.Ingestor != k.p.Ingestor || m.Boot != k.p.Boot:
 		return fmt.Errorf("the manifest is of partition %s/%s", m.Ingestor, m.Boot)
 	}
 	for _, g := range m.Segments {
@@ -318,7 +301,7 @@ func (s *Segments) Save(c Capture) error {
 // putManifest writes the manifest of the writer's partition.
 func (s *Segments) putManifest(k pkey, meta json.RawMessage, minSeq uint64, segs []segment) error {
 	m := manifest{
-		Version: partManifest, Tenant: s.w.Tenant, Ingestor: k.p.Ingestor, Boot: k.p.Boot,
+		Version: manifestVersion, Tenant: s.w.Tenant, Ingestor: k.p.Ingestor, Boot: k.p.Boot,
 		Meta: meta, MinSeq: minSeq, Segments: segs,
 	}
 	data, err := json.Marshal(m)
@@ -352,11 +335,11 @@ func plan(st *capState, minSeq uint64) (keep []segment, drop []string) {
 	return keep, drop
 }
 
-// itemsSize is the size of the items as JSON lines.
+// itemsSize is the size of the items in a segment, before compression.
 func itemsSize(items []Item) int64 {
 	var n int64
 	for _, it := range items {
-		n += it.Bytes() + 1
+		n += it.Bytes()
 	}
 	return n
 }
@@ -368,11 +351,11 @@ func (s *Segments) writeSegments(k pkey, items []Item) ([]segment, error) {
 	var out []segment
 	for len(items) > 0 {
 		n, size := 0, int64(0)
-		for n < len(items) && (n == 0 || size+int64(len(items[n].Data))+1 <= s.segSize) {
-			size += int64(len(items[n].Data)) + 1
+		for n < len(items) && (n == 0 || size+items[n].Bytes() <= s.segSize) {
+			size += items[n].Bytes()
 			n++
 		}
-		g, err := s.writeSegment(k, items[:n], size)
+		g, err := s.writeSegment(k, items[:n])
 		if err != nil {
 			return out, err
 		}
@@ -382,25 +365,14 @@ func (s *Segments) writeSegments(k pkey, items []Item) ([]segment, error) {
 	return out, nil
 }
 
-func (s *Segments) writeSegment(k pkey, items []Item, size int64) (segment, error) {
-	var buf bytes.Buffer
-	zw := gzip.NewWriter(&buf)
-	for _, it := range items {
-		if bytes.ContainsAny(it.Data, "\n\r") {
-			return segment{}, fmt.Errorf("capture %s item %d: the data has a line break", k.id, it.Seq)
-		}
-		_, _ = zw.Write(it.Data)
-		_, _ = zw.Write([]byte{'\n'})
-	}
-	if err := zw.Close(); err != nil {
-		return segment{}, err
-	}
+func (s *Segments) writeSegment(k pkey, items []Item) (segment, error) {
+	data := EncodeItems(items)
 	first, last := items[0], items[len(items)-1]
 	g := segment{
 		Name: segmentKey(k.id, k.p, first.Seq, last.Seq), First: first.Seq, Last: last.Seq,
-		From: first.Time, To: last.Time, Items: len(items), Bytes: size,
+		From: first.Time, To: last.Time, Items: len(items), Bytes: int64(len(data)),
 	}
-	return g, s.putSealed(g.Name, buf.Bytes())
+	return g, s.putSealed(g.Name, compression.Pack(data))
 }
 
 // partFolder is what a list shows of one partition.
@@ -414,7 +386,7 @@ type partFolder struct {
 }
 
 // folders groups the blobs into partitions, sorted by capture, then by
-// partition (the layout before partitions first).
+// partition.
 func folders(list []blob) []*partFolder {
 	byKey := map[pkey]*partFolder{}
 	var out []*partFolder
@@ -719,26 +691,17 @@ func inRange(items []Item, minSeq uint64, from, to time.Time) []Item {
 // readSegment reads the items of a segment, up to its size in the
 // manifest.
 func (s *Segments) readSegment(g segment) ([]Item, error) {
-	// gzip and the encryption add a little to tiny segments.
-	data, err := s.getOpen(g.Name, g.Bytes+g.Bytes/100+1024)
+	// zstd and the encryption add a little to tiny segments.
+	packed, err := s.getOpen(g.Name, g.Bytes+g.Bytes/100+1024)
 	if err != nil {
 		return nil, err
 	}
-	zr, err := gzip.NewReader(bytes.NewReader(data))
+	data, err := compression.Unpack(packed, g.Bytes)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", g.Name, err)
 	}
-	sc := bufio.NewScanner(io.LimitReader(zr, g.Bytes))
-	sc.Buffer(make([]byte, 0, 64<<10), int(min(g.Bytes, s.max))+1)
-	items := make([]Item, 0, g.Items)
-	for sc.Scan() {
-		it, err := NewItem(json.RawMessage(slices.Clone(sc.Bytes())))
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", g.Name, err)
-		}
-		items = append(items, it)
-	}
-	if err := sc.Err(); err != nil {
+	items, err := DecodeItems(data)
+	if err != nil {
 		return nil, fmt.Errorf("%s: %w", g.Name, err)
 	}
 	if len(items) != g.Items {
@@ -753,10 +716,8 @@ func (s *Segments) DeletePartition(id string, p Part) error {
 	if err := checkID(id); err != nil {
 		return err
 	}
-	if !p.IsZero() {
-		if err := p.check(); err != nil {
-			return err
-		}
+	if err := p.check(); err != nil {
+		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -26,7 +26,7 @@ type pipeHandler struct {
 
 func (h pipeHandler) Handle(ev *ingest.Event, w analyzer.Work) error {
 	return h.p.HandleEvent(ev, pipeline.EventOptions{
-		Detectors: h.sets.Detectors(w.Partition), NoDetect: !w.Detect, Done: w.Done,
+		Detectors: h.sets.Detectors(w.Partition), NoDetect: !w.Detect,
 	})
 }
 

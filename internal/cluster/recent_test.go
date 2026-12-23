@@ -9,9 +9,9 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
-func tailWith(data string) []storage.Capture {
+func aTail() []storage.Capture {
 	return []storage.Capture{{
-		ID: "tail-logs", Meta: json.RawMessage(`{"spec":{}}`), Items: []storage.Item{{Data: json.RawMessage(data)}},
+		ID: "tail-logs", Meta: json.RawMessage(`{"spec":{}}`), Items: []storage.Item{{Seq: 7, Data: []byte("item")}},
 	}}
 }
 
@@ -33,7 +33,6 @@ func recentStore(t *testing.T, st objstore.Store) *RecentStore {
 func TestRecentStore(t *testing.T) {
 	st := store(t)
 	a, b, main := recentStore(t, st), recentStore(t, st), recentStore(t, st)
-	const item = `{"seq":7,"captured":"2026-12-22T10:00:00Z"}`
 	load := func(now time.Time, want int) []storage.Capture {
 		t.Helper()
 		got, err := main.Load(t.Context(), now)
@@ -44,19 +43,19 @@ func TestRecentStore(t *testing.T) {
 	}
 	now := time.Now()
 	load(now, 0)
-	if err := a.Publish(t.Context(), anIdentity("an-a"), tailWith(item)); err != nil {
+	if err := a.Publish(t.Context(), anIdentity("an-a"), aTail()); err != nil {
 		t.Fatal(err)
 	}
 	got := load(now, 1)[0]
-	if got.ID != "tail-logs" || got.Origin != anIdentity("an-a") || got.Items[0].Seq != 7 || string(got.Items[0].Data) != item {
+	if got.ID != "tail-logs" || got.Origin != anIdentity("an-a") || got.Items[0].Seq != 7 || string(got.Items[0].Data) != "item" {
 		t.Errorf("loaded %+v", got)
 	}
 	load(now, 0) // nothing changed
-	if err := a.Publish(t.Context(), anIdentity("an-a"), tailWith(item)); err != nil {
+	if err := a.Publish(t.Context(), anIdentity("an-a"), aTail()); err != nil {
 		t.Fatal(err)
 	}
 	load(now, 0) // the same record is not written again
-	if err := b.Publish(t.Context(), anIdentity("an-b"), tailWith(item)); err != nil {
+	if err := b.Publish(t.Context(), anIdentity("an-b"), aTail()); err != nil {
 		t.Fatal(err)
 	}
 	load(now, 2)
@@ -77,12 +76,12 @@ func TestRecentStore(t *testing.T) {
 func TestRecentStoreBroken(t *testing.T) {
 	st := store(t)
 	s := recentStore(t, st)
-	if err := s.Publish(t.Context(), anIdentity("an-a"), tailWith(`{"seq":1}`)); err != nil {
+	if err := s.Publish(t.Context(), anIdentity("an-a"), aTail()); err != nil {
 		t.Fatal(err)
 	}
 	for key, data := range map[string]string{
 		"not-zstd": "x", "not-json": string(s.enc.EncodeAll([]byte("x"), nil)),
-		"other-id": string(s.enc.EncodeAll([]byte(`{"version":1}`), nil)),
+		"other-id": string(s.enc.EncodeAll([]byte(`{"version":2}`), nil)),
 	} {
 		if _, err := st.Put(t.Context(), s.key(key), []byte(data)); err != nil {
 			t.Fatal(err)
@@ -95,7 +94,7 @@ func TestRecentStoreBroken(t *testing.T) {
 	if _, err := NewRecentStore(st, "../x"); err == nil {
 		t.Error("a bad tenant works")
 	}
-	if err := s.Publish(t.Context(), anIdentity("../x"), tailWith(`{"seq":1}`)); err == nil {
+	if err := s.Publish(t.Context(), anIdentity("../x"), aTail()); err == nil {
 		t.Error("a bad instance works")
 	}
 }

@@ -42,7 +42,6 @@ type handler struct {
 }
 
 func (h *handler) Handle(ev *ingest.Event, w Work) error {
-	done := w.Done
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.bad[ev.ID] {
@@ -54,14 +53,7 @@ func (h *handler) Handle(ev *ingest.Event, w Work) error {
 	if !w.Captured {
 		h.captured++
 	}
-	done.Add(1)
-	go func() { // the results come later, as in the pipeline
-		time.Sleep(time.Millisecond)
-		h.mu.Lock()
-		h.events = append(h.events, ev)
-		h.mu.Unlock()
-		done.Done()
-	}()
+	h.events = append(h.events, ev)
 	return nil
 }
 

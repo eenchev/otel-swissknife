@@ -22,8 +22,8 @@ import (
 type Item struct {
 	Seq  uint64
 	Time time.Time
-	// Data is the encoded item, with its seq and its capture time.
-	Data json.RawMessage
+	// Data is the encoded item. The store keeps its bytes as they are.
+	Data []byte
 	// Source makes Data when Data is nil, and Size is then the size of an
 	// earlier encoding: a save encodes only the items that it writes.
 	Source Encoder
@@ -32,19 +32,19 @@ type Item struct {
 
 // Encoder encodes the data of an item.
 type Encoder interface {
-	Encode() (json.RawMessage, error)
+	Encode() ([]byte, error)
 }
 
-// Bytes is the size of the encoded item.
+// Bytes is the size of the item in a store, before compression.
 func (it Item) Bytes() int64 {
 	if it.Data == nil {
-		return int64(it.Size)
+		return int64(it.Size) + itemHead
 	}
-	return int64(len(it.Data))
+	return int64(len(it.Data)) + itemHead
 }
 
 // data is the encoded item.
-func (it Item) data() (json.RawMessage, error) {
+func (it Item) data() ([]byte, error) {
 	if it.Data != nil || it.Source == nil {
 		return it.Data, nil
 	}

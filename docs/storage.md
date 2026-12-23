@@ -97,7 +97,7 @@ A **partition** is the part of a capture that one writer (one instance in one st
 - A read combines the partitions of a capture: the items of all partitions, and the sums of their counters. The definition with the highest `version` is the definition of the capture.
 - At a start, the proxy loads all partitions. The items from older partitions stay in their partitions. The proxy writes only its new items to its new partition. The counters in a partition count the items of its writer only, so a sum does not count an item two times.
 - A delete of a capture removes all its partitions, of all instances.
-- The retention removes only partitions that this instance owns: its older starts, and the data from before partitions. See [raw retention](retention.md).
+- The retention removes only partitions that this instance owns: its older starts. See [raw retention](retention.md).
 
 ## Segments
 
@@ -105,10 +105,10 @@ The `file` and `s3` stores keep each partition as a manifest and segments:
 
 ```text
 captures/<id>/<ingestor_id>/<boot_id>/manifest.json
-captures/<id>/<ingestor_id>/<boot_id>/seg-<first seq>-<last seq>.jsonl.gz
+captures/<id>/<ingestor_id>/<boot_id>/seg-<first seq>-<last seq>.zst
 ```
 
-- A **segment** has items in the order of their sequence numbers, one JSON object on each line, compressed with gzip. A segment does not change after the proxy writes it. An item has its metadata and its OTLP data (`otlp`). It has no second copy of the content as readable JSON: the proxy makes that from the OTLP data when you read the item. Releases 0.1.x cannot show the items that a later release than 0.2.0 stored.
+- A **segment** has items in the order of their sequence numbers, in a binary format, compressed with zstd. A segment does not change after the proxy writes it. An item has its metadata and its OTLP data as protobuf, copied from the request. It has no readable copy of the content: the proxy makes that from the OTLP data when you read the item.
 - The **manifest** has the capture metadata and the list of segments, with the sequence numbers, the time range, the item count and the size of each segment.
 - A save writes the new items to new segments first. Then it replaces the manifest. A save that stops before the manifest leaves only segments that no manifest lists. The data that the manifest lists stays readable. The next save of the same writer removes the extra segments. The retention removes a partition of an older start that has no manifest.
 - The segment names are unique in a partition, and each partition has its own folder. Thus the segments of two writers cannot have the same name.
@@ -116,15 +116,11 @@ captures/<id>/<ingestor_id>/<boot_id>/seg-<first seq>-<last seq>.jsonl.gz
 - The [retention](retention.md) caps hide expired items at once. The proxy removes a segment when all its items are expired.
 - A read of a time range reads only the segments in the range. For example, a replay or a bundle of the last hour of a large capture reads only the last segments.
 
-## Migration
+## Move data to another store or version
 
-Before partitions (0.1.9 and older), the `file` and `s3` stores kept `captures/<id>/manifest.json` and its segments. The proxy reads this layout as a partition without instance (`legacy` in the logs). It does not write to it. The retention removes it when all its items are older than `max_age`, or to meet `max_size`.
-
-Before partitions, SQLite had the tables `captures` and `items` without instance and boot ids (schema version 0). At the first start, the proxy moves the data into the new tables, in one transaction, as the partition without instance. Back up the database before the upgrade: an older release cannot read the new schema.
-
-The proxy does not read the format before the segments (one `<id>.json` file for each capture, before 0.1.5). To keep such a capture, load it with release 0.1.5 one time: its next save writes the segments. To move a capture from the `file` store to the `s3` store, or the other way, copy the `<id>/` folder with all its files and partitions.
-
-SQLite has no segments. It keeps the stats history in the `history` table of the same database. A move from SQLite to another store type is not automatic: export the captures as [bundles](bundles.md), change the store, then import the bundles.
+- To move a capture from the `file` store to the `s3` store, or the other way, copy the `<id>/` folder with all its files and partitions.
+- A move from or to SQLite is not automatic: export the captures as [bundles](bundles.md), change the store, then import the bundles. SQLite has no segments. It keeps the stats history in the `history` table of the same database.
+- A release does not always read the captures that an older release stored. The release notes tell when the format changes. To keep a capture, export it as a bundle before the update, and import it after the update. The proxy does not change or remove the files that it cannot read. The log names them.
 
 ## Encryption
 

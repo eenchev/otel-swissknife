@@ -60,6 +60,9 @@ func segmentFiles(t *testing.T, dir string) []string {
 	return out
 }
 
+// itemSize is the size of one item of newest in a segment.
+const itemSize = itemHead + 56
+
 func TestSegmentsContract(t *testing.T) {
 	f := NewFile(t.TempDir(), testW)
 	f.segSize = 100 // one or two items per segment
@@ -72,7 +75,7 @@ func TestSegmentsContract(t *testing.T) {
 func TestSegmentsGrow(t *testing.T) {
 	dir := t.TempDir()
 	f := NewFile(dir, testW)
-	f.segSize = 5 * 57 // five items
+	f.segSize = 5 * itemSize
 	for n := uint64(1); n <= 23; n++ {
 		if err := f.Save(newest(1, n)); err != nil {
 			t.Fatal(err)
@@ -102,7 +105,7 @@ func TestSegmentsGrow(t *testing.T) {
 func TestSegmentsExpire(t *testing.T) {
 	dir := t.TempDir()
 	f := NewFile(dir, testW)
-	f.segSize = 2 * 57
+	f.segSize = 2 * itemSize
 	if err := f.Save(newest(1, 6)); err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +138,7 @@ func TestSegmentsExpire(t *testing.T) {
 func TestSegmentsRange(t *testing.T) {
 	dir := t.TempDir()
 	f := NewFile(dir, testW)
-	f.segSize = 2 * 57
+	f.segSize = 2 * itemSize
 	if err := f.Save(newest(1, 8)); err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +171,7 @@ func TestSegmentsOrphans(t *testing.T) {
 		t.Fatal("the failed save is no error")
 	}
 	f.b = fail.blobs
-	other := "b/" + "x/20260101T000000Z-000001/seg-y.jsonl.gz" // a save of another writer in progress
+	other := "b/" + "x/20260101T000000Z-000001/seg-y.zst" // a save of another writer in progress
 	if err := f.b.put(other, []byte("x")); err != nil {
 		t.Fatal(err)
 	}
@@ -215,15 +218,12 @@ func TestSegmentsCorrupt(t *testing.T) {
 		}
 	}
 	seg := filepath.Join(dir, filepath.FromSlash(segmentFiles(t, dir)[0]))
-	_ = os.WriteFile(seg, []byte("not gzip"), 0o600)
+	_ = os.WriteFile(seg, []byte("not a segment"), 0o600)
 	_ = os.WriteFile(filepath.Join(dir, filepath.FromSlash(manifestKey("b", testW.Part))), []byte(`{"version":9}`), 0o600)
 	caps, err := NewFile(dir, testW).Load()
 	if len(caps) != 1 || caps[0].ID != "c" || err == nil ||
 		!strings.Contains(err.Error(), "capture a") || !strings.Contains(err.Error(), "version 9") {
 		t.Errorf("load %v %v", caps, err)
-	}
-	if err := f.Save(Capture{ID: "d", Meta: []byte(`{}`), Items: []Item{{Seq: 1, Data: []byte("{\n}")}}}); err == nil {
-		t.Error("an item with a line break was saved")
 	}
 }
 
@@ -249,22 +249,16 @@ func TestSegmentsKeys(t *testing.T) {
 	}
 	victim := filepath.Join(root, "victim")
 	_ = os.WriteFile(victim, []byte("x"), 0o600)
-	_ = os.MkdirAll(filepath.Join(dir, "a"), 0o750)
-	m := `{"version":1,"meta":{},"segments":[{"name":"a/../../victim","first_seq":1,"last_seq":1,"items":1,"bytes":1}]}`
-	_ = os.WriteFile(filepath.Join(dir, "a", manifestName), []byte(m), 0o600)
-	if _, err := one(NewFile(dir, testW), "a"); err == nil || !strings.Contains(err.Error(), "not a segment") {
-		t.Errorf("foreign segment: %v", err)
-	}
-	// The same in a partition: it does not read, and a save of its
-	// writer does not delete the foreign key.
+	// Such a partition does not read, and a save of its writer does not
+	// delete the foreign key.
 	p := filepath.Join(dir, filepath.FromSlash(manifestKey("a", testW.Part)))
 	_ = os.MkdirAll(filepath.Dir(p), 0o750)
-	m = `{"version":2,"ingestor_id":"test","boot_id":"` + testW.Boot + `","meta":{},` +
+	m := `{"version":3,"ingestor_id":"test","boot_id":"` + testW.Boot + `","meta":{},` +
 		`"segments":[{"name":"a/../../victim","first_seq":1,"last_seq":1,"items":1,"bytes":1}]}`
 	_ = os.WriteFile(p, []byte(m), 0o600)
 	if _, err := NewFile(dir, testW).ReadPartition("a", testW.Part, time.Time{}, time.Time{}); err == nil ||
 		!strings.Contains(err.Error(), "not a segment") {
-		t.Errorf("foreign segment in a partition: %v", err)
+		t.Errorf("foreign segment: %v", err)
 	}
 	if err := NewFile(dir, testW).Save(capture("a", 5)); err == nil {
 		t.Error("saved over a foreign segment")

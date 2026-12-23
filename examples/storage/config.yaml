@@ -5,7 +5,7 @@ instance_id: dev-laptop
 # Keeps captures across restarts in an S3-compatible bucket (here MinIO),
 # as encrypted segments, in one partition for each instance and start:
 # objects <prefix>captures/<id>/<instance_id>/<boot_id>/manifest.json and
-# .../seg-*.jsonl.gz. The stats history goes to
+# .../seg-*.zst. The stats history goes to
 # <prefix>stats/<step seconds>/<start>.jsonl.gz.
 #
 # The raw items expire after 1 hour. The stats (rates, errors, latency,

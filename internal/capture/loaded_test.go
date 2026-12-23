@@ -1,7 +1,6 @@
 package capture
 
 import (
-	"bytes"
 	"encoding/json"
 	"reflect"
 	"runtime"
@@ -17,6 +16,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/model"
 	"github.com/eenchev/otel-swissknife/internal/storage"
 	"github.com/eenchev/otel-swissknife/internal/testutil"
+	"github.com/eenchev/otel-swissknife/internal/wire"
 )
 
 // oneOf captures the items of req and returns their records.
@@ -42,15 +42,11 @@ func TestLoadedMapsAreThoseOfTheItem(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var keys map[string]json.RawMessage
-		if err := json.Unmarshal(b, &keys); err != nil || keys["item"] != nil || keys["resource"] != nil || keys["scope"] != nil {
-			t.Errorf("%s: the stored item has its content twice: %s", sig, b)
-		}
-		var got Record
-		if err := json.Unmarshal(b, &got); err != nil {
+		got, err := decodeRecord(b)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if got.maps != nil || got.loaded.maps.Value() != nil {
+		if got.maps != nil || got.body.maps.Value() != nil {
 			t.Errorf("%s: the load made the maps", sig)
 		}
 		if !reflect.DeepEqual(got.Item(), live.Item()) || !reflect.DeepEqual(got.Resource(), live.Resource()) ||
@@ -71,14 +67,85 @@ func TestLoadedWithoutOTLP(t *testing.T) {
 	if r.Item()["body"] != "x" {
 		t.Errorf("item %v", r.Item())
 	}
-	if b, err := r.Encode(); err != nil || !bytes.Contains(b, []byte(`"body":"x"`)) {
-		t.Errorf("a new save loses the item: %s, %v", b, err)
+	if err := json.Unmarshal([]byte(`{"seq":1,"signal":"logs","item":{"body":"x"},"otlp":{"resourceLogs":7}}`), &r); err == nil {
+		t.Error("bad OTLP data works")
 	}
-	if err := json.Unmarshal([]byte(`{"seq":1,"signal":"logs","item":{"body":"x"},"otlp":{"resourceLogs":7}}`), &r); err != nil {
+}
+
+// A stored item and an item of a bundle have all fields of the captured one.
+func TestRecordRoundTrip(t *testing.T) {
+	want := oneOf(t, model.Traces, testutil.Traces("svc",
+		testutil.Span(1, 2, 0, "op", tracepb.Span_SPAN_KIND_SERVER, 1, true, testutil.Str("http.route", "/api"))))[0]
+	want.ExemplarTraceIDs, want.EventID, want.SampleRatio = []string{"a", "b"}, "ev-1", 0.25
+	js := func(r *Record) string {
+		t.Helper()
+		b, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	want.origin = nil // the partition of a stored item and a bundle do not have it
+	b, err := want.Encode()
+	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Item()["error"] == nil {
-		t.Errorf("bad OTLP data: item %v", r.Item())
+	stored, err := decodeRecord(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored.Seq, stored.Captured = want.Seq, want.Captured
+	if js(stored) != js(want) {
+		t.Errorf("stored\n%s, want\n%s", js(stored), js(want))
+	}
+	if b, err = json.Marshal(want.saved()); err != nil {
+		t.Fatal(err)
+	}
+	var bundled Record
+	if err := json.Unmarshal(b, &bundled); err != nil {
+		t.Fatal(err)
+	}
+	if js(&bundled) != js(want) {
+		t.Errorf("bundled\n%s, want\n%s", js(&bundled), js(want))
+	}
+	for _, bad := range [][]byte{nil, []byte("{}"), b[:len(b)/2], wire.PutString(nil, fSignal, "x"), wire.PutString(nil, fSignal, "logs")} {
+		if _, err := decodeRecord(bad); err == nil {
+			t.Errorf("%q decodes", bad)
+		}
+	}
+}
+
+// The items of the store are the items only, without the updates.
+func TestDecodeStoredLeavesOutUpdates(t *testing.T) {
+	c := storedSpans(t, 10)
+	meta, err := json.Marshal(savedSession{Spec: Definition{ID: "c", Signal: model.Traces}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := (&update{Delivery: &flow.Delivery{}}).encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Meta = meta
+	c.Items = append(c.Items, storage.Item{Seq: 99, Time: time.Now(), Data: b})
+	if sig, recs, err := decodeStored([]storage.Capture{c}); err != nil || sig != model.Traces || len(recs) != 10 {
+		t.Errorf("%s: %d records, %v", sig, len(recs), err)
+	}
+}
+
+func TestUpdateRoundTrip(t *testing.T) {
+	want := &flow.Delivery{}
+	b, err := (&update{Delivery: want}).encode()
+	if err != nil || !isUpdate(b) {
+		t.Fatalf("%q %v", b, err)
+	}
+	if got, err := decodeUpdate(b); err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("%+v %v", got, err)
+	}
+	for _, bad := range [][]byte{nil, wire.PutString(nil, fDelivery, "{"), wire.PutString(nil, fDelivery, "null")} {
+		if _, err := decodeUpdate(bad); err == nil {
+			t.Errorf("%q decodes", bad)
+		}
 	}
 }
 
@@ -101,11 +168,7 @@ func storedSpans(tb testing.TB, n int) storage.Capture {
 		if err != nil {
 			tb.Fatal(err)
 		}
-		it, err := storage.NewItem(b)
-		if err != nil {
-			tb.Fatal(err)
-		}
-		c.Items = append(c.Items, it)
+		c.Items = append(c.Items, storage.Item{Seq: r.Seq, Time: r.Captured, Data: b})
 	}
 	return c
 }

@@ -47,12 +47,9 @@ type Meta struct {
 	Source *flow.Source
 	// Received is when the ingestor received the request; zero: now.
 	Received time.Time
-	// Wait waits for room in the inspection queue, never drops: a worker
-	// has no client to answer quickly.
-	Wait bool
-	// Done, when set, gets Done() after the inspection and the capture of
-	// the request: the analyzer waits for it before it saves its results.
-	Done *sync.WaitGroup
+	// Inline inspects the request before Handle returns, without the
+	// inspection queue: an analyzer has no client to answer quickly.
+	Inline bool
 	// Detectors, when set, get the request in place of the detectors of
 	// the pipeline: the set of the partition of an analyzer.
 	Detectors *Detectors
@@ -100,9 +97,9 @@ type Pipeline struct {
 type job struct {
 	sig       model.Signal
 	msg       proto.Message
+	raw       []byte // the encoding of msg, or nil
 	req       *flow.Request
 	noCapture bool
-	done      *sync.WaitGroup
 	det       *Detectors
 	noDetect  bool
 	self      bool // own telemetry of an otel-swissknife: not forwarded
@@ -187,19 +184,15 @@ func (p *Pipeline) Handle(
 	if p.closed {
 		return req, reply
 	}
-	if meta.Done != nil {
-		meta.Done.Add(1)
-	}
 	j := job{
-		sig: sig, msg: msg, req: req, noCapture: meta.NoCapture, done: meta.Done, det: meta.Detectors,
+		sig: sig, msg: msg, raw: raw, req: req, noCapture: meta.NoCapture, det: meta.Detectors,
 		noDetect: meta.NoDetect, self: meta.SelfTelemetry,
 	}
-	size := int64(req.Bytes)
-	if meta.Wait {
-		p.queued.Add(size)
-		p.jobs <- j
+	if meta.Inline {
+		p.inspect(j)
 		return req, reply
 	}
+	size := int64(req.Bytes)
 	sent := false
 	if p.room(size) {
 		select {
@@ -210,9 +203,6 @@ func (p *Pipeline) Handle(
 		}
 	}
 	if !sent {
-		if j.done != nil {
-			j.done.Done()
-		}
 		p.dropped.Add(1)
 		// Still count the request, without per-item breakdowns.
 		r := p.Stats.Get(sig).Begin(meta.Transport, meta.Size)
@@ -293,9 +283,6 @@ func (p *Pipeline) worker() {
 	for j := range p.jobs {
 		p.queued.Add(-int64(j.req.Bytes))
 		p.inspect(j)
-		if j.done != nil {
-			j.done.Done()
-		}
 	}
 }
 
@@ -303,7 +290,7 @@ func (p *Pipeline) inspect(j job) {
 	// The statistics hold the lock of the signal until Done: the slow
 	// inspectors run after it, so a large request stops no one else.
 	rec := p.Stats.Get(j.sig).Begin(j.req.Transport, j.req.Bytes)
-	model.Scan(j.msg, rec.Item)
+	model.Scan(j.msg, nil, rec.Item)
 	rec.Done()
 	// The analyzers find the problems and capture the items of an ingestor.
 	// It counts only the series, for the stats history.
@@ -326,7 +313,7 @@ func (p *Pipeline) inspect(j job) {
 			p.sink.Offer(v, j.req)
 		}
 	}
-	model.Scan(j.msg, fn) // the inspectors copy what they keep
+	model.Scan(j.msg, model.NewRaw(j.msg, j.raw), fn) // the inspectors copy what they keep
 	det.done()
 	flows.Done()
 }

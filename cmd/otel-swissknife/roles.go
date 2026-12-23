@@ -273,7 +273,7 @@ type results struct {
 
 func (r results) Handle(ev *ingest.Event, w analyzer.Work) error {
 	return r.a.pipe.HandleEvent(ev, pipeline.EventOptions{
-		Detectors: r.sets.Detectors(w.Partition), NoDetect: !w.Detect, NoCapture: w.Captured, Done: w.Done,
+		Detectors: r.sets.Detectors(w.Partition), NoDetect: !w.Detect, NoCapture: w.Captured,
 	})
 }
 

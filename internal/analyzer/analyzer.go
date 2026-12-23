@@ -16,6 +16,7 @@ import (
 	"log/slog"
 	"maps"
 	"math/rand/v2"
+	"runtime"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -30,9 +31,10 @@ import (
 
 // Handler processes the events and keeps the results.
 type Handler interface {
-	// Handle processes one event. w.Done gets Done() when the results of
-	// the event are complete in memory. An error means that the event is
-	// bad and cannot be processed: the analyzer counts and skips it.
+	// Handle processes one event: its results are complete in memory when
+	// Handle returns. Calls run at the same time. An error means that the
+	// event is bad and cannot be processed: the analyzer counts and skips
+	// it.
 	Handle(ev *ingest.Event, w Work) error
 	// Deliver gets the answers of the destinations to earlier events of
 	// the partition: their results are complete in memory. seen tells
@@ -55,8 +57,6 @@ type Work struct {
 	// lost the lease and took it again: only the detectors need it, their
 	// new set starts from the committed findings.
 	Captured bool
-	// Done gets Done() when the results of the event are complete.
-	Done *sync.WaitGroup
 }
 
 // Results keeps the findings of each held partition durable
@@ -552,7 +552,25 @@ func (a *Analyzer) drop(p int) {
 type advance struct {
 	l      *archive.Lease
 	seq    uint64
-	events uint64
+	events atomic.Uint64
+}
+
+// crew runs the handler for many events at the same time, at most one for
+// each CPU: only these events are decoded in memory.
+type crew struct {
+	wg   sync.WaitGroup
+	free chan struct{}
+}
+
+func newCrew() *crew { return &crew{free: make(chan struct{}, runtime.GOMAXPROCS(0))} }
+
+// run calls fn in the background; it waits for a free place first.
+func (c *crew) run(fn func()) {
+	c.free <- struct{}{}
+	c.wg.Go(func() {
+		defer func() { <-c.free }()
+		fn()
+	})
 }
 
 // batch is the next segments of one stream. A fetch fills it; the step
@@ -573,8 +591,8 @@ type batch struct {
 // process handles the new segments of the streams of all claimed
 // partitions. It returns when the oldest new event arrived. The storage
 // calls of the streams overlap (at most Parallel streams), thus the latency
-// of the storage does not add up; the events go to the handler from this
-// goroutine only. A stream that fails (for example a segment that cannot
+// of the storage does not add up. The handler works on many events at the
+// same time; process returns when it ended with all of them. A stream that fails (for example a segment that cannot
 // be read) does not stop the other streams.
 func (a *Analyzer) process(ctx context.Context) time.Time {
 	a.full = false
@@ -590,6 +608,7 @@ func (a *Analyzer) process(ctx context.Context) time.Time {
 		})
 	}()
 	var oldest time.Time
+	work := newCrew()
 	for b := range batches {
 		if b.late {
 			a.full = true
@@ -597,7 +616,7 @@ func (a *Analyzer) process(ctx context.Context) time.Time {
 		}
 		err := b.err
 		if err == nil {
-			err = a.handle(ctx, b)
+			err = a.handle(ctx, b, work)
 		}
 		if err != nil {
 			errs[b.k.p] = append(errs[b.k.p], fmt.Errorf("stream %s: %w", b.k.s, err))
@@ -607,6 +626,7 @@ func (a *Analyzer) process(ctx context.Context) time.Time {
 			oldest = b.ms[0].FirstReceived
 		}
 	}
+	work.wg.Wait()
 	for p, es := range errs {
 		if l := a.held[p]; l != nil {
 			a.fail("process", l, errors.Join(es...))
@@ -755,8 +775,9 @@ func (a *Analyzer) fetch(ctx context.Context, b *batch, reads chan struct{}) {
 	}
 }
 
-// handle gives the events of b to the handler.
-func (a *Analyzer) handle(ctx context.Context, b *batch) error {
+// handle gives the events of b to the handler. It does not wait for the
+// end of the work.
+func (a *Analyzer) handle(ctx context.Context, b *batch, work *crew) error {
 	k, l := b.k, a.held[b.k.p]
 	if b.first {
 		a.start(ctx, k, b.after)
@@ -770,35 +791,29 @@ func (a *Analyzer) handle(ctx context.Context, b *batch) error {
 	if err != nil {
 		return err
 	}
-	var wg sync.WaitGroup
-	var n uint64
-	mark := a.marks[k.p][k.s]
-	for i, evs := range b.segs {
-		w := Work{Partition: k.p, Detect: b.ms[i].Last > mark, Done: &wg}
-		if !w.Detect {
-			a.Stats.Replayed.Add(1)
-		}
-		for _, ev := range evs {
-			if len(ev.Deliveries) > 0 {
-				wg.Wait() // their events can be in this batch
-				a.h.Deliver(ev.Deliveries, a.handled)
-				continue
-			}
-			if a.event(ev, unread[ev], w) {
-				n++
-			}
-		}
-	}
-	wg.Wait()
-	a.Stats.Segments.Add(uint64(len(b.ms)))
-	last := b.ms[len(b.ms)-1].Last
-	a.pos[k], a.active[k] = last, time.Now()
 	ad := a.pending[k]
 	if ad == nil {
 		ad = &advance{l: l}
 		a.pending[k] = ad
 	}
-	ad.seq, ad.events = last, ad.events+n
+	mark := a.marks[k.p][k.s]
+	for i, evs := range b.segs {
+		w := Work{Partition: k.p, Detect: b.ms[i].Last > mark}
+		if !w.Detect {
+			a.Stats.Replayed.Add(1)
+		}
+		for _, ev := range evs {
+			if len(ev.Deliveries) > 0 {
+				work.wg.Wait() // their events can be in work
+				a.h.Deliver(ev.Deliveries, a.handled)
+				continue
+			}
+			a.event(ev, unread[ev], w, ad, work)
+		}
+	}
+	a.Stats.Segments.Add(uint64(len(b.ms)))
+	ad.seq = b.ms[len(b.ms)-1].Last
+	a.pos[k], a.active[k] = ad.seq, time.Now()
 	a.full = a.full || b.full
 	return nil
 }
@@ -853,28 +868,30 @@ func (a *Analyzer) handled(id string) bool {
 // detector set is gone.
 func (a *Analyzer) again(p int, at handled) bool { return at.p == p && at.gen != a.gens[p] }
 
-// event handles one event, unless the window has it; false for a
-// duplicate and for a bad event (unread is why its payload is gone),
-// which is counted and skipped.
-func (a *Analyzer) event(ev *ingest.Event, unread error, w Work) bool {
+// event gives one event to the handler, unless the window has it. It
+// counts and skips a duplicate and a bad event (unread is why its payload
+// is gone).
+func (a *Analyzer) event(ev *ingest.Event, unread error, w Work, ad *advance, work *crew) {
 	if at, ok := a.seen.get(ev.ID); ok {
 		if !w.Detect || !a.again(w.Partition, at) {
 			a.Stats.Duplicates.Add(1)
-			return false
+			return
 		}
 		w.Captured = true
 	}
 	a.seen.put(ev.ID, handled{w.Partition, a.gens[w.Partition]})
 	if unread != nil {
 		a.bad(ev, unread)
-		return false
+		return
 	}
-	if err := a.h.Handle(ev, w); err != nil {
-		a.bad(ev, err)
-		return false
-	}
-	a.Stats.Events.Add(1)
-	return true
+	work.run(func() {
+		if err := a.h.Handle(ev, w); err != nil {
+			a.bad(ev, err)
+			return
+		}
+		a.Stats.Events.Add(1)
+		ad.events.Add(1)
+	})
 }
 
 func (a *Analyzer) bad(ev *ingest.Event, err error) {
@@ -933,7 +950,7 @@ func (a *Analyzer) flush(parent context.Context, last bool) {
 	errs := make([]error, len(ks))
 	par.Each(len(ks), a.cfg.Parallel, func(i int) {
 		ad := a.pending[ks[i]]
-		errs[i] = a.ar.Advance(ctx, ad.l, ks[i].s, ad.seq, ad.events, time.Now())
+		errs[i] = a.ar.Advance(ctx, ad.l, ks[i].s, ad.seq, ad.events.Load(), time.Now())
 	})
 	for i, k := range ks {
 		ad := a.pending[k]

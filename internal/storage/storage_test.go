@@ -126,8 +126,9 @@ func TestFile(t *testing.T) {
 	dir := t.TempDir()
 	contract(t, NewFile(dir, testW))
 	// A manifest that does not decode is reported; the others load.
-	_ = os.MkdirAll(filepath.Join(dir, "bad"), 0o700)
-	_ = os.WriteFile(filepath.Join(dir, "bad", "manifest.json"), []byte("{"), 0o600)
+	bad := filepath.Join(dir, filepath.FromSlash(manifestKey("bad", testW.Part)))
+	_ = os.MkdirAll(filepath.Dir(bad), 0o700)
+	_ = os.WriteFile(bad, []byte("{"), 0o600)
 	caps, err := NewFile(dir, testW).Load()
 	if err == nil || len(caps) != 1 {
 		t.Errorf("bad file: %v %v", caps, err)
@@ -307,30 +308,5 @@ func TestCipher(t *testing.T) {
 	}
 	if r, _ := NewCipher("x", Encryption{PreviousKeys: []string{k}}); r.Overhead() != 0 {
 		t.Error("read-only cipher has overhead")
-	}
-}
-
-// The quick read of the seq and the time gives what a decoding gives, also
-// for data in another order.
-func TestNewItem(t *testing.T) {
-	at := time.Date(2026, 12, 22, 1, 2, 3, 456, time.UTC)
-	const ts = `"2026-12-22T01:02:03.000000456Z"`
-	for data, quick := range map[string]bool{
-		`{"seq":7,"captured":` + ts + `,"signal":"logs"}`:                    true,
-		`{"captured":` + ts + `,"seq":7}`:                                    false,
-		`{"seq":7, "captured":` + ts + `}`:                                   false,
-		`{"seq":7,"x":{"a":1,"captured":"no"},"captured":` + ts + `}`:        false,
-		`{"delivery":{"seq":1,"captured":""},"seq":7,"captured":` + ts + `}`: false,
-	} {
-		if _, _, ok := quickHead([]byte(data)); ok != quick {
-			t.Errorf("%s: quick = %v", data, ok)
-		}
-		it, err := NewItem([]byte(data))
-		if err != nil || it.Seq != 7 || !it.Time.Equal(at) {
-			t.Errorf("%s: %d %s %v", data, it.Seq, it.Time, err)
-		}
-	}
-	if _, err := NewItem([]byte(`{"seq":7`)); err == nil {
-		t.Error("broken data accepted")
 	}
 }

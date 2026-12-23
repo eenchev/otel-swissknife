@@ -2,6 +2,7 @@ package parity
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -20,10 +21,9 @@ import (
 	"testing"
 	"time"
 
-	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/eenchev/otel-swissknife/internal/testutil"
+	"github.com/eenchev/otel-swissknife/internal/model"
 )
 
 // workload is a kind of traffic for the measurement.
@@ -89,6 +89,11 @@ type (
 	}
 )
 
+// perfSignal is the signal of the load: OSK_PERF_SIGNAL, or the traces.
+func perfSignal() model.Signal {
+	return model.Signal(cmp.Or(os.Getenv("OSK_PERF_SIGNAL"), string(model.Traces)))
+}
+
 // drive sends w for d from a process of its own: the load does not share the
 // memory and the garbage collection of the storage.
 func (w workload) drive(t *testing.T, to []string, d time.Duration) (a answers, cpu float64) {
@@ -117,14 +122,13 @@ func driveProcess(text string) error {
 	if err := json.Unmarshal([]byte(text), &j); err != nil {
 		return err
 	}
-	spans := make([]*tracepb.Span, 0, j.Spans)
-	for i := range j.Spans {
-		spans = append(spans, testutil.Span(byte(i%250+1), byte(i%250+1), 0, fmt.Sprintf("GET /item/%d", i%20), 2, i%90, i%50 == 0,
-			testutil.Str("http.route", "/item/{id}"), testutil.Str("item.id", strconv.Itoa(i)), testutil.Str("pad", strings.Repeat("x", j.Pad))))
-	}
-	body, err := proto.Marshal(testutil.Traces("shop", spans...))
-	if err != nil {
-		return err
+	sig := perfSignal()
+	bodies := make([][]byte, 50)
+	for i := range bodies {
+		var err error
+		if bodies[i], err = proto.Marshal(perfBody(sig, i, j.Spans, j.Pad)); err != nil {
+			return err
+		}
 	}
 	hc := &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{MaxIdleConnsPerHost: j.Clients}}
 	ctx, cancel := context.WithTimeout(context.Background(), j.For)
@@ -137,7 +141,7 @@ func driveProcess(text string) error {
 			tick := j.pace(c)
 			for i := c; tick(ctx); i++ {
 				start := time.Now()
-				if err := post(hc, j.To[i%len(j.To)]+"/v1/traces", body); err != nil {
+				if err := post(hc, j.To[i%len(j.To)]+sig.HTTPPath(), bodies[i%len(bodies)]); err != nil {
 					bad.Add(1)
 					time.Sleep(100 * time.Millisecond) // as a client that backs off
 					continue
@@ -148,7 +152,7 @@ func driveProcess(text string) error {
 	}
 	wg.Wait()
 	return json.NewEncoder(os.Stdout).Encode(answers{
-		Accepted: len(lat.all), Refused: int(bad.Load()), Size: len(body), Times: lat.all,
+		Accepted: len(lat.all), Refused: int(bad.Load()), Size: len(bodies[0]), Times: lat.all,
 	})
 }
 
@@ -296,7 +300,7 @@ func TestPerformance(t *testing.T) {
 			"destinations: [{name: hole, type: blackhole, primary: true}]\n", otlp)
 	}
 	split(t)
-	const caps = "captures: [{id: all, name: all, signal: traces, persist: true, limits: {max_items: 100000}}]\n"
+	caps := fmt.Sprintf("captures: [{id: all, name: all, signal: %s, persist: true, limits: {max_items: 100000}}]\n", perfSignal())
 	for _, w := range workloads {
 		if only := os.Getenv("OSK_PERF_ONLY"); only != "" && !strings.Contains(w.name, only) {
 			continue
@@ -311,7 +315,7 @@ func TestPerformance(t *testing.T) {
 		})
 		t.Run("cluster/"+w.name, func(t *testing.T) {
 			f := newFleet(t, 8)
-			f.groups = "runtime: true, shared_storage: true"
+			f.groups = "runtime: true, shared_storage: true, analyzer: true"
 			f.main("main", false)
 			to := make([]string, 0, 2)
 			for _, id := range []string{"ing-1", "ing-2"} {
@@ -391,10 +395,21 @@ func (f *fleet) measure(w workload, to []string, d time.Duration) {
 	took := time.Since(start).Seconds()
 	calls := f.storage.reset()
 	<-watched
+	var processed, cores float64 // of the analyzers
+	for id := range f.nodes {
+		if strings.HasPrefix(id, "an-") {
+			u := f.usage(id)
+			processed += u.since(before[id], "otel_swissknife_analyzer_events_total", "") * float64(w.spans) / took
+			cores += u.since(before[id], "process_cpu_seconds_total", "") / took
+		}
+	}
 	items, lat := float64(a.Accepted*w.spans), &samples{all: a.Times}
 	log := f.t.Logf
 	log("%.0f requests/s, %.0f items/s, %.1f MiB/s, %d refused; answer ms p50/p95/p99 %s; clients %.2f cores",
 		float64(a.Accepted)/took, items/took, float64(a.Accepted*a.Size)/took/(1<<20), a.Refused, lat, cpu/took)
+	if processed > 0 {
+		log("  the analyzers processed %.0f items/s with %.2f cores, %.2f µs CPU/item", processed, cores, cores/processed*1e6)
+	}
 	for _, id := range slices.Sorted(maps.Keys(f.nodes)) {
 		u := f.usage(id)
 		log("  %s: peak %d then %d MiB, %s", id, top.rss[0][id], top.rss[1][id], u.process(before[id], took, items))

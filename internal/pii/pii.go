@@ -79,10 +79,13 @@ type Session struct {
 	sig     model.Signal
 	lastRes *resourcepb.Resource
 	items   uint64
+	// secret has the result of secretKey: the items of a request have the
+	// same few keys.
+	secret map[string]bool
 }
 
 // Begin starts one request.
-func (s *Scanner) Begin() *Session { return &Session{s: s} }
+func (s *Scanner) Begin() *Session { return &Session{s: s, secret: map[string]bool{}} }
 
 // Done adds the item count.
 func (ss *Session) Done() {
@@ -120,12 +123,21 @@ func (ss *Session) attrs(v *model.View, where string, kvs []*commonpb.KeyValue) 
 		if !ok {
 			continue
 		}
-		if secretKey(kv.GetKey()) && !redacted(s.StringValue) {
+		if ss.secretKey(kv.GetKey()) && !redacted(s.StringValue) {
 			ss.add(v, SecretKey, High, where, kv.GetKey(), mask(s.StringValue))
 			continue
 		}
 		ss.value(v, where, kv.GetKey(), s.StringValue)
 	}
+}
+
+func (ss *Session) secretKey(k string) bool {
+	is, ok := ss.secret[k]
+	if !ok {
+		is = secretKey(k)
+		ss.secret[k] = is
+	}
+	return is
 }
 
 // value runs the detectors on one string; each kind is added once.

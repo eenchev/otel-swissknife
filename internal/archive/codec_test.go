@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"math/rand/v2"
 	"strings"
 	"testing"
 	"time"
@@ -13,34 +12,6 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/objstore/objstoretest"
 )
-
-func TestPack(t *testing.T) {
-	noise := make([]byte, 5000)
-	for i := range noise {
-		noise[i] = byte(rand.IntN(256))
-	}
-	for _, data := range [][]byte{nil, []byte("x"), bytes.Repeat([]byte("ab"), 100), bytes.Repeat([]byte("abc"), 1<<20), noise} {
-		p := pack(data)
-		got, err := unpack(p, int64(len(data)))
-		if err != nil || !bytes.Equal(got, data) {
-			t.Errorf("%d bytes: got %d, %v", len(data), len(got), err)
-		}
-		if len(data) == 0 {
-			continue
-		}
-		if _, err := unpack(p[:len(p)-1], int64(len(data))); !errors.Is(err, ErrCorrupt) {
-			t.Errorf("%d bytes, cut: %v", len(data), err)
-		}
-		if len(data) > smallFrame {
-			if _, err := unpack(p, int64(len(data))-1); !errors.Is(err, ErrCorrupt) {
-				t.Errorf("%d bytes over the limit: %v", len(data), err)
-			}
-		}
-	}
-	if _, err := unpack([]byte("not zstd"), 100); !errors.Is(err, ErrCorrupt) {
-		t.Errorf("no frame: %v", err)
-	}
-}
 
 // The segments and the compacted segments are compressed; the manifests
 // tell both sizes.

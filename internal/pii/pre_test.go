@@ -50,7 +50,7 @@ func BenchmarkItem(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		s := d.Begin()
-		model.Scan(msg, s.Item)
+		model.Scan(msg, nil, s.Item)
 		s.Done()
 	}
 }
