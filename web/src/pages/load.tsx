@@ -54,7 +54,7 @@ const fields: {
 
 function LoadFields({ l, set }: { l: Load; set: (p: Partial<Load>) => void }): JSX.Element {
   return (
-    <div class="form-grid">
+    <div class="form-grid short">
       {fields.map((f) => (
         <NumberField
           key={f.key}

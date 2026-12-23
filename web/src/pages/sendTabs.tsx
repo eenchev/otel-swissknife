@@ -3,7 +3,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { CapturePicker } from "../components/capturePicker";
-import { PageTabs } from "../components/ui";
+import { PageTabs } from "../components/pageTabs";
 import { api } from "../lib/api";
 import { usePoll } from "../lib/hooks";
 import type { CaptureInfo, Signal } from "../lib/types";
@@ -14,6 +14,7 @@ export function SendTabs({ signal, mode }: { signal: Signal; mode: SendMode }): 
   return (
     <PageTabs
       label="Send a sample"
+      title="Send a sample"
       value={mode}
       tabs={SEND_MODES.map(([k, l]) => [k, l, sendHref(signal, k)] as const)}
     />

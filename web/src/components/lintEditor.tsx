@@ -172,11 +172,12 @@ function FormatBar(props: {
 }): JSX.Element {
   return (
     <div class="inline code-tools">
-      <button title="Shift+Alt+F" onClick={props.onFormat}>
-        Format
-      </button>
-      <span class="hint kbd-hint">Shift+Alt+F</span>
-      {props.copy !== undefined && <CopyButton text={props.copy} />}
+      <span class="inline code-acts">
+        <button class="head-act" title="Shift+Alt+F" onClick={props.onFormat}>
+          Format
+        </button>
+        {props.copy !== undefined && <CopyButton text={props.copy} quiet />}
+      </span>
       {props.error && <span class="bad-text">{props.error}</span>}
       {props.actions && <span class="inline code-actions">{props.actions}</span>}
     </div>

@@ -22,11 +22,11 @@ const FIELDS: Field[] = [
   { key: "max_request_size", label: "Max request size", bytes: true },
   { key: "max_attribute_name_length", label: "Max attribute name (bytes)" },
   { key: "max_attribute_value_length", label: "Max attribute value (bytes)" },
-  { key: "max_attributes", label: "Max attributes (resource, span, log)" },
+  { key: "max_attributes", label: "Max attributes per item" },
   { key: "max_metric_labels", label: "Max data point attributes" },
   { key: "max_log_body_size", label: "Max log body size", bytes: true },
-  { key: "max_metric_series", label: "Max series of a metric (1 hour)" },
-  { key: "max_attribute_values", label: "Max values of a metric attribute (1 hour)" },
+  { key: "max_metric_series", label: "Max series per metric (1 h)" },
+  { key: "max_attribute_values", label: "Max values per attribute (1 h)" },
 ];
 
 type Draft = Record<keyof Limits, string>;
@@ -98,7 +98,7 @@ export function LimitsForm(): JSX.Element {
         <h2>Backend limits</h2>
       </div>
       <Managed section="limits">
-        <div class="form-grid">
+        <div class="form-grid short">
           {FIELDS.map((f) => (
             <label class="field" key={f.key}>
               {f.label}

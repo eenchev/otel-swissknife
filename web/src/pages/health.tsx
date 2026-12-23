@@ -4,7 +4,8 @@
 import type { ComponentChildren, JSX } from "preact";
 
 import { Help } from "../components/popover";
-import { Banner, ErrorBanner, Loading, PageTabs } from "../components/ui";
+import { Banner, ErrorBanner, Loading } from "../components/ui";
+import { PageTabs } from "../components/pageTabs";
 import { api } from "../lib/api";
 import { duration, fmtBytes, fmtNum } from "../lib/format";
 import { usePoll } from "../lib/hooks";

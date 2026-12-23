@@ -218,7 +218,7 @@ export function DimRows(props: {
         })}
         <div>
           <button
-            class="ghost"
+            class="ghost flush-left"
             aria-label={`Add dimension to ${label}`}
             onClick={() => {
               onChange([...rows, { key: "", value: "" }]);

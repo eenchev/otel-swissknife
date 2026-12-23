@@ -70,7 +70,7 @@ function StageTable({ res }: { res: SimResult }): JSX.Element {
       <div class="head">
         <h2>Stages</h2>
       </div>
-      <div {...scrollRegion("Stages")}>
+      <div class="table-wrap" {...scrollRegion("Stages")}>
         <table class="sim-table">
           <thead>
             <tr>
@@ -146,7 +146,7 @@ function DestTable({ res }: { res: SimResult }): JSX.Element {
       {rows.length === 0 ? (
         <div class="empty">No destinations: the proxy sends nothing.</div>
       ) : (
-        <div {...scrollRegion("Destinations")}>
+        <div class="table-wrap" {...scrollRegion("Destinations")}>
           <table class="sim-table">
             <thead>
               <tr>
@@ -270,11 +270,13 @@ function Results({ res, d }: { res: SimResult; d: Details | null }): JSX.Element
         Simulated {fmtNum(res.items)} captured items{res.capped ? " (the newest only)" : ""}. No
         data was sent.
       </div>
-      {notes.map((n) => (
-        <div class="banner" key={n}>
-          {n}
+      {notes.length > 0 && (
+        <div class="banner">
+          {notes.map((n) => (
+            <div key={n}>{n}</div>
+          ))}
         </div>
-      ))}
+      )}
       <StageTable res={res} />
       <DestTable res={res} />
       {d && <DetailCards d={d} />}

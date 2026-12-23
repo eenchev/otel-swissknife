@@ -139,6 +139,20 @@ function RequestBar(props: {
   );
 }
 
+/**
+ * useOpenRequest is the open request. It keeps the last state of a request
+ * that newer ones pushed out of the list, so the detail does not close while
+ * you read it.
+ */
+export function useOpenRequest(all: RequestInfo[], open: number | null): RequestInfo | undefined {
+  const [kept, setKept] = useState<RequestInfo | undefined>(undefined);
+  const now = all.find((r) => r.id === open);
+  if (now && now !== kept) {
+    setKept(now);
+  }
+  return now ?? (kept?.id === open ? kept : undefined);
+}
+
 export function Requests({ signal, live }: { signal: Signal; live: boolean }): JSX.Element {
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
@@ -155,7 +169,7 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
   );
   const all = data?.requests ?? [];
   const reqs = all.filter((r) => matches(r, q));
-  const sel = reqs.find((r) => r.id === open);
+  const sel = useOpenRequest(all, open);
   const [clearErr, attempt] = useAttempt();
   const clear = async (): Promise<void> => {
     await api(`/requests/${signal}`, { method: "DELETE" });
@@ -190,7 +204,6 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
             >
               Load {PAGE} older requests
             </button>
-            <span class="hint">{reqs.length} shown</span>
           </div>
         )}
       </div>
@@ -201,13 +214,7 @@ export function Requests({ signal, live }: { signal: Signal; live: boolean }): J
         }}
         label="Request detail"
       >
-        {sel ? (
-          <RequestDetail r={sel} />
-        ) : (
-          <div class="empty">
-            Select a request to see its headers and what every destination answered.
-          </div>
-        )}
+        {sel && <RequestDetail r={sel} />}
       </DetailPane>
     </div>
   );

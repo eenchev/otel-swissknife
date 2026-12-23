@@ -158,7 +158,7 @@ function Rules(props: RulesProps): JSX.Element {
       ))}
       <div>
         <button
-          class="ghost"
+          class="ghost flush-left"
           onClick={() => {
             props.onChange([...props.rules, { field: "", op: "eq", value: "" }]);
           }}

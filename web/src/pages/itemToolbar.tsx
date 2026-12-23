@@ -5,7 +5,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { FilterMenu } from "../components/popover";
 import { TimeRange } from "../components/timeRange";
 import { Check } from "../components/ui";
-import { fmtNum } from "../lib/format";
+import { fmtCount, fmtNum } from "../lib/format";
 import { inputValue } from "../lib/hooks";
 import type { ItemQuery } from "../lib/itemFeed";
 import type { Signal } from "../lib/types";
@@ -171,9 +171,9 @@ export function ListState(props: {
         {props.total === undefined
           ? ""
           : props.gated
-            ? `${String(props.total)} kept`
-            : `${String(props.shown)} shown of ${String(props.total)} kept`}
-        {props.rate > 0 && ` · ${fmtNum(props.rate, props.rate < 10 ? 1 : 0)} items/s`}
+            ? `${props.total.toLocaleString()} kept`
+            : `${props.shown.toLocaleString()} of ${fmtCount(props.total, "item")}`}
+        {props.rate > 0 && ` · ${fmtNum(props.rate, props.rate < 10 ? 1 : 0)}/s`}
       </span>
       <Check checked={props.follow} onChange={props.setFollow}>
         auto-refresh

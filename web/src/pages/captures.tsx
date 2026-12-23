@@ -28,9 +28,10 @@ import { sendHref } from "../lib/sendMode";
 
 // tailText says what the live tail has. On Main, it is a sample that is some
 // seconds old.
+// In standalone mode, the picker already says it: the live tail and its size.
 function tailText(c: CaptureInfo, signal: Signal): string {
   if (!onMain()) {
-    return `The last ${String(c.capacity)} ${ITEM_NOUN[signal]}, no filter`;
+    return "";
   }
   const newest = c.newest ? `, newest from ${fmtTime(c.newest)}` : "";
   return `A sample of the last ${ITEM_NOUN[signal]}, no filter${newest}`;
@@ -40,7 +41,8 @@ function summary(c: CaptureInfo, signal: Signal): string {
   const base = c.tail ? tailText(c, signal) : describeFilter(c);
   const kept =
     c.matched && c.kept_ratio < 1 ? ` · kept ${(c.kept_ratio * 100).toFixed(1)}% of matches` : "";
-  return base + describeSampling(c.sampling) + kept + (c.persist ? " · persisted" : "");
+  const text = base + describeSampling(c.sampling) + kept + (c.persist ? " · persisted" : "");
+  return text.replace(/^ · /, "");
 }
 
 interface BarProps {
@@ -133,6 +135,7 @@ function moreActions({ p, act, remove, bundle, columns }: MoreArgs) {
  */
 function CaptureBar(p: BarProps): JSX.Element {
   const { cur, signal } = p;
+  const text = summary(cur, signal);
   const bundle = useBundlePicker(signal, p.onImported);
   const [cols, setCols] = useState(false);
   const [err, attempt] = useAttempt();
@@ -177,7 +180,7 @@ function CaptureBar(p: BarProps): JSX.Element {
           />
         </span>
       </div>
-      <div class="hint">{summary(cur, signal)}</div>
+      {text && <div class="hint">{text}</div>}
       <ErrorBanner text={err} />
       {cur.imported && <div class="hint">{importedText(cur.imported)}</div>}
       {cols && (

@@ -2,7 +2,7 @@
 import type { JSX } from "preact";
 
 import { describeFilter } from "../lib/filters";
-import { ago, fmtMs, fmtNum } from "../lib/format";
+import { ago, fmtFill, fmtMs, fmtNum } from "../lib/format";
 import {
   SIGNALS,
   type CaptureInfo,
@@ -84,9 +84,7 @@ function DestRow({
       </td>
       <td class="num">{fmtNum(d.dropped_requests)}</td>
       <td class="num">{fmtNum(d.retries)}</td>
-      <td class="num">
-        {d.queue_depth}/{d.queue_capacity}
-      </td>
+      <td class="num">{fmtFill(d.queue_depth, d.queue_capacity)}</td>
       <td class="num">{fmtMs(d.avg_latency_ms)}</td>
       {actions && <td>{actions(d)}</td>}
     </tr>
@@ -155,7 +153,7 @@ export function DestStatusList({ dests }: { dests: DestStatus[] }): JSX.Element 
               {fmtNum(d.sent_requests)} sent
               {d.failed_requests > 0 && ` · ${fmtNum(d.failed_requests)} failed`}
             </td>
-            <td title={lastError(d)}>
+            <td class="state" title={lastError(d)}>
               <Pill state={d.health}>{d.health}</Pill>
             </td>
           </tr>
@@ -167,7 +165,7 @@ export function DestStatusList({ dests }: { dests: DestStatus[] }): JSX.Element 
 
 // TailRow is the live tails of all signals in one row: they have no filter.
 function TailRow({ tails }: { tails: CaptureInfo[] }): JSX.Element {
-  const matched = tails.reduce((n, c) => n + c.matched, 0);
+  const sum = (of: (c: CaptureInfo) => number): number => tails.reduce((n, c) => n + of(c), 0);
   const paused = tails.filter((c) => c.paused).length;
   return (
     <tr
@@ -179,13 +177,19 @@ function TailRow({ tails }: { tails: CaptureInfo[] }): JSX.Element {
       <td class="nowrap">
         <b>Live tail</b>
       </td>
-      <td>
+      <td class="nowrap">
         {tails.length} {tails.length === 1 ? "signal" : "signals"}
       </td>
       <td class="small trunc">everything, no filter</td>
-      <td class="num">{fmtNum(matched)}</td>
-      <td class="num small">
-        {tails.map((c) => `${c.signal} ${String(c.buffered)}/${String(c.capacity)}`).join(" · ")}
+      <td class="num">{fmtNum(sum((c) => c.matched))}</td>
+      <td
+        class="num"
+        title={tails.map((c) => `${c.signal} ${fmtFill(c.buffered, c.capacity)}`).join(" · ")}
+      >
+        {fmtFill(
+          sum((c) => c.buffered),
+          sum((c) => c.capacity),
+        )}
       </td>
       <td>
         {paused ? <Pill state="disabled">{paused} paused</Pill> : <Pill state="ok">capturing</Pill>}
@@ -227,9 +231,7 @@ export function CaptureTable({ caps }: { caps: CaptureInfo[] }): JSX.Element {
               <td>{c.signal}</td>
               <td class="small trunc">{describeFilter(c)}</td>
               <td class="num">{fmtNum(c.matched)}</td>
-              <td class="num">
-                {c.buffered}/{c.capacity}
-              </td>
+              <td class="num">{fmtFill(c.buffered, c.capacity)}</td>
               <td>
                 {c.paused ? (
                   <Pill state="disabled">paused</Pill>

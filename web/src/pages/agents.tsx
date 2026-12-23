@@ -135,7 +135,7 @@ function Health({ a }: { a: OpAMPAgent }): JSX.Element {
         <div class="hint">The agent does not report its health.</div>
       )}
       {comps.length > 0 && (
-        <details open={comps.length <= 8 || bad > 0}>
+        <details class="mt-2" open={comps.length <= 8 || bad > 0}>
           <summary class="hint">
             {comps.length} components{bad > 0 ? `, ${String(bad)} with an error` : ", all ok"}
           </summary>

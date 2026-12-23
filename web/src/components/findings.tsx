@@ -6,7 +6,7 @@ import { useState } from "preact/hooks";
 
 import { api, message } from "../lib/api";
 import { onMain } from "../lib/features";
-import { fmtTime } from "../lib/format";
+import { fmtTime, shortDuration } from "../lib/format";
 import { type MainField, useMainPublish } from "../pages/clusterPublish";
 import { inputValue, useAttempt, usePoll } from "../lib/hooks";
 import type { Signal } from "../lib/types";
@@ -121,7 +121,9 @@ export function SettingsForm(props: {
   reload: () => void;
 }): JSX.Element {
   const [vals, setVals] = useState(() =>
-    Object.fromEntries(props.fields.map(([, k]) => [k, String(props.values[k] ?? "")])),
+    Object.fromEntries(
+      props.fields.map(([, k]) => [k, shortDuration(String(props.values[k] ?? ""))]),
+    ),
   );
   const [err, setErr] = useState("");
   const apply = async (): Promise<void> => {

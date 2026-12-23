@@ -10,7 +10,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { ALL_ON, type Features, type SelfPage } from "../lib/features";
 import { useNeedsLook } from "../lib/selfHealth";
 import { More } from "./popover";
-import { useActiveInView } from "./ui";
+import { useActiveInView } from "./pageTabs";
 import { SIGNALS, SIGNAL_TITLES, type Signal } from "../lib/types";
 
 export interface View {

@@ -93,7 +93,7 @@ export function Receivers({ receivers }: { receivers: ReceiverStatus[] }): JSX.E
             <tr key={r.kind}>
               <td>{RECEIVER_NAMES[r.kind] ?? r.kind}</td>
               <td class="mono">{r.address ?? (r.config.listen || "–")}</td>
-              <td>
+              <td class="state">
                 <ReceiverPill r={r} />
               </td>
             </tr>,

@@ -25,6 +25,20 @@ export function fmtCount(n: number, noun: string): string {
   return `${n.toLocaleString()} ${noun}${n === 1 ? "" : "s"}`;
 }
 
+const whole = new Intl.NumberFormat();
+
+/** fmtFill is how full a buffer or a queue is: 1,000/5,000. */
+export function fmtFill(used: number, size: number): string {
+  return `${whole.format(used)}/${whole.format(size)}`;
+}
+
+/** shortDuration drops the zero parts of a duration of the API: 5m, not 5m0s. */
+export function shortDuration(d: string): string;
+export function shortDuration(d: string | undefined): string | undefined;
+export function shortDuration(d: string | undefined): string | undefined {
+  return d?.replace(/([hm])0s$/, "$1").replace(/h0m$/, "h");
+}
+
 // fmtAxis writes a number for a chart axis, with no trailing zeros
 // (2.5, not 2.50).
 export function fmtAxis(n: number): string {

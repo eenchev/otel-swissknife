@@ -7,7 +7,7 @@ import { ConnTestResult, useConnTest } from "../components/connTest";
 import { CloseButton, ErrorBanner } from "../components/ui";
 import { api, message } from "../lib/api";
 import { ofIngestor } from "../lib/features";
-import { parseHeaders, splitList } from "../lib/format";
+import { parseHeaders, shortDuration, splitList } from "../lib/format";
 import { inputValue } from "../lib/hooks";
 import type { DestConfig, LoadBalance } from "../lib/types";
 import { SIGNALS } from "../lib/types";
@@ -139,6 +139,21 @@ export function toBody(
   return body;
 }
 
+// shortTimes writes the durations of the API short: 2m, not 2m0s.
+export function shortTimes(d: DestConfig): DestConfig {
+  const { initial, max, max_elapsed: elapsed } = d.retry;
+  return {
+    ...d,
+    timeout: shortDuration(d.timeout),
+    retry: {
+      ...d.retry,
+      ...(initial && { initial: shortDuration(initial) }),
+      ...(max && { max: shortDuration(max) }),
+      ...(elapsed && { max_elapsed: shortDuration(elapsed) }),
+    },
+  };
+}
+
 interface Props {
   spec: DestConfig | null;
   onClose: () => void;
@@ -147,7 +162,7 @@ interface Props {
 
 export function DestForm({ spec, onClose, onSaved }: Props): JSX.Element {
   const [f, setF] = useState<DestConfig>(() =>
-    spec ? structuredClone(spec) : { ...blank(), type: "blackhole" },
+    spec ? shortTimes(structuredClone(spec)) : { ...blank(), type: "blackhole" },
   );
   const [lb, setLb] = useState<LBForm>(() => lbForm(spec));
   const [headers, setHeaders] = useState(() => headersText(spec));
@@ -264,7 +279,7 @@ function BlackholeFields({ f, set }: { f: DestConfig; set: Set }): JSX.Element {
       <div class="inline">
         <PrimaryCheck f={f} set={set} />
       </div>
-      <div class="form-grid">
+      <div class="form-grid short">
         <label class="field">
           Timeout
           <input
