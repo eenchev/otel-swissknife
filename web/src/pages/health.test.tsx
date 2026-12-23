@@ -8,7 +8,7 @@ const h: ProcessHealth = {
   ready: true,
   role: "standalone",
   version: "0.2.0",
-  revision: "abc",
+  revision: "36b047d9eb92ee4f46e6d8286fa36c71a2c4e93f",
   started: new Date(Date.now() - 3_700_000).toISOString(),
   goroutines: 40,
   heap_bytes: 1024,
@@ -34,6 +34,7 @@ describe("Health", () => {
     expect(await screen.findByText("Ready")).toBeTruthy();
     expect(screen.getByText("1 h 1 min")).toBeTruthy();
     expect(screen.getByText("4.0 KiB")).toBeTruthy();
+    expect(screen.getByText("36b047d9").title).toBe(h.revision);
     expect(screen.getByText(/7 requests were forwarded but not inspected/)).toBeTruthy();
     expect(await screen.findByText(/a restart clears the captures/)).toBeTruthy();
     vi.unstubAllGlobals();
