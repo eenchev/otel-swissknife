@@ -786,6 +786,9 @@ func TestPlacement(t *testing.T) {
 		}
 		return ev.Partition, b
 	}
+	// The first event of a writer does not wait: the ager seals it at once.
+	_, b := place(&ingest.Event{})
+	<-b.done
 	seen := map[int]bool{}
 	for range 8 {
 		first, b := place(&ingest.Event{})
