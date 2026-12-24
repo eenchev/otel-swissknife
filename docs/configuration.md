@@ -20,6 +20,7 @@ The file uses the same rules in all sections:
 | `ui`, `config_file`, `telemetry` | The [UI](ui-auth.md), the save and the [reload](config-reload.md) of this file, and the [own logs and metrics](operations.md#self-observability) |
 | `opamp` | The [OpAMP server](opamp.md) (`opamp.server`) and the opt-in [OpAMP client](opamp-client.md) (`opamp.client`) |
 | `shared_storage`, `cluster` | The distributed [roles](roles.md): their storage, and how they work together |
+| `kafka_log` | A Kafka topic as the durable log of the distributed roles ([Kafka log](kafka-log.md)) |
 | `ingest`, `analyzer` | Only for the [ingestor](ingest.md) and the [analyzer](analyzer.md) |
 
 The section `cluster` has these keys:

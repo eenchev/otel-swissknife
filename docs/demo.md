@@ -120,7 +120,8 @@ Each demo is a recording of the newest stable release. It has no backend.
 `demo/distributed/`: Main, its [standby](high-availability.md), two ingestors and two analyzers. They share an
 S3 bucket (`shared_storage` with `type: s3`), as a real setup does
 ([roles](roles.md)). The S3 server is a simulation: it is a part of the demo
-feed, on 127.0.0.1:9000 of the CI runner. The recorder does the same
+feed, on 127.0.0.1:9000 of the CI runner. The durable log is a topic on the
+Kafka broker of the feed ([Kafka log](kafka-log.md)). The recorder does the same
 steps as for the standalone demo, with these differences:
 
 - The recorder sends the synthetic data to the OTLP/HTTP receivers of the

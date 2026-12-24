@@ -1,6 +1,6 @@
 # Analyzer processing
 
-The `analyzer` [role](roles.md) reads the ingress archive that the ingestors write to the shared storage ([shared storage](shared-storage.md)). It inspects each event (stats, checks, PII, clock skew, duplicates, cardinality, pipeline map) and captures it, as the standalone app does with a request that it receives. It does not forward: the ingestor did.
+The `analyzer` [role](roles.md) reads the ingress archive that the ingestors write to the shared storage ([shared storage](shared-storage.md)). It inspects each event (stats, checks, PII, clock skew, duplicates, cardinality, pipeline map) and captures it, as the standalone app does with a request that it receives. It does not forward: the ingestor did. With the optional [Kafka log](kafka-log.md), it reads the events from Kafka and also writes the archive.
 
 ## Steps
 
@@ -167,6 +167,8 @@ The `analyzer` [self-metrics group](self-metrics.md) has these metrics, and the 
 | `otel_swissknife_analyzer_leases_lost_total` | counter | Leases that expired or that another analyzer took. |
 | `otel_swissknife_analyzer_compacted_segments_total` | counter | Segments merged by the compaction. |
 | `otel_swissknife_analyzer_expired_segments_total` | counter | Segments removed by the retention. |
+| `otel_swissknife_analyzer_archived_segments_total` | counter | Archive segments that the analyzer wrote from the [Kafka log](kafka-log.md). |
+| `otel_swissknife_analyzer_missed_records_total` | counter | Records that Kafka removed before an analyzer processed them: accepted data that is lost. Make an alert for it. |
 | `otel_swissknife_analyzer_leases` | gauge | Leases held now. |
 | `otel_swissknife_analyzer_lag_seconds` | gauge | Age of the oldest event in the last step. It grows when the analyzers are slower than the ingestors. |
 | `otel_swissknife_analyzer_findings_commits_total` | counter | Findings snapshots committed ([durable findings](#durable-findings)). |

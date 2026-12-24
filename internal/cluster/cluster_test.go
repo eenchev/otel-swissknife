@@ -114,7 +114,7 @@ func TestView(t *testing.T) {
 		t.Fatal(err)
 	}
 	reg, _ := registry.NewRegistry(st, "default")
-	v := NewView(reg, ar, time.Minute)
+	v := NewView(reg, ar, nil, time.Minute)
 	snap, err := v.Get(t.Context(), now)
 	if err != nil || len(snap.Instances) != 3 || len(snap.Errors) != 0 {
 		t.Fatalf("snapshot %+v %v", snap, err)
@@ -152,7 +152,7 @@ func TestViewPrunes(t *testing.T) {
 	ar, _ := archive.Open(t.Context(), st, "default", 1)
 	publish(t, st, "ingestor", "ing-old", "b1", Details{}, time.Now())
 	reg, _ := registry.NewRegistry(st, "default")
-	v := NewView(reg, ar, time.Second)
+	v := NewView(reg, ar, nil, time.Second)
 	v.ForgetAfter = time.Minute
 	later := time.Now().Add(2 * time.Hour)
 	if _, err := v.Get(t.Context(), later); err != nil {
@@ -167,7 +167,7 @@ func TestViewKeepsOldOnError(t *testing.T) {
 	st := &objstoretest.Faulty{Store: store(t)}
 	ar, _ := archive.Open(t.Context(), st, "default", 1)
 	reg, _ := registry.NewRegistry(st, "default")
-	v := NewView(reg, ar, time.Second)
+	v := NewView(reg, ar, nil, time.Second)
 	if _, err := v.Get(t.Context(), time.Now()); err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestViewKeepsOldOnError(t *testing.T) {
 	if err != nil || len(snap.Errors) != 1 {
 		t.Errorf("snapshot %+v %v: want the old one with the error", snap, err)
 	}
-	v2 := NewView(reg, ar, time.Second)
+	v2 := NewView(reg, ar, nil, time.Second)
 	if _, err := v2.Get(t.Context(), time.Now()); err == nil {
 		t.Error("no error without an old snapshot")
 	}

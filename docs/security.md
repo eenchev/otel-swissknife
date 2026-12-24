@@ -67,7 +67,7 @@ A destination endpoint must not contain a user name or a password (`https://user
 
 ## Secrets
 
-- The UI, the API, the MCP server and `GET /api/v1/config` show destination headers, receiver tokens, the Kafka password, the S3 secret key and the sign-in secrets as `<redacted>`.
+- The UI, the API, the MCP server and `GET /api/v1/config` show destination headers, receiver tokens, the Kafka passwords, the S3 secret key and the sign-in secrets as `<redacted>`.
 - The Composer shows all header values of a destination as `<redacted>`.
 - Request records, captures and capture bundles show a received header as `<redacted>` when:
   - its name is `Authorization`, `Proxy-Authorization`, `Cookie` or `Set-Cookie`;

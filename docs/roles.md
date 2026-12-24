@@ -18,7 +18,7 @@ role: standalone   # standalone | main | ingestor | analyzer
 - **ingestor** receives telemetry, forwards it to the destinations, and writes each request to the shared storage before it accepts the request ([distributed ingestion](ingest.md)).
 - **analyzer** reads the ingress archive, and captures and inspects the telemetry ([analyzer processing](analyzer.md)).
 
-The roles communicate only through the shared storage ([shared storage](shared-storage.md)). No role calls the HTTP endpoints of another role. The other executable, `otel-swissknife-mcp`, connects only to the API of Main (or of a standalone process).
+The roles communicate only through the shared storage ([shared storage](shared-storage.md)). For more throughput, a Kafka topic can carry the events from the ingestors to the analyzers ([Kafka log](kafka-log.md), optional). No role calls the HTTP endpoints of another role. The other executable, `otel-swissknife-mcp`, connects only to the API of Main (or of a standalone process).
 
 Each distributed process publishes its status to the shared storage, and Main shows the status of all processes ([cluster status](cluster.md)).
 
@@ -85,7 +85,7 @@ The proxy refuses a setting that the role does not use. It does not ignore it.
 | `opamp` (server and [client](opamp-client.md)) | yes | yes | no | no |
 | `ingest` | no | no | yes | no |
 | `analyzer` | no | no | no | yes |
-| `shared_storage`, `cluster` | no | yes | yes | yes |
+| `shared_storage`, `kafka_log`, `cluster` | no | yes | yes | yes |
 
 The default receivers (OTLP/gRPC on 4317, OTLP/HTTP on 4318) are on only in the `standalone` and `ingestor` roles. In the `main` and `analyzer` roles, the receivers stay off, also when the UI tries to start one.
 

@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/eenchev/otel-swissknife/internal/compression"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/par"
@@ -192,6 +193,11 @@ type Manifest struct {
 	LastReceived  time.Time      `json:"last_received"`
 	Created       time.Time      `json:"created"`
 	Compacted     bool           `json:"compacted,omitempty"`
+	// Epoch is the lease epoch of the analyzer that wrote the segment from
+	// a Kafka log. Of two segments with the same First, only the one with
+	// the higher epoch is valid: the other one is of an owner that lost its
+	// lease before the commit.
+	Epoch uint64 `json:"epoch,omitempty"`
 }
 
 // telemetry counts the events with telemetry: not the delivery results.
@@ -409,9 +415,9 @@ func (m Manifest) open(data []byte) ([][]byte, error) {
 	if int64(len(data)) != m.Bytes || sha(data) != m.SHA256 {
 		return nil, fmt.Errorf("%w: %s does not match its manifest", ErrCorrupt, m.Segment)
 	}
-	raw, err := unpack(data, m.RawBytes)
+	raw, err := compression.UnpackAll(data, m.RawBytes)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", m.Segment, err)
+		return nil, fmt.Errorf("%w: %s: %w", ErrCorrupt, m.Segment, err)
 	}
 	return decodeSegment(raw)
 }

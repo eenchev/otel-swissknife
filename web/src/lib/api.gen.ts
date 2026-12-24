@@ -341,7 +341,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Count the instances by role and health, and the leased partitions and pending events of the archive, and tell the type and the identity of the shared storage (Main only) */
+        /** Count the instances by role and health, and the leased partitions and pending events of the archive, and tell the type and the identity of the shared storage, and the topic of the Kafka log (Main only) */
         get: operations["getCluster"];
         put?: never;
         post?: never;
@@ -1809,6 +1809,7 @@ export interface components {
             leased_partitions: number;
             pending_events: number;
             storage: components["schemas"]["config.StorageIdentity"];
+            kafka_topic?: string;
             errors?: null | string[];
             warnings?: null | string[];
             status_interval_ns?: number;
@@ -2605,6 +2606,8 @@ export interface components {
             findings_lost: number;
             duplicate_window_resets: number;
             replayed_segments: number;
+            archived_segments?: number;
+            missed_records?: number;
             definitions_revision: number;
             captures: number;
             definitions_error?: string;

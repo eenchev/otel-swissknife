@@ -253,7 +253,7 @@ func (u usage) segments(b usage, took float64) string {
 	var out strings.Builder
 	fmt.Fprintf(&out, "%.1f segments/s of %.1f events, %.0f KiB (%.0f KiB stored); ms for each:",
 		segs/took, u.since(b, ar+"events_total", "")/segs, u.since(b, ar+"raw_bytes_total", "")/segs/1024, u.since(b, ar+"bytes_total", "")/segs/1024)
-	for _, stage := range []string{"fill", "encode", "upload", "order", "manifest"} {
+	for _, stage := range []string{"fill", "encode", "upload", "order", "manifest", "kafka"} {
 		l := fmt.Sprintf("stage=%q", stage)
 		fmt.Fprintf(&out, " %s %.1f", stage, u.since(b, ar+"stage_duration_seconds_sum", l)*1000/max(u.since(b, ar+"stage_duration_seconds_count", l), 1))
 	}

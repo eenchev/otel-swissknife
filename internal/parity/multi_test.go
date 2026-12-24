@@ -54,11 +54,17 @@ func (f *fleet) readAll() (stop func()) {
 				return
 			}
 			reads++
+			var bad []string
 			for name := range before {
 				if now[name] != 1 {
-					f.t.Errorf("%s was in the capture, and now %d times", name, now[name])
-					return
+					bad = append(bad, name)
 				}
+			}
+			if len(bad) > 0 {
+				slices.Sort(bad)
+				f.t.Errorf("%s: %d of %d items of the capture are not there one time (now it has %d), for example %s %d times",
+					time.Now().UTC().Format(time.StampMilli), len(bad), len(before), len(now), bad[0], now[bad[0]])
+				return
 			}
 			before = now
 		}
@@ -98,7 +104,9 @@ func TestFleetAnalyzerFaults(t *testing.T) {
 	f.start(f.nodes["an-1"])
 	f.sharedBy("an-1", "an-2", "an-3")
 
-	f.wait("a compaction", func() bool { return f.metric("an-3", "analyzer_compacted_segments_total") > 0 })
+	f.wait("a compaction", func() bool {
+		return f.metric("an-3", "analyzer_compacted_segments_total")+f.metric("an-3", "analyzer_archived_segments_total") > 0
+	})
 	stop()
 	stopReads()
 	f.settle()
@@ -178,7 +186,11 @@ func TestFleetBadStorage(t *testing.T) {
 	f.analyzer("an-1")
 	f.analyzer("an-2")
 	f.sharedBy("an-1", "an-2")
-	stop := f.clients(60, 5*time.Millisecond, "ing-1", "ing-2")
+	pause := 5 * time.Millisecond
+	if f.kafka != "" {
+		pause = 60 * time.Millisecond // the answers do not wait for the slow storage
+	}
+	stop := f.clients(60, pause, "ing-1", "ing-2")
 	defer stop()
 	hold := func(what string, x faults, d time.Duration) {
 		before, bad := f.ledger.copy()

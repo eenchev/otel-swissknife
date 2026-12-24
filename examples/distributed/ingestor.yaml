@@ -36,6 +36,13 @@ shared_storage:
     path_style: true
     sse: AES256
 
+# Kafka as the durable log between the ingestors and the analyzers, the same
+# in all roles (docs/kafka-log.md). The topic must exist, with
+# shared_storage.partitions partitions.
+# kafka_log:
+#   brokers: [kafka:9092]
+#   topic: otel-swissknife.events
+
 cluster:
   commands:
     # Reads the sends of Main (Send a sample) each second; the ingestor

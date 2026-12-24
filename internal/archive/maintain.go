@@ -104,7 +104,9 @@ func (a *Archive) Expire(ctx context.Context, l *Lease, maxAge time.Duration, no
 
 // expireCheckpoints removes the checkpoint and the compaction state of a
 // stream that has no segments any more, when the checkpoint is older
-// than cut: the ingestor boot ended long ago.
+// than cut: the ingestor boot ended long ago. The stream of a Kafka log has
+// no end: without its checkpoint, the analyzers would process again all that
+// Kafka still has.
 func (a *Archive) expireCheckpoints(ctx context.Context, p int, cut time.Time) error {
 	objs, err := objstore.ListAll(ctx, a.st, a.key("cp", part(p))+"/")
 	if err != nil {
@@ -113,7 +115,7 @@ func (a *Archive) expireCheckpoints(ctx context.Context, p int, cut time.Time) e
 	for _, o := range objs {
 		name := strings.TrimSuffix(o.Key[strings.LastIndex(o.Key, "/")+1:], ".json")
 		s, ok := parseStream(name)
-		if !ok || !o.Modified.Before(cut) {
+		if !ok || s.Ingestor == KafkaStream || !o.Modified.Before(cut) {
 			continue
 		}
 		left := 0
@@ -238,7 +240,7 @@ func (a *Archive) deleteSegment(ctx context.Context, m Manifest) error {
 	}
 	key := a.manKey(m.Partition, m.Stream, m.Last)
 	if m.Compacted {
-		key = a.cmpManKey(m.Partition, m.Stream, m.First, m.Last)
+		key = cmpManKey(m)
 	}
 	return a.st.Delete(ctx, key)
 }

@@ -334,7 +334,7 @@ func TestFailedReloadKeepsTheFile(t *testing.T) {
 // here as one that the UI and API cannot change.
 func TestEverySectionIsSavedOrFixed(t *testing.T) {
 	fixed := []string{
-		"role", "instance_id", "cluster", "shared_storage", "ingest", "analyzer", "buffers", "storage", "ui", "opamp", "contracts",
+		"role", "instance_id", "cluster", "shared_storage", "kafka_log", "ingest", "analyzer", "buffers", "storage", "ui", "opamp", "contracts",
 		"captures", // stored with the captures (docs/storage.md)
 	}
 	saved := map[string]bool{}

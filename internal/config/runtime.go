@@ -233,18 +233,12 @@ func (c *Config) validateRole() error {
 		return err
 	}
 	if !c.Distributed() {
-		if c.SharedStorage != nil {
-			return errors.New("shared_storage: the standalone role does not use it")
-		}
-		if !reflect.ValueOf(c.Cluster).IsZero() {
-			return errors.New("cluster: the standalone role does not use it")
-		}
-		return nil
+		return c.checkStandalone()
 	}
 	if c.SharedStorage == nil {
 		return fmt.Errorf("shared_storage is required for the %s role", role)
 	}
-	if err := errors.Join(c.SharedStorage.validate(), c.Cluster.validate()); err != nil {
+	if err := errors.Join(c.SharedStorage.validate(), c.KafkaLog.validate(), c.Cluster.validate()); err != nil {
 		return err
 	}
 	switch role {
@@ -260,6 +254,19 @@ func (c *Config) validateRole() error {
 		}
 	}
 	return errors.Join(c.checkHeadless(), c.checkNoData())
+}
+
+// checkStandalone refuses the sections that only a distributed role uses.
+func (c *Config) checkStandalone() error {
+	switch {
+	case c.SharedStorage != nil:
+		return errors.New("shared_storage: the standalone role does not use it")
+	case c.KafkaLog != nil:
+		return errors.New("kafka_log: the standalone role does not use it")
+	case !reflect.ValueOf(c.Cluster).IsZero():
+		return errors.New("cluster: the standalone role does not use it")
+	}
+	return nil
 }
 
 // checkSections refuses a section that only another role uses.

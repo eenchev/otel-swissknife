@@ -25,6 +25,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
+	"github.com/eenchev/otel-swissknife/internal/kafkalog"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/par"
 )
@@ -133,6 +134,14 @@ type Config struct {
 	StepTimeout time.Duration
 	// Results keeps the findings durable (nil: in memory only).
 	Results Results
+	// Log is the Kafka log of the ingestors (nil: they write segments). The
+	// analyzer also processes the segments that the storage still has.
+	Log *kafkalog.Reader
+	// ArchiveEvery is the longest time before the events of the Kafka log go
+	// to the archive. Compact.MaxBytes is the largest segment.
+	ArchiveEvery time.Duration
+	// LogTopic gives the stream and the ranges of the log.
+	LogTopic *kafkalog.Log
 }
 
 func (c *Config) defaults() {
@@ -146,6 +155,7 @@ func (c *Config) defaults() {
 	orDefault(&c.Compact.MaxBytes, 64<<20)
 	orDefault(&c.Compact.MaxSegments, 100)
 	orDefault(&c.CompactParallel, 2)
+	orDefault(&c.ArchiveEvery, time.Minute)
 }
 
 func orDefault[T comparable](v *T, d T) {
@@ -181,6 +191,11 @@ type Stats struct {
 	// Replayed counts the segments that the committed findings had: only
 	// the captures processed them again.
 	Replayed atomic.Uint64
+	// Archived counts the segments that the analyzer wrote from the Kafka log.
+	Archived atomic.Uint64
+	// Missed counts the records that Kafka removed before an analyzer
+	// processed them.
+	Missed atomic.Uint64
 }
 
 // Analyzer processes the partitions that it holds.
@@ -234,6 +249,12 @@ type Analyzer struct {
 	// leases is a copy of the held leases for other goroutines.
 	leases atomic.Pointer[[]archive.Lease]
 	badEvs badRing
+	// logs are the partitions of the Kafka log that the analyzer reads.
+	logs map[int]*logPart
+	// logRetry is when a partition that failed can start again.
+	logRetry map[int]time.Time
+	// polled is the last look for segments, with a Kafka log.
+	polled time.Time
 	Stats  Stats
 }
 
@@ -249,7 +270,8 @@ func New(ar *archive.Archive, id archive.Instance, h Handler, cfg Config) *Analy
 		ar: ar, id: id, cfg: cfg, h: h, seen: newWindow(cfg.Dedup), held: map[int]*archive.Lease{},
 		pos: map[streamKey]uint64{}, pending: map[streamKey]*advance{}, changed: map[int]bool{}, commit: time.Now(),
 		marks: map[int]map[archive.Stream]uint64{}, gens: map[int]uint64{},
-		streams: map[int]*partStreams{}, active: map[streamKey]time.Time{}, compacted: map[streamKey]compactedAt{},
+		logs: map[int]*logPart{}, logRetry: map[int]time.Time{}, streams: map[int]*partStreams{},
+		active: map[streamKey]time.Time{}, compacted: map[streamKey]compactedAt{},
 	}
 }
 
@@ -261,8 +283,8 @@ func (a *Analyzer) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		a.Step(ctx, time.Now())
-		if a.full && ctx.Err() == nil {
-			continue
+		if (a.full || a.cfg.Log != nil) && ctx.Err() == nil {
+			continue // with a Kafka log, the step itself waits for records
 		}
 		select {
 		case <-ctx.Done():
@@ -271,6 +293,9 @@ func (a *Analyzer) Run(ctx context.Context) {
 			a.flush(stop, true)
 			cancel()
 			a.release(context.WithoutCancel(ctx))
+			if a.cfg.Log != nil {
+				a.cfg.Log.Close()
+			}
 			return
 		case <-t.C:
 		}
@@ -285,7 +310,11 @@ func (a *Analyzer) Step(parent context.Context, now time.Time) {
 	defer cancel()
 	a.lease(ctx, now)
 	var lag time.Duration
-	if oldest := a.process(ctx); !oldest.IsZero() {
+	oldest := a.process(ctx)
+	if a.cfg.Log != nil {
+		oldest = earlier(oldest, a.processLog(ctx))
+	}
+	if !oldest.IsZero() {
 		lag = max(now.Sub(oldest), 0)
 	}
 	a.Stats.Lag.Store(int64(lag.Seconds()))
@@ -532,6 +561,7 @@ func (a *Analyzer) claim(ctx context.Context, l *archive.Lease) bool {
 // checkpoint moves and its findings.
 func (a *Analyzer) drop(p int) {
 	delete(a.held, p)
+	a.dropLog(p)
 	if _, ok := a.marks[p]; ok && a.cfg.Results != nil {
 		a.cfg.Results.Drop(p)
 	}
@@ -553,6 +583,8 @@ type advance struct {
 	l      *archive.Lease
 	seq    uint64
 	events atomic.Uint64
+	// received is when the ingestor wrote the event at seq (Kafka log only).
+	received time.Time
 }
 
 // crew runs the handler for many events at the same time, at most one for
@@ -596,6 +628,12 @@ type batch struct {
 // be read) does not stop the other streams.
 func (a *Analyzer) process(ctx context.Context) time.Time {
 	a.full = false
+	if now := time.Now(); a.cfg.Log != nil {
+		if now.Sub(a.polled) < a.cfg.Poll {
+			return time.Time{}
+		}
+		a.polled = now
+	}
 	errs := map[int][]error{}
 	batches := make(chan *batch)
 	todo := a.batches(ctx, errs)
@@ -950,7 +988,7 @@ func (a *Analyzer) flush(parent context.Context, last bool) {
 	errs := make([]error, len(ks))
 	par.Each(len(ks), a.cfg.Parallel, func(i int) {
 		ad := a.pending[ks[i]]
-		errs[i] = a.ar.Advance(ctx, ad.l, ks[i].s, ad.seq, ad.events.Load(), time.Now())
+		errs[i] = a.ar.Advance(ctx, ad.l, ks[i].s, ad.seq, ad.events.Load(), ad.received, time.Now())
 	})
 	for i, k := range ks {
 		ad := a.pending[k]
@@ -1050,6 +1088,9 @@ type compactedAt struct{ epoch, seq uint64 }
 func (a *Analyzer) compactable() map[streamKey]compactedAt {
 	out := map[streamKey]compactedAt{}
 	for k, seq := range a.pos {
+		if a.logs[k.p] != nil && k.s == a.logs[k.p].stream {
+			continue // its tail writes large segments
+		}
 		if l := a.held[k.p]; l != nil && a.pending[k] == nil {
 			out[k] = compactedAt{l.Epoch, seq}
 		} else if l != nil {

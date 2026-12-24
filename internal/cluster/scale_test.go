@@ -227,7 +227,7 @@ func newBigCluster(t *testing.T, ings, ans, parts int, now time.Time) *bigCluste
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &bigCluster{st: st, ar: ar, view: NewView(reg, ar, time.Second), live: NewLiveView(ls, time.Second, time.Minute)}
+	c := &bigCluster{st: st, ar: ar, view: NewView(reg, ar, nil, time.Second), live: NewLiveView(ls, time.Second, time.Minute)}
 	if c.live.Durable, err = findstore.NewReader(st, ar, "default"); err != nil {
 		t.Fatal(err)
 	}
@@ -344,7 +344,7 @@ func TestBacklogOfEndedBoots(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := c.ar.Advance(t.Context(), l, s, 2, 20, now); err != nil {
+		if err := c.ar.Advance(t.Context(), l, s, 2, 20, time.Time{}, now); err != nil {
 			t.Fatal(err)
 		}
 	}

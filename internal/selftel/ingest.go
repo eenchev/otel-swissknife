@@ -86,7 +86,8 @@ func IngestFamilies(w *archive.WriterStats) []*Family {
 		add(float64(w.Pending.Load()))
 	return append(out, durations("otel_swissknife_ingest_archive_stage_duration_seconds",
 		"Time of a segment in each part of its write: fill (open for events), encode (compression), upload (the data), "+
-			"order (wait for the segments before it) and manifest (the commit marker).", w.Stages.Points(), "stage"))
+			"order (wait for the segments before it) and manifest (the commit marker). With a Kafka log, the only part is "+
+			"kafka (the commit of one event).", w.Stages.Points(), "stage"))
 }
 
 // SettingsFamily tells the revision of the settings from Main that an

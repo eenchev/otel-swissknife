@@ -50,7 +50,7 @@ export function ClusterTiles({ s }: { s: ClusterSummary }): JSX.Element {
       <div class="tile">
         <div class="label">Pending events</div>
         <div class="value">{fmtNum(s.pending_events, 0)}</div>
-        <div class="sub">in the archive, not processed</div>
+        <div class="sub">{s.kafka_topic ? "in Kafka" : "in the archive"}, not processed</div>
       </div>
     </div>
   );

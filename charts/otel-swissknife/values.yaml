@@ -37,6 +37,7 @@ mode: standalone
 #   s3: {endpoint: s3.eu-west-1.amazonaws.com, bucket: osk-shared}
 # Use a Secret and extraEnv or envFrom for the credentials, never values
 # here. config.shared_storage and <role>.config.shared_storage win over it.
+# For Kafka as the durable log, set config.kafka_log (docs/kafka-log.md).
 sharedStorage: {}
 
 # Settings for each distributed role. Each one can also set config,

@@ -65,3 +65,10 @@ telemetry:
       auth: { tokens: ["${OSK_METRICS_TOKEN}"] }
       # HTTPS, and mTLS with client_ca_file:
       # tls: { cert_file: /secrets/tls/tls.crt, key_file: /secrets/tls/tls.key }
+
+# Kafka as the durable log between the ingestors and the analyzers, the same
+# in all roles (docs/kafka-log.md). The topic must exist, with
+# shared_storage.partitions partitions.
+# kafka_log:
+#   brokers: [kafka:9092]
+#   topic: otel-swissknife.events

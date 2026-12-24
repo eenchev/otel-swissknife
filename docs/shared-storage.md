@@ -12,7 +12,7 @@ flowchart LR
   S -->|"all snapshots"| M
 ```
 
-The shared storage is the only way that these processes communicate. No process calls another one.
+The shared storage is the only way that these processes communicate. With the optional [Kafka log](kafka-log.md), the events go through a Kafka topic, and the analyzers write the archive as compacted segments. No process calls another one.
 
 ## Packages
 

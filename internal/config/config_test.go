@@ -168,6 +168,28 @@ ui:
 	}
 }
 
+func TestKafkaLog(t *testing.T) {
+	cfg, err := parse([]byte(`
+role: ingestor
+shared_storage: {type: file, dir: d}
+kafka_log:
+  brokers: [a:9092]
+  sasl: {mechanism: PLAIN, username: u, password: p}
+`))
+	if err == nil {
+		err = cfg.Validate()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.KafkaLog.Topic != DefaultKafkaLogTopic {
+		t.Errorf("topic %q", cfg.KafkaLog.Topic)
+	}
+	if got := cfg.Redacted().KafkaLog.SASL.Password; got != redactedValue || cfg.KafkaLog.SASL.Password != "p" {
+		t.Errorf("redacted password %q", got)
+	}
+}
+
 func TestKafka(t *testing.T) {
 	cfg, err := parse([]byte(`
 receivers:

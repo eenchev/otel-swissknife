@@ -40,15 +40,8 @@ func (s *Server) simulateSampling(r *http.Request) (*sampling.Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	var recs []*capture.Record
-	page := sess.Find(capture.Query{Limit: 1000})
-	for {
-		recs = append(recs, page.Items...)
-		if page.NextBefore == 0 || len(recs) >= maxSimulatedSpans {
-			break
-		}
-		page = sess.Find(capture.Query{Limit: 1000, Before: page.NextBefore})
-	}
+	recs := sess.Records()
+	recs = recs[:min(len(recs), maxSimulatedSpans)]
 	return sampling.Simulate(policies, recs, sampling.Options{Limit: b.Limit, Only: b.Only})
 }
 

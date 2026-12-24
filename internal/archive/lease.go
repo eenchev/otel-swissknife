@@ -198,8 +198,11 @@ type Checkpoint struct {
 	Version   int `json:"version"`
 	Partition int `json:"partition"`
 	Stream
-	Seq      uint64    `json:"seq"`
-	Events   uint64    `json:"events"`
+	Seq    uint64 `json:"seq"`
+	Events uint64 `json:"events"`
+	// Received is when the last processed event arrived, for the lag of the
+	// Kafka log.
+	Received time.Time `json:"received,omitzero"`
 	Analyzer Instance  `json:"analyzer"`
 	Epoch    uint64    `json:"epoch"`
 	Updated  time.Time `json:"updated"`
@@ -224,8 +227,11 @@ func (a *Archive) Checkpoint(ctx context.Context, p int, s Stream) (Checkpoint, 
 // all segments up to seq are durable. events is the count of events that
 // the step processed. A checkpoint never moves back: a seq at or before
 // the stored one is no error and changes nothing (a duplicate run). It
-// needs the lease of the partition (ErrLeaseLost).
-func (a *Archive) Advance(ctx context.Context, l *Lease, s Stream, seq, events uint64, now time.Time) error {
+// needs the lease of the partition (ErrLeaseLost). received is when the event
+// at seq arrived; it can be zero.
+func (a *Archive) Advance(
+	ctx context.Context, l *Lease, s Stream, seq, events uint64, received, now time.Time,
+) error {
 	if err := a.held(ctx, l, now); err != nil {
 		return err
 	}
@@ -241,6 +247,7 @@ func (a *Archive) Advance(ctx context.Context, l *Lease, s Stream, seq, events u
 	}
 	etag := cp.etag
 	cp.Seq, cp.Events, cp.Analyzer, cp.Epoch, cp.Updated = seq, cp.Events+events, l.Analyzer, l.Epoch, now.UTC()
+	cp.Received = received.UTC()
 	data, err := jsonBytes(cp)
 	if err != nil {
 		return err

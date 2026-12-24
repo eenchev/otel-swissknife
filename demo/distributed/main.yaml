@@ -21,6 +21,11 @@ shared_storage:
     path_style: true
   partitions: 8
 
+# The durable log between the ingestors and the analyzers: a topic on the
+# broker of the demo feed (docs/kafka-log.md).
+kafka_log:
+  brokers: [127.0.0.1:9092]
+
 cluster:
   status_interval: 2s
   settle_time: 5s

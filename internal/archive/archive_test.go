@@ -452,10 +452,10 @@ func TestLeases(t *testing.T) {
 			t.Fatalf("renew after expiry: %v", err)
 		}
 		s := Stream{"ing-a", "boot-1"}
-		if err := a.Advance(ctx, lx, s, 1, 1, later.Add(-4*time.Minute)); !errors.Is(err, ErrLeaseLost) {
+		if err := a.Advance(ctx, lx, s, 1, 1, time.Time{}, later.Add(-4*time.Minute)); !errors.Is(err, ErrLeaseLost) {
 			t.Fatalf("advance by the old holder: %v", err)
 		}
-		if err := a.Advance(ctx, ly, s, 1, 1, later); err != nil {
+		if err := a.Advance(ctx, ly, s, 1, 1, time.Time{}, later); err != nil {
 			t.Fatal(err)
 		}
 		ls, err := a.Leases(ctx)
@@ -504,7 +504,7 @@ func TestCheckpoints(t *testing.T) {
 			t.Fatalf("new checkpoint: %+v %v", cp, err)
 		}
 		for _, seq := range []uint64{3, 3, 2, 5} {
-			if err := a.Advance(ctx, l, s, seq, 1, now); err != nil {
+			if err := a.Advance(ctx, l, s, seq, 1, time.Time{}, now); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -534,7 +534,7 @@ func TestRestartRecovery(t *testing.T) {
 			for _, ev := range evs {
 				seen[ev.ID] = true
 			}
-			if err := a.Advance(ctx, l, s, m.Last, uint64(m.Events), now); err != nil {
+			if err := a.Advance(ctx, l, s, m.Last, uint64(m.Events), time.Time{}, now); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -559,7 +559,7 @@ func TestRestartRecovery(t *testing.T) {
 				}
 				seen[ev.ID] = true
 			}
-			if err := a.Advance(ctx, l2, s, m.Last, uint64(m.Events), later); err != nil {
+			if err := a.Advance(ctx, l2, s, m.Last, uint64(m.Events), time.Time{}, later); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -586,7 +586,7 @@ func TestRetention(t *testing.T) {
 		l, _ := a.Acquire(ctx, 0, anaX, time.Hour, now)
 		ms, _ := a.Committed(ctx, 0, s, 0, 100)
 		half := ms[len(ms)/2-1]
-		if err := a.Advance(ctx, l, s, half.Last, 0, now); err != nil {
+		if err := a.Advance(ctx, l, s, half.Last, 0, time.Time{}, now); err != nil {
 			t.Fatal(err)
 		}
 		if res, err := a.Expire(ctx, l, time.Hour, now); err != nil || res.Deleted != 0 {
@@ -601,7 +601,7 @@ func TestRetention(t *testing.T) {
 			t.Fatalf("left %d segments from %d", len(left), left[0].First)
 		}
 		// All processed: the stream goes, then its checkpoint.
-		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 0, now); err != nil {
+		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 0, time.Time{}, now); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := a.Expire(ctx, l, time.Minute, now.Add(10*time.Minute)); err != nil {
@@ -644,7 +644,7 @@ func TestInterruptedCompaction(t *testing.T) {
 				now := time.Now()
 				l, _ := a.Acquire(ctx, 0, anaX, time.Hour, now)
 				ms, _ := a.Committed(ctx, 0, s, 0, 100)
-				if err := a.Advance(ctx, l, s, ms[len(ms)-2].Last, 0, now); err != nil {
+				if err := a.Advance(ctx, l, s, ms[len(ms)-2].Last, 0, time.Time{}, now); err != nil {
 					t.Fatal(err)
 				}
 				lim := CompactLimits{MaxBytes: 1 << 20, MaxSegments: 3}
@@ -727,7 +727,7 @@ func TestCompactionOfOldHolderIsFenced(t *testing.T) {
 		now := time.Now()
 		lo, _ := old.Acquire(ctx, 0, anaX, time.Hour, now)
 		ms, _ := old.Committed(ctx, 0, s, 0, 100)
-		if err := old.Advance(ctx, lo, s, ms[len(ms)-2].Last, 0, now); err != nil {
+		if err := old.Advance(ctx, lo, s, ms[len(ms)-2].Last, 0, time.Time{}, now); err != nil {
 			t.Fatal(err)
 		}
 		lim := CompactLimits{MaxBytes: 1 << 20, MaxSegments: 3}
@@ -786,6 +786,9 @@ func TestPlacement(t *testing.T) {
 		}
 		return ev.Partition, b
 	}
+	// The first event of a writer does not wait: the ager seals it at once.
+	_, b := place(&ingest.Event{})
+	<-b.done
 	seen := map[int]bool{}
 	for range 8 {
 		first, b := place(&ingest.Event{})
@@ -904,7 +907,7 @@ func TestExpireCompacted(t *testing.T) {
 		now := time.Now()
 		l, _ := a.Acquire(ctx, 0, anaX, time.Hour, now)
 		ms, _ := a.Committed(ctx, 0, s, 0, 100)
-		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 30, now); err != nil {
+		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 30, time.Time{}, now); err != nil {
 			t.Fatal(err)
 		}
 		if n, _, err := a.Compact(ctx, l, s, CompactLimits{MaxBytes: 1 << 20, MaxSegments: 100}, now); err != nil || n != len(ms) {
@@ -940,7 +943,7 @@ func TestCompactionWithLostAnswer(t *testing.T) {
 			t.Fatal(err)
 		}
 		ms, _ := a.Committed(ctx, 0, s, 0, 100)
-		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 0, now); err != nil {
+		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 0, time.Time{}, now); err != nil {
 			t.Fatal(err)
 		}
 		commit := stateWrite(2)
@@ -980,7 +983,7 @@ func TestCompactKeepsUncheckedSegment(t *testing.T) {
 		s, now := Stream{"ing-a", "boot-1"}, time.Now()
 		l, _ := a.Acquire(ctx, 0, anaX, time.Hour, now)
 		ms, _ := a.Committed(ctx, 0, s, 0, 100)
-		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 0, now); err != nil {
+		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 0, time.Time{}, now); err != nil {
 			t.Fatal(err)
 		}
 		lim := CompactLimits{MaxBytes: 1 << 20, MaxSegments: 100}
@@ -1124,7 +1127,7 @@ func TestWriterProgress(t *testing.T) {
 		}
 		ps, _ := w.Progress(t.Context())
 		move := func(p Progress, seq int) {
-			if err := a.Advance(t.Context(), leases[p.Partition], s, uint64(seq), 1, time.Now()); err != nil {
+			if err := a.Advance(t.Context(), leases[p.Partition], s, uint64(seq), 1, time.Time{}, time.Now()); err != nil {
 				t.Fatal(err)
 			}
 		}

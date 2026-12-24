@@ -81,6 +81,7 @@ The proxy sends all data to your backends with no changes, and the client gets t
 - [Kafka](docs/kafka.md), [OTel Arrow](docs/arrow.md), [OpAMP agents](docs/opamp.md), and opt-in [config from an OpAMP server](docs/opamp-client.md)
 - [Runtime roles](docs/roles.md): `standalone` (default, complete), or the distributed `main`, `ingestor` and `analyzer` that communicate only through shared storage (S3); Main can be [highly available](docs/high-availability.md)
 - [Distributed ingestion](docs/ingest.md): all receivers feed one versioned ingress event to the shared-storage archive before a request is accepted, with the original payload, the OTLP data and the source identity
+- [Kafka log](docs/kafka-log.md): an optional Kafka topic as the durable log between the ingestors and the analyzers, for a higher rate
 - [Analyzer processing](docs/analyzer.md) (leases, checkpoints, compaction, retention) and [cluster status](docs/cluster.md) (the status of each process in Main, and the traffic, findings and pipeline of the other processes)
 
 **Run it safely**

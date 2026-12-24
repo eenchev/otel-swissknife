@@ -43,7 +43,7 @@ func (a *proc) startView(cfg *config.Config, id storage.Identity) error {
 		return err
 	}
 	every := cfg.Cluster.StatusInterval.D()
-	a.dist.view = cluster.NewView(reg, a.dist.archive, min(every, 10*time.Second))
+	a.dist.view = cluster.NewView(reg, a.dist.archive, a.dist.log, min(every, 10*time.Second))
 	a.dist.remote.View = a.dist.view
 	a.dist.liveView = cluster.NewLiveView(a.dist.live, min(every, 5*time.Second), 3*every)
 	if a.dist.liveView.Resets, err = cluster.NewResetStore(a.dist.store, id.Tenant); err != nil {

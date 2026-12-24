@@ -44,6 +44,13 @@ func TestRoles(t *testing.T) {
 		{"main with captures", "role: main\n" + shared + "captures: [{name: c, signal: traces}]\n", ""},
 		{"analyzer with kafka", "role: analyzer\n" + shared +
 			"receivers: {kafka: {brokers: [b:9092]}}\n", "receivers.kafka"},
+		{"kafka log", "role: analyzer\n" + shared + "kafka_log: {brokers: [b:9092]}\n", ""},
+		{"kafka log without brokers", "role: main\n" + shared + "kafka_log: {topic: t}\n", "kafka_log.brokers"},
+		{
+			"kafka log with bad sasl", "role: ingestor\n" + shared +
+				"kafka_log: {brokers: [b:9092], sasl: {mechanism: x, username: u, password: p}}\n", "kafka_log",
+		},
+		{"kafka log in standalone", "kafka_log: {brokers: [b:9092]}\n", "standalone role does not use it"},
 		{"analyzer section", "role: analyzer\n" + shared + "analyzer: {max_partitions: 2}\n", ""},
 		{
 			"ingestor with analyzer", "role: ingestor\n" + shared + "analyzer: {max_partitions: 2}\n",

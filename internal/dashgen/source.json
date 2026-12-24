@@ -4316,7 +4316,7 @@
         {
           "type": "timeseries",
           "title": "Segments",
-          "description": "Archive segments processed, merged by the compaction and removed by the retention.",
+          "description": "Archive segments processed, merged by the compaction, removed by the retention, and written from the Kafka log.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -4366,6 +4366,15 @@
               },
               "expr": "sum(rate(otel_swissknife_analyzer_expired_segments_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "expired"
+            },
+            {
+              "refId": "D",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum(rate(otel_swissknife_analyzer_archived_segments_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "archived from Kafka"
             }
           ],
           "id": 88,
@@ -4478,7 +4487,7 @@
         {
           "type": "timeseries",
           "title": "Findings resets and losses",
-          "description": "Partition claims (each one starts the duplicate window of the partition empty), and committed findings that were gone or damaged.",
+          "description": "Partition claims (each one starts the duplicate window of the partition empty), committed findings that were gone or damaged, and records that Kafka removed before an analyzer processed them.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -4519,6 +4528,15 @@
               },
               "expr": "sum(increase(otel_swissknife_analyzer_findings_lost_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
               "legendFormat": "lost findings"
+            },
+            {
+              "refId": "C",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "sum(increase(otel_swissknife_analyzer_missed_records_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+              "legendFormat": "missed Kafka records"
             }
           ],
           "id": 147,

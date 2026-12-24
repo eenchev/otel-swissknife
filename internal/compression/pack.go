@@ -48,3 +48,19 @@ func Unpack(data []byte, limit int64) ([]byte, error) {
 	}
 	return out, nil
 }
+
+// UnpackAll decompresses data of one or more results of Pack, one after the
+// other. size is the size before compression.
+func UnpackAll(data []byte, size int64) ([]byte, error) {
+	if size < 0 || size > maxUnpacked {
+		return nil, fmt.Errorf("%w: %d bytes after decompression", ErrPacked, size)
+	}
+	out, err := unpacker.DecodeAll(data, make([]byte, 0, size))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrPacked, err)
+	}
+	if int64(len(out)) != size {
+		return nil, fmt.Errorf("%w: %d bytes after decompression, want %d", ErrPacked, len(out), size)
+	}
+	return out, nil
+}

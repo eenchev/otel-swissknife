@@ -38,6 +38,10 @@ type Config struct {
 	// SharedStorage is the storage of the distributed roles; the
 	// standalone role does not use it.
 	SharedStorage *SharedStorage `yaml:"shared_storage,omitempty" json:"shared_storage,omitempty"`
+	// KafkaLog makes a Kafka topic the durable log between the ingestors and
+	// the analyzers (docs/kafka-log.md). Without it, the shared storage is
+	// the log.
+	KafkaLog *KafkaLog `yaml:"kafka_log,omitempty" json:"kafka_log,omitempty"`
 	// Cluster sets how the distributed roles work together
 	// (docs/cluster.md).
 	Cluster   Cluster   `yaml:"cluster,omitempty" json:"cluster"`
@@ -646,6 +650,7 @@ func (c *Config) Redacted() *Config {
 		cp.Storage.S3 = &x
 	}
 	cp.SharedStorage = c.SharedStorage.redacted()
+	cp.KafkaLog = c.KafkaLog.redacted()
 	cp.Storage.Encryption = redactedEncryption(c.Storage.Encryption)
 	for _, l := range cp.Receivers.Listeners() {
 		if n := len(l.Tokens); n > 0 {

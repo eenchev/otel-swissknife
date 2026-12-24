@@ -166,6 +166,9 @@
           "storage": {
             "$ref": "#/components/schemas/config.StorageIdentity"
           },
+          "kafka_topic": {
+            "type": "string"
+          },
           "errors": {
             "type": [
               "null",
@@ -3792,6 +3795,14 @@
             "minimum": 0
           },
           "replayed_segments": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "archived_segments": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missed_records": {
             "type": "integer",
             "minimum": 0
           },
@@ -11214,7 +11225,7 @@
             "description": "An error of the proxy or of a backend"
           }
         },
-        "summary": "Count the instances by role and health, and the leased partitions and pending events of the archive, and tell the type and the identity of the shared storage (Main only)"
+        "summary": "Count the instances by role and health, and the leased partitions and pending events of the archive, and tell the type and the identity of the shared storage, and the topic of the Kafka log (Main only)"
       }
     },
     "/api/v1/cluster/analyzer-settings": {

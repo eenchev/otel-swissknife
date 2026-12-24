@@ -46,7 +46,7 @@ func TestSegmentsAreCompressed(t *testing.T) {
 			t.Errorf("the writer counts %d of %d bytes, stored %d", got, raw, w.Stats.Bytes.Load())
 		}
 		l, _ := a.Acquire(ctx, 0, anaX, time.Hour, now)
-		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 0, now); err != nil {
+		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 0, time.Time{}, now); err != nil {
 			t.Fatal(err)
 		}
 		if got, _, err := a.Compact(ctx, l, s, CompactLimits{MaxBytes: 1 << 20, MaxSegments: 100}, now); err != nil || got != len(ms) {
@@ -94,7 +94,7 @@ func TestRetentionRemovesPayloads(t *testing.T) {
 		s, now := Stream{"ing-a", "boot-1"}, time.Now()
 		l, _ := a.Acquire(ctx, 0, anaX, time.Hour, now)
 		ms, _ := a.Committed(ctx, 0, s, 0, 100)
-		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 0, now); err != nil {
+		if err := a.Advance(ctx, l, s, ms[len(ms)-1].Last, 0, time.Time{}, now); err != nil {
 			t.Fatal(err)
 		}
 		if _, _, err := a.Compact(ctx, l, s, CompactLimits{MaxBytes: 1 << 20, MaxSegments: 100}, now); err != nil {

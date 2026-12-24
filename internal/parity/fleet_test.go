@@ -45,6 +45,8 @@ type fleet struct {
 	storage    storageCalls
 	// groups are the metric groups that the headless roles turn on.
 	groups string
+	// kafka is the kafka_log section of all roles.
+	kafka string
 }
 
 // faults are the problems of one path to the storage.
@@ -161,7 +163,7 @@ func newFleet(t *testing.T, partitions int) *fleet {
 		t.Fatal(err)
 	}
 	f := &fleet{
-		deployment: &deployment{t: t, backend: newBackend(t), procs: map[string]*process{}}, partitions: partitions,
+		deployment: &deployment{t: t, backend: newBackend(t), procs: map[string]*process{}}, partitions: partitions, kafka: kafkaLog(t, partitions),
 		s3: httptest.NewUnstartedServer(gofakes3.New(store).Server()), paths: map[string]*faultyPath{},
 		nodes: map[string]*process{}, otlps: map[string]string{},
 	}
@@ -186,7 +188,7 @@ cluster:
   settle_time: 2s
   commands: {poll_interval: 200ms}
   settings: {editors: [anonymous], traffic_editors: [anonymous]}
-%s`, role, f.partitions, f.path(id), id, f.t.TempDir(), more)
+%s%s`, role, f.partitions, f.path(id), id, f.t.TempDir(), more, f.kafka)
 }
 
 func (f *fleet) headless(role, id, more string) {
@@ -243,7 +245,7 @@ func (f *fleet) kill(id string) {
 	_ = p.cmd.Wait()
 }
 
-func (f *fleet) signal(id string, s syscall.Signal) {
+func (f *fleet) signal(id string, s syscall.Signal) { //nolint:unparam // any process
 	f.t.Helper()
 	if err := f.nodes[id].cmd.Process.Signal(s); err != nil {
 		f.t.Fatal(err)

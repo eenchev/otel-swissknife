@@ -39,7 +39,7 @@ func mainAPI(t *testing.T, sh *shared, mut ...func(*api.Server)) *httptest.Serve
 	cfg := config.DefaultFor(config.RoleMain)
 	srv := &api.Server{Core: &app.Core{
 		P: p, Config: cfg, Registry: &semconv.Store{},
-		Cluster: cluster.NewView(reg, sh.ar, time.Millisecond),
+		Cluster: cluster.NewView(reg, sh.ar, nil, time.Millisecond),
 	}}
 	for _, m := range mut {
 		m(srv)
@@ -86,6 +86,7 @@ func TestClusterView(t *testing.T) {
 	}
 	ts := mainAPI(t, sh, func(s *api.Server) {
 		s.Config.SharedStorage = &config.SharedStorage{Type: "file", Dir: "/shared"}
+		s.Config.KafkaLog = &config.KafkaLog{Topic: "events"}
 		s.Config.Cluster.ShowGone = config.Duration(time.Hour)
 	})
 
@@ -109,8 +110,12 @@ func TestClusterView(t *testing.T) {
 		Interval      time.Duration             `json:"status_interval_ns"`
 		ShowGone      time.Duration             `json:"show_gone_ns"`
 		Storage       config.StorageIdentity    `json:"storage"`
+		KafkaTopic    string                    `json:"kafka_topic"`
 	}
 	getStatus(t, ts.URL+"/api/v1/cluster", &sum)
+	if sum.KafkaTopic != "events" {
+		t.Errorf("kafka topic %q", sum.KafkaTopic)
+	}
 	if sum.ShowGone != time.Hour || sum.Storage != (config.StorageIdentity{Type: "file", Dir: "/shared"}) {
 		t.Errorf("show_gone %s, storage %+v", sum.ShowGone, sum.Storage)
 	}

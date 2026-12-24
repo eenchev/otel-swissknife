@@ -35,9 +35,8 @@ func (a *Archive) stateKey(p int, s Stream) string {
 
 func (a *Archive) cmpPrefix(p int, s Stream) string { return a.key("cmp", part(p), s.String()) + "/" }
 
-func (a *Archive) cmpManKey(p int, s Stream, first, last uint64) string {
-	return a.cmpPrefix(p, s) + seqName(first) + "-" + seqName(last) + ".json"
-}
+// cmpManKey is the key of the manifest of a compacted segment.
+func cmpManKey(m Manifest) string { return strings.TrimSuffix(m.Segment, ".seg") + ".json" }
 
 func (a *Archive) cmpSegKey(p int, s Stream, first, last uint64) string {
 	return a.cmpPrefix(p, s) + seqName(first) + "-" + seqName(last) + ".seg"
@@ -72,9 +71,16 @@ func (a *Archive) compacted(ctx context.Context, p int, s Stream, upTo uint64, l
 	}
 	out := ms[:0]
 	for _, m := range ms {
-		if m.Last <= upTo {
-			out = append(out, m)
+		if m.Last > upTo {
+			continue
 		}
+		if n := len(out); n > 0 && out[n-1].First == m.First { // see Manifest.Epoch
+			if x := out[n-1]; m.Epoch > x.Epoch || (m.Epoch == x.Epoch && m.Created.After(x.Created)) {
+				out[n-1] = m
+			}
+			continue
+		}
+		out = append(out, m)
 	}
 	return out, nil
 }
@@ -342,7 +348,7 @@ func (a *Archive) writeCompacted(ctx context.Context, m Manifest, data []byte) e
 	if o.Size != m.Bytes {
 		return fmt.Errorf("archive: compacted segment %s has %d bytes, want %d", m.Segment, o.Size, m.Bytes)
 	}
-	return a.createManifest(ctx, a.cmpManKey(m.Partition, m.Stream, m.First, m.Last), m)
+	return a.createManifest(ctx, cmpManKey(m), m)
 }
 
 func (a *Archive) saveState(ctx context.Context, st CompactState) error {

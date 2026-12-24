@@ -92,6 +92,8 @@ const (
 	StageUpload   = "upload"   // the data goes to the store
 	StageOrder    = "order"    // it waits for the segments before it
 	StageManifest = "manifest" // the commit marker goes to the store
+	// StageKafka is the only part of an event that goes to the Kafka log.
+	StageKafka = "kafka"
 )
 
 // Writer writes the events of one ingestor boot. Append returns only
@@ -209,7 +211,29 @@ func Partition(key []byte, partitions int) int {
 // committed or ctx ends. After an error the event can still be committed
 // later: the client sends it again, and the duplicate has a new id.
 func (w *Writer) Append(ctx context.Context, ev *ingest.Event) error {
-	ev.Version, ev.Tenant, ev.Ingestor, ev.Boot = ingest.Version, w.a.tenant, w.id.Ingestor, w.id.Boot
+	val, undo, err := w.a.EncodeEvent(ev, w.id, w.cfg.MaxEventBytes)
+	if err != nil {
+		return err
+	}
+	b, err := w.place(ev, val)
+	if err != nil {
+		undo(ctx) // no segment has the event
+		return err
+	}
+	if ev.Queued != nil {
+		ev.Queued()
+	}
+	return b.wait(ctx)
+}
+
+// EncodeEvent sets the identity of an event of the ingestor boot id and
+// encodes it, at most maxBytes: the payloads of a larger event go to the
+// payload store. undo removes these payloads and gives the event back whole;
+// call it only when no log has the event.
+func (a *Archive) EncodeEvent(
+	ev *ingest.Event, id Stream, maxBytes int,
+) (val []byte, undo func(context.Context), err error) {
+	ev.Version, ev.Tenant, ev.Ingestor, ev.Boot = ingest.Version, a.tenant, id.Ingestor, id.Boot
 	if ev.Received.IsZero() {
 		ev.Received = time.Now()
 	}
@@ -221,32 +245,27 @@ func (w *Writer) Append(ctx context.Context, ev *ingest.Event) error {
 		raw := *ev.Raw
 		whole.Raw = &raw
 	}
-	val, err := ingest.Encode(ev, w.cfg.MaxEventBytes, payloads{a: w.a, stream: w.id}, "archive")
-	if err != nil {
-		return err
-	}
-	b, err := w.place(ev, val)
-	if err != nil {
-		// No segment has the event: remove its payloads, and give it back
-		// whole.
-		_ = w.a.dropPayloads(ctx, ev)
+	val, err = ingest.Encode(ev, maxBytes, payloads{a: a, stream: id}, "archive")
+	return val, func(ctx context.Context) {
+		_ = a.dropPayloads(ctx, ev)
 		*ev = whole
-		return err
+	}, err
+}
+
+// ResultsEvent is the event that carries the delivery results ds of the
+// ingestor boot id.
+func (a *Archive) ResultsEvent(id Stream, ds []flow.Delivery) *ingest.Event {
+	now := time.Now()
+	return &ingest.Event{
+		Version: ingest.Version, ID: ingest.NewID(now), Tenant: a.tenant, Ingestor: id.Ingestor, Boot: id.Boot,
+		Received: now, Protocol: ingest.ProtocolInternal, Transport: ingest.TransportInternal, Deliveries: ds,
 	}
-	if ev.Queued != nil {
-		ev.Queued()
-	}
-	return b.wait(ctx)
 }
 
 // AppendDeliveries writes the delivery results of earlier events of the
 // partition as one event, and waits until it is committed.
 func (w *Writer) AppendDeliveries(ctx context.Context, partition int, ds []flow.Delivery) error {
-	now := time.Now()
-	ev := &ingest.Event{
-		Version: ingest.Version, ID: ingest.NewID(now), Tenant: w.a.tenant, Ingestor: w.id.Ingestor, Boot: w.id.Boot,
-		Received: now, Protocol: ingest.ProtocolInternal, Transport: ingest.TransportInternal, Deliveries: ds,
-	}
+	ev := w.a.ResultsEvent(w.id, ds)
 	b, err := w.add(w.parts[partition], ev, ev.Marshal())
 	if err != nil {
 		return err
@@ -615,6 +634,9 @@ func (a *Archive) createManifest(ctx context.Context, key string, m Manifest) er
 	}
 	return nil
 }
+
+// WriterStats are the counters of the writer.
+func (w *Writer) WriterStats() *WriterStats { return &w.Stats }
 
 // Close seals the open segments and waits until they are committed, or
 // until ctx ends; then the waiting appends fail.

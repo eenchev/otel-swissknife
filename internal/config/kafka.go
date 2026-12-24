@@ -85,6 +85,48 @@ func (t KafkaTopics) Signals() []model.Signal {
 	return out
 }
 
+// KafkaLog is the Kafka topic that the ingestors write their events to, in
+// place of the segments of the shared storage (docs/kafka-log.md). All
+// distributed roles need the same section.
+type KafkaLog struct {
+	Brokers []string `yaml:"brokers" json:"brokers"`
+	// Topic must exist, with shared_storage.partitions partitions.
+	Topic    string     `yaml:"topic,omitempty" json:"topic"`
+	ClientID string     `yaml:"client_id,omitempty" json:"client_id,omitempty"`
+	TLS      *TLS       `yaml:"tls,omitempty" json:"tls,omitempty"`
+	SASL     *KafkaSASL `yaml:"sasl,omitempty" json:"sasl,omitempty"`
+}
+
+// DefaultKafkaLogTopic is the default of kafka_log.topic.
+const DefaultKafkaLogTopic = "otel-swissknife.events"
+
+// Connection is the connection part, for the Kafka client.
+func (k *KafkaLog) Connection() *Kafka {
+	return &Kafka{Brokers: k.Brokers, ClientID: k.ClientID, TLS: k.TLS, SASL: k.SASL}
+}
+
+func (k *KafkaLog) validate() error {
+	if k == nil {
+		return nil
+	}
+	if len(k.Brokers) == 0 {
+		return errors.New("kafka_log.brokers is required")
+	}
+	if k.Topic == "" {
+		k.Topic = DefaultKafkaLogTopic
+	}
+	return k.Connection().checkSASL("kafka_log")
+}
+
+func (k *KafkaLog) redacted() *KafkaLog {
+	if k == nil {
+		return nil
+	}
+	x := *k
+	x.SASL = k.Connection().Redacted().SASL
+	return &x
+}
+
 // KafkaSASL is SASL authentication: PLAIN, SCRAM-SHA-256 or SCRAM-SHA-512.
 type KafkaSASL struct {
 	Mechanism string `yaml:"mechanism" json:"mechanism"`

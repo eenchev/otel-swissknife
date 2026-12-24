@@ -22,6 +22,9 @@ import { ConfigFileCard } from "./settings";
 import { PAGE_SIZE, type Refresh, healthState, instancesQuery } from "./clusterShared";
 import { RefreshControl, refreshMs, useRefresh } from "./clusterRefresh";
 
+/** The source of the events of a Kafka log (docs/kafka-log.md). */
+const kafkaStream = "_kafka";
+
 export { healthState, instancesQuery, stateNote } from "./clusterShared";
 
 function Summary(props: { s: ClusterSummary; refresh: JSX.Element }): JSX.Element {
@@ -290,10 +293,16 @@ function Partitions({ live, every }: Refresh): JSX.Element {
                   ) : (
                     (p.streams ?? []).map((s) => (
                       <div key={s.ingestor_id + "." + s.boot_id}>
-                        <span class="mono">{s.ingestor_id}</span>{" "}
+                        {s.ingestor_id === kafkaStream ? (
+                          "Kafka topic"
+                        ) : (
+                          <span class="mono">{s.ingestor_id}</span>
+                        )}{" "}
                         <span class="hint">
-                          cp {s.checkpoint_seq} · {s.pending_segments}
-                          {s.more ? "+" : ""} segments · {fmtBytes(s.pending_bytes)}
+                          cp {s.checkpoint_seq} ·{" "}
+                          {s.ingestor_id === kafkaStream
+                            ? `${fmtNum(s.pending_events, 0)} records`
+                            : `${fmtNum(s.pending_segments, 0)}${s.more ? "+" : ""} segments · ${fmtBytes(s.pending_bytes)}`}
                           {s.oldest_pending ? ` · oldest ${ago(s.oldest_pending)}` : ""}
                         </span>
                       </div>

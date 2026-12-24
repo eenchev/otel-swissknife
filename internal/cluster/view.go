@@ -10,6 +10,7 @@ import (
 
 	"github.com/eenchev/otel-swissknife/internal/archive"
 	"github.com/eenchev/otel-swissknife/internal/cached"
+	"github.com/eenchev/otel-swissknife/internal/kafkalog"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
 
@@ -70,11 +71,12 @@ type View struct {
 // backlogLimit is the most pending segments that Main reads of one stream.
 const backlogLimit = 100
 
-// NewView makes the view; ttl is the longest age of a cached read.
-func NewView(reg *registry.Registry, ar *archive.Archive, ttl time.Duration) *View {
+// NewView makes the view; log is the Kafka log of the ingestors (nil: they
+// write segments), and ttl is the longest age of a cached read.
+func NewView(reg *registry.Registry, ar *archive.Archive, log *kafkalog.Log, ttl time.Duration) *View {
 	return &View{
 		reg: reg, ar: ar, last: cached.Value[*Snapshot]{TTL: ttl}, ForgetAfter: 24 * time.Hour,
-		bl: backlogs{ar: ar, limit: backlogLimit, quiet: map[streamKey]quiet{}},
+		bl: backlogs{ar: ar, log: log, limit: backlogLimit, quiet: map[streamKey]quiet{}},
 	}
 }
 
