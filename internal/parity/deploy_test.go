@@ -157,8 +157,9 @@ func newCluster(t *testing.T) *deployment {
 func newClusterOf(t *testing.T, analyzers int) *deployment {
 	t.Helper()
 	d := &deployment{t: t, backend: newBackend(t), procs: map[string]*process{}}
+	kafka := kafkaLog(t, 2)
 	role := func(name string) string {
-		return fmt.Sprintf(`
+		return kafka + fmt.Sprintf(`
 role: %s
 shared_storage: {type: file, dir: %q, partitions: 2}
 cluster: {status_interval: 1s, settle_time: 1s, commands: {poll_interval: 100ms},

@@ -95,7 +95,7 @@ func TestReloadCommand(t *testing.T) {
 	c, _ := NewCommands(st, "default")
 	r := &Runner{C: c, Ingestor: "an-1", Exec: &fakeSender{}, Only: []string{KindReload}, Poll: time.Millisecond}
 	testutil.Background(t, r.Run)
-	m := &Remote{C: c, View: NewView(reg, ar, time.Millisecond), Poll: time.Millisecond}
+	m := &Remote{C: c, View: NewView(reg, ar, nil, time.Millisecond), Poll: time.Millisecond}
 	rep, err := m.Reload(t.Context(), "an-1")
 	if err != nil || rep.Fingerprint != "f1" {
 		t.Fatalf("%+v %v", rep, err)
@@ -230,7 +230,7 @@ func TestRemoteSend(t *testing.T) {
 	publishUp(t, st, "ingestor", "ing-b", Details{Ingestor: &IngestorDetails{Destinations: []Destination{{Name: "b"}}}})
 	reg, _ := registry.NewRegistry(st, "default")
 	c, _ := NewCommands(st, "default")
-	m := &Remote{C: c, View: NewView(reg, ar, time.Millisecond), Poll: time.Millisecond}
+	m := &Remote{C: c, View: NewView(reg, ar, nil, time.Millisecond), Poll: time.Millisecond}
 	runners := map[string]*Runner{}
 	for _, id := range []string{"ing-a", "ing-b"} {
 		runners[id] = &Runner{C: c, Ingestor: id, Exec: &fakeSender{}, Poll: time.Millisecond}
@@ -468,7 +468,7 @@ func TestRemoteDestination(t *testing.T) {
 	publishUp(t, st, "ingestor", "ing-a", Details{Ingestor: &IngestorDetails{Destinations: []Destination{{Name: "a"}}}})
 	reg, _ := registry.NewRegistry(st, "default")
 	c, _ := NewCommands(st, "default")
-	m := &Remote{C: c, View: NewView(reg, ar, time.Millisecond), Poll: time.Millisecond}
+	m := &Remote{C: c, View: NewView(reg, ar, nil, time.Millisecond), Poll: time.Millisecond}
 	r := &Runner{C: c, Ingestor: "ing-a", Exec: &fakeSender{}, Poll: time.Millisecond}
 	testutil.Background(t, r.Run)
 	ing, rep, err := m.Destination(t.Context(), KindDestinationBatches, "", "a")

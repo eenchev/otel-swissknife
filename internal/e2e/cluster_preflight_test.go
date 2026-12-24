@@ -312,7 +312,7 @@ func TestPreflightReadsTheMembersNow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	view := cluster.NewView(reg, sh.ar, time.Hour)
+	view := cluster.NewView(reg, sh.ar, nil, time.Hour)
 	url := mainAPI(t, sh, func(s *api.Server) {
 		s.Desired, s.Preflight, s.Cluster = ds, pf, view
 		s.Config.Cluster.Settings = config.ClusterSettings{Editors: []string{"anonymous"}, PreflightTimeout: config.Duration(5 * time.Second)}
@@ -351,7 +351,7 @@ func TestPreflightAnswerOfAnOldBoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	view := cluster.NewView(reg, sh.ar, time.Hour)
+	view := cluster.NewView(reg, sh.ar, nil, time.Hour)
 	ds, err := cluster.NewDesiredStore(sh.st, "default", registry.RoleIngestor)
 	if err != nil {
 		t.Fatal(err)

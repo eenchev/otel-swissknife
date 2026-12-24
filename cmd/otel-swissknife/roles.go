@@ -19,6 +19,7 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/findstore"
 	"github.com/eenchev/otel-swissknife/internal/flow"
 	"github.com/eenchev/otel-swissknife/internal/ingest"
+	"github.com/eenchev/otel-swissknife/internal/kafkalog"
 	"github.com/eenchev/otel-swissknife/internal/leader"
 	"github.com/eenchev/otel-swissknife/internal/objstore"
 	"github.com/eenchev/otel-swissknife/internal/pipeline"
@@ -26,12 +27,24 @@ import (
 	"github.com/eenchev/otel-swissknife/internal/storage"
 )
 
+// eventWriter writes the events of an ingestor to the durable log: the
+// segments of the shared storage or Kafka.
+type eventWriter interface {
+	ingest.Appender
+	ingest.DeliveryAppender
+	Progress(ctx context.Context) ([]archive.Progress, error)
+	WriterStats() *archive.WriterStats
+	Close(ctx context.Context)
+}
+
 // distributed is what the distributed roles add: the shared storage, the
 // ingress archive and, for an ingestor, its writer (docs/roles.md).
 type distributed struct {
 	store   objstore.Store
 	archive *archive.Archive
-	writer  *archive.Writer
+	writer  eventWriter
+	// log is the Kafka log (nil without kafka_log).
+	log *kafkalog.Log
 	// progress is the backlog of writer. Only the status loop uses it.
 	progress []archive.Progress
 	// deliveries sends the answers of the destinations of an ingestor to
@@ -129,6 +142,9 @@ func (a *proc) startRole(cfg *config.Config, id storage.Identity, st objstore.St
 		return fmt.Errorf("shared_storage: %w", err)
 	}
 	a.dist.archive, a.dist.store = ar, st
+	if err := a.dist.openLog(ctx, cfg); err != nil {
+		return err
+	}
 	cmds, err := a.dist.openStores(st, id.Tenant)
 	if err != nil {
 		return err
@@ -158,16 +174,16 @@ func (a *proc) startRole(cfg *config.Config, id storage.Identity, st objstore.St
 		}
 		a.dist.remote = &cluster.Remote{C: cmds, Poll: commandWait, Settle: cfg.Cluster.SettleTime.D()}
 		return a.startView(cfg, id)
+	case config.RoleIngestor:
+		return a.startIngestor(cfg, id, cmds)
 	}
+	return nil
+}
 
-	if role != config.RoleIngestor {
-		return nil
-	}
+// startIngestor puts the writer of the log behind the receivers.
+func (a *proc) startIngestor(cfg *config.Config, id storage.Identity, cmds *cluster.Commands) error {
 	in := cfg.Ingest
-	w, err := ar.NewWriter(archive.Instance{ID: id.Ingestor, Boot: id.Boot}, archive.WriterConfig{
-		MaxSegmentBytes: int(in.Segment.MaxSize), MaxSegmentEvents: in.Segment.MaxEvents,
-		MaxSegmentAge: in.Segment.MaxAge.D(), MaxPendingBytes: int(in.MaxPending), MaxEventBytes: int(in.MaxEventSize),
-	})
+	w, err := a.dist.newWriter(in, archive.Instance{ID: id.Ingestor, Boot: id.Boot})
 	if err != nil {
 		return err
 	}
@@ -182,6 +198,46 @@ func (a *proc) startRole(cfg *config.Config, id storage.Identity, st objstore.St
 	a.startCommands(cmds, id, &cfg.Cluster)
 	a.startSettings(&cfg.Cluster, id, a.dist.desired, a.dist.preflight)
 	return nil
+}
+
+// openLog opens the Kafka log when kafka_log is set, and checks that all
+// roles use the same log.
+func (d *distributed) openLog(ctx context.Context, cfg *config.Config) error {
+	topic := ""
+	if k := cfg.KafkaLog; k != nil {
+		ci, err := cfg.SharedStorage.Cipher()
+		if err != nil {
+			return fmt.Errorf("shared_storage: %w", err)
+		}
+		var c objstore.Cipher // a nil *storage.Cipher is not a nil Cipher
+		if ci != nil {
+			c = ci
+		}
+		if d.log, err = kafkalog.Open(ctx, k, d.archive.Partitions(), c); err != nil {
+			return err
+		}
+		topic = k.Topic
+	}
+	if err := d.archive.CheckLog(ctx, topic); err != nil {
+		return fmt.Errorf("kafka_log: %w", err)
+	}
+	if topic != "" {
+		slog.InfoContext(ctx, "kafka log open", "topic", topic)
+	}
+	return nil
+}
+
+// newWriter makes the writer of an ingestor for the log of the setup.
+func (d *distributed) newWriter(in config.Ingest, id archive.Instance) (eventWriter, error) {
+	if d.log != nil {
+		return d.log.NewWriter(d.archive, id, kafkalog.WriterConfig{
+			MaxPendingBytes: int(in.MaxPending), MaxEventBytes: int(in.MaxEventSize),
+		})
+	}
+	return d.archive.NewWriter(id, archive.WriterConfig{
+		MaxSegmentBytes: int(in.Segment.MaxSize), MaxSegmentEvents: in.Segment.MaxEvents,
+		MaxSegmentAge: in.Segment.MaxAge.D(), MaxPendingBytes: int(in.MaxPending), MaxEventBytes: int(in.MaxEventSize),
+	})
 }
 
 // startSettings applies the desired settings of Main in an ingestor or an
@@ -298,6 +354,12 @@ func (a *proc) startAnalyzer(
 	}
 	d.findings = sets
 	self := archive.Instance{ID: id.Ingestor, Boot: id.Boot}
+	var reader *kafkalog.Reader
+	if d.log != nil {
+		if reader, err = d.log.NewReader(); err != nil {
+			return err
+		}
+	}
 	d.analyzer = analyzer.New(d.archive, self, results{a, sets}, analyzer.Config{
 		LeaseTTL: c.LeaseTTL.D(), Poll: c.PollInterval.D(), Batch: c.BatchSegments, Parallel: c.ReadParallelism,
 		MaxPartitions: c.MaxPartitions, Peers: peers, Settle: settle, Dedup: c.DedupWindow,
@@ -307,6 +369,7 @@ func (a *proc) startAnalyzer(
 		Compact:         archive.CompactLimits{MaxBytes: int64(c.Compaction.MaxSize), MaxSegments: c.Compaction.MaxSegments},
 		CompactParallel: c.Compaction.Parallelism,
 		Results:         sets,
+		Log:             reader, LogTopic: d.log, ArchiveEvery: c.Compaction.Interval.D(),
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	d.stop, d.done = cancel, make(chan struct{})
@@ -355,7 +418,7 @@ func (d *distributed) writerStats() *archive.WriterStats {
 	if d.writer == nil {
 		return nil
 	}
-	return &d.writer.Stats
+	return d.writer.WriterStats()
 }
 
 // stopWork stops the command runner of an ingestor, or the analyzer: it
@@ -380,6 +443,9 @@ func (d *distributed) closeRole(ctx context.Context) {
 		d.writer.Close(ctx)
 	}
 	d.closeStatus(ctx)
+	if d.log != nil {
+		d.log.Close()
+	}
 }
 
 // startOps serves /livez, /readyz and the metrics on

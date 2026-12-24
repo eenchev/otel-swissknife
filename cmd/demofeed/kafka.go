@@ -17,6 +17,8 @@ import (
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
+
+	"github.com/eenchev/otel-swissknife/internal/config"
 )
 
 // The topics of the demo: the default topic names of the Collector.
@@ -24,6 +26,10 @@ const (
 	spansTopic = "otlp_spans"
 	logsTopic  = "otlp_logs"
 )
+
+// logPartitions are those of the durable log of the distributed demo
+// (shared_storage.partitions in demo/distributed).
+const logPartitions = 8
 
 // tick is the time between two produce steps.
 const tick = 250 * time.Millisecond
@@ -39,7 +45,8 @@ type kafka struct {
 
 // startKafka starts a one-broker cluster on 127.0.0.1:port and a producer.
 func startKafka(port int) (*kafka, error) {
-	c, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.Ports(port), kfake.SeedTopics(1, spansTopic, logsTopic))
+	c, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.Ports(port), kfake.SeedTopics(1, spansTopic, logsTopic),
+		kfake.SeedTopics(logPartitions, config.DefaultKafkaLogTopic))
 	if err != nil {
 		return nil, fmt.Errorf("kafka broker: %w", err)
 	}

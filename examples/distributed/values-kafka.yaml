@@ -1,0 +1,36 @@
+# Helm values for a distributed setup with Kafka as the durable log
+# (docs/kafka-log.md): the ingestors write each request to a Kafka topic, and
+# the analyzers inspect, capture and archive it. Use it on top of values.yaml:
+#
+#   helm install osk oci://ghcr.io/eenchev/charts/otel-swissknife \
+#     -n observability -f examples/distributed/values.yaml \
+#     -f examples/distributed/values-kafka.yaml
+#
+# First make the topic, with as many partitions as sharedStorage.partitions:
+#
+#   kafka-topics.sh --bootstrap-server kafka:9092 --create \
+#     --topic otel-swissknife.events --partitions 8 --replication-factor 3 \
+#     --config min.insync.replicas=2 --config retention.ms=86400000
+mode: distributed
+
+# Replace it with the S3 settings of values.yaml. S3 keeps the archive, the
+# captures and the state.
+sharedStorage:
+  type: s3
+  partitions: 8
+  s3: { bucket: otel-swissknife }
+
+# The top-level config goes to all roles: they must have the same log.
+config:
+  kafka_log:
+    brokers: [kafka.kafka:9092]
+    topic: otel-swissknife.events
+    sasl:
+      mechanism: SCRAM-SHA-512
+      username: otel-swissknife
+      password: ${env:KAFKA_PASSWORD}
+
+extraEnv:
+  - name: KAFKA_PASSWORD
+    valueFrom:
+      secretKeyRef: { name: osk-kafka, key: password }

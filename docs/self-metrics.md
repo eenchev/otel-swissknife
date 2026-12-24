@@ -26,7 +26,7 @@ The metrics are in groups. You can turn each group on or off. A group that is of
 | `arrow` | On | OTel Arrow bytes, batches and receiver streams |
 | `persistence` | On | Not on Main: saves to the [capture store](storage.md) by result (`otel_swissknife_capture_store_saves_total`), the rows written to the [stats history](stats-history.md) by result (`otel_swissknife_stats_history_writes_total`) and its size by step (`otel_swissknife_stats_history_bytes`) |
 | `ingest` | On | Ingestor role only: accepted and failed events by source protocol, the commit wait, archive segments, retries, backpressure and source offset commits (see [distributed ingestion](ingest.md)) |
-| `analyzer` | On | Analyzer role only: handled, duplicate and bad events, processed, compacted and expired segments, leases, lost leases, failed steps and the processing lag (see [analyzer processing](analyzer.md)) |
+| `analyzer` | On | Analyzer role only: handled, duplicate and bad events, processed, compacted, expired and archived segments, missed records of the [Kafka log](kafka-log.md), leases, lost leases, failed steps and the processing lag (see [analyzer processing](analyzer.md)) |
 | `cluster` | On | Main role only: the processes by role and health, the heartbeat age, the archive backlog and the capture catalog sync (see [cluster status](cluster.md#metrics)) |
 | `leader_election` | On | Main role with `cluster.leader_election.enabled` only: which replica leads, the age of the lease, the new leaders and the failed requests (see [High availability](high-availability.md#metrics)) |
 | `shared_storage` | Off | Distributed roles only: the requests to the [shared storage](shared-storage.md) by operation and result, their duration, the bytes and the requests in flight |

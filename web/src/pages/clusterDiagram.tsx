@@ -196,6 +196,7 @@ function storageLines(s: ClusterSummary | null): TextLine[] {
   }
   const free = s.leased_partitions < s.partitions;
   return [
+    ...(s.kafka_topic ? [{ text: `Kafka · ${s.kafka_topic}` }] : []),
     ...storageNames(s.storage).map((text) => ({ text })),
     {
       text: `${String(s.leased_partitions)}/${String(s.partitions)} partitions leased`,
@@ -293,6 +294,7 @@ function Drawing(props: DrawingProps): JSX.Element {
     return { ...r, x: r.x + dx, y: r.y + dy };
   };
   const storage = rect(STORAGE, l.storage);
+  const title = props.sum?.kafka_topic ? "Kafka log, shared storage" : "Shared storage";
   const placed = nodes.flatMap((n) => {
     const r = l.boxes.get(n.id);
     return r ? [{ n, r: n.kind === "instance" ? rect(n.id, r) : r }] : [];
@@ -327,9 +329,9 @@ function Drawing(props: DrawingProps): JSX.Element {
         ))}
       <Box
         r={storage}
-        title="Shared storage"
+        title={title}
         lines={storageLines(props.sum)}
-        tip={["Shared storage", ...(props.sum ? storageNames(props.sum.storage) : [])].join(", ")}
+        tip={[title, ...(props.sum ? storageNames(props.sum.storage) : [])].join(", ")}
         stroke="var(--text-muted)"
         held={drag.held === STORAGE}
         onClick={openPartitions}
@@ -385,10 +387,11 @@ export function ClusterDiagram(props: {
         <h2 class="lead">
           Diagram
           <Help doc="cluster.md">
-            No process calls another one: all use the shared storage. The ingestors write the
-            events, the analyzers read them and write the captures and the findings, and Main reads
-            the results and the heartbeats. The dots show the direction. A dashed line has a late
-            heartbeat. Click a box for its detail, or drag it.
+            No process calls another one: all use the shared storage, and the Kafka log when the
+            setup has one. The ingestors write the events, the analyzers read them and write the
+            captures and the findings, and Main reads the results and the heartbeats. The dots show
+            the direction. A dashed line has a late heartbeat. Click a box for its detail, or drag
+            it.
           </Help>
         </h2>
       </div>

@@ -128,7 +128,16 @@ function stub(): string[] {
               partition: 1,
               leased: false,
               pending_events: 0,
-              streams: [],
+              streams: [
+                {
+                  ingestor_id: "_kafka",
+                  boot_id: "0123",
+                  checkpoint_seq: 40,
+                  pending_segments: 0,
+                  pending_events: 1234,
+                  pending_bytes: 0,
+                },
+              ],
             },
           ],
         };
@@ -190,6 +199,8 @@ describe("Cluster", () => {
     expect(await screen.findByText("leased")).toBeTruthy();
     expect(screen.getByText("free")).toBeTruthy();
     expect(screen.getByText(/cp 7 · 2 segments/)).toBeTruthy();
+    expect(screen.getByText(/Kafka topic/)).toBeTruthy();
+    expect(screen.getByText(/cp 40 · 1,234 records/)).toBeTruthy();
   });
 
   it("opens the tab of the link", async () => {

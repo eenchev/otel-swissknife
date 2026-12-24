@@ -237,7 +237,7 @@ func TestUnreadableStatusIsAMember(t *testing.T) {
 	put("ing-b", "b1", "{")
 	put("ing-b", "b0", "{")
 
-	v := NewView(reg, nil, time.Hour)
+	v := NewView(reg, nil, nil, time.Hour)
 	var members []Member
 	for end := time.Now().Add(30 * time.Second); time.Now().Before(end) && len(members) != 2; time.Sleep(10 * time.Millisecond) {
 		s, err := v.Fresh(t.Context(), time.Now())

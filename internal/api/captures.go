@@ -166,17 +166,12 @@ func (s *Server) exportCapture(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	page := sess.Find(capture.Query{Limit: 1000})
-	for {
-		for _, rec := range page.Items {
-			if err := enc.Encode(rec); err != nil {
-				return // client went away
-			}
+	// One snapshot, not pages: between two pages, a refresh of Main can give
+	// items new numbers, and new items push out the old ones.
+	for _, rec := range sess.Records() {
+		if err := enc.Encode(rec); err != nil {
+			return // client went away
 		}
-		if page.NextBefore == 0 {
-			return
-		}
-		page = sess.Find(capture.Query{Limit: 1000, Before: page.NextBefore})
 	}
 }
 

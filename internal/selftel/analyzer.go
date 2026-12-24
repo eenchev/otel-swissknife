@@ -52,6 +52,14 @@ func AnalyzerFamilies(s *analyzer.Stats) []*Family {
 			"Segments processed again after a restart or a takeover that the committed findings had already.",
 			s.Replayed.Load(),
 		},
+		{
+			"otel_swissknife_analyzer_archived_segments_total",
+			"Archive segments that the analyzer wrote from the Kafka log.", s.Archived.Load(),
+		},
+		{
+			"otel_swissknife_analyzer_missed_records_total",
+			"Records that Kafka removed before an analyzer processed them: accepted data that is lost.", s.Missed.Load(),
+		},
 	}
 	out := make([]*Family, 0, len(counters)+2)
 	for _, c := range counters {

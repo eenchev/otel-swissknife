@@ -149,16 +149,9 @@ func (s *Server) simRecords(id string) (recs []*capture.Record, capped bool, err
 		if err != nil {
 			return nil, false, err
 		}
-		page := sess.Find(capture.Query{Limit: 1000})
-		for {
-			recs = append(recs, page.Items...)
-			if len(recs) >= pipesim.MaxItems {
-				return recs[:pipesim.MaxItems], true, nil
-			}
-			if page.NextBefore == 0 {
-				break
-			}
-			page = sess.Find(capture.Query{Limit: 1000, Before: page.NextBefore})
+		recs = append(recs, sess.Records()...)
+		if len(recs) >= pipesim.MaxItems {
+			return recs[:pipesim.MaxItems], true, nil
 		}
 	}
 	return recs, false, nil

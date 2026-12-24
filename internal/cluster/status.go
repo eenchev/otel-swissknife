@@ -119,6 +119,11 @@ type AnalyzerDetails struct {
 	Lost     uint64 `json:"findings_lost"`
 	Claims   uint64 `json:"duplicate_window_resets"`
 	Replayed uint64 `json:"replayed_segments"`
+	// Archived are the segments that the analyzer wrote from the Kafka log,
+	// and Missed the records that Kafka removed before an analyzer processed
+	// them (docs/kafka-log.md).
+	Archived uint64 `json:"archived_segments,omitempty"`
+	Missed   uint64 `json:"missed_records,omitempty"`
 	// DefinitionsRevision is the revision of the capture catalog that the
 	// analyzer applied; behind Main's while it syncs.
 	DefinitionsRevision uint64 `json:"definitions_revision"`
@@ -180,7 +185,7 @@ func AnalyzerOf(a *analyzer.Analyzer) *AnalyzerDetails {
 		Segments: s.Segments.Load(), Errors: s.Errors.Load(), LeasesLost: s.LeasesLost.Load(),
 		Compacted: s.Compacted.Load(), Expired: s.Expired.Load(), LagSeconds: s.Lag.Load(),
 		RecentBad: a.BadEvents(), Commits: s.Commits.Load(), Claims: s.Claims.Load(), Replayed: s.Replayed.Load(),
-		Lost: s.Lost.Load(),
+		Lost: s.Lost.Load(), Archived: s.Archived.Load(), Missed: s.Missed.Load(),
 	}
 	for _, l := range a.Leases() {
 		d.Leases = append(d.Leases, Lease{Partition: l.Partition, Epoch: l.Epoch, Expires: l.Expires})

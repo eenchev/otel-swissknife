@@ -109,7 +109,7 @@ var fileRef = regexp.MustCompile(`\$\{file:[^}]+\}`)
 // TestHelmExampleConfigsLoad checks the application configs inside the Helm
 // values examples, merged for each role as the chart does it.
 func TestHelmExampleConfigsLoad(t *testing.T) {
-	for _, k := range []string{"VENDOR_API_KEY", "S3_ACCESS_KEY", "S3_SECRET_KEY", "OSK_ADMIN_PASSWORD"} {
+	for _, k := range []string{"VENDOR_API_KEY", "S3_ACCESS_KEY", "S3_SECRET_KEY", "OSK_ADMIN_PASSWORD", "KAFKA_PASSWORD"} {
 		t.Setenv(k, "test-password")
 	}
 	t.Setenv("OSK_METRICS_TOKEN", "a-token-of-the-scraper")

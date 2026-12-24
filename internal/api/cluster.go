@@ -31,7 +31,10 @@ type clusterSummary struct {
 	// Storage is the type and the identity of the shared storage, without
 	// credentials.
 	Storage config.StorageIdentity `json:"storage"`
-	Errors  []string               `json:"errors,omitempty"`
+	// KafkaTopic is the topic of kafka_log, empty when the shared storage is
+	// the log.
+	KafkaTopic string   `json:"kafka_topic,omitempty"`
+	Errors     []string `json:"errors,omitempty"`
 	// Warnings tell of a role that has no running instance.
 	Warnings []string `json:"warnings,omitempty"`
 	// StatusInterval is the shortest heartbeat interval of the running
@@ -61,8 +64,8 @@ type partitionList struct {
 // clusterRoutes are the routes of Main's cluster view (docs/cluster.md).
 func (s *Server) clusterRoutes(h route) {
 	h("GET /api/v1/cluster", do("Count the instances by role and health, and the leased partitions and "+
-		"pending events of the archive, and tell the type and the identity of the shared storage (Main only)",
-		s.clusterSummary))
+		"pending events of the archive, and tell the type and the identity of the shared storage, "+
+		"and the topic of the Kafka log (Main only)", s.clusterSummary))
 	h("GET /api/v1/cluster/instances", do("List the instance boots from the status registry, a page at a time "+
 		"(Main only). Older boots of an instance have older_boot", s.instances).
 		withQuery("role", "health", "instance", "current", "offset", "limit"))
@@ -168,6 +171,9 @@ func (s *Server) clusterSummary(r *http.Request) (clusterSummary, error) {
 	out := clusterSummary{
 		Read: snap.Read, Instances: map[string]map[string]int{}, Partitions: len(snap.Partitions), Errors: snap.Errors,
 		ShowGone: s.clusterConfig().ShowGone.D(), Storage: s.sharedStorage().Identity(),
+	}
+	if s.Config != nil && s.Config.KafkaLog != nil {
+		out.KafkaTopic = s.Config.KafkaLog.Topic
 	}
 	for _, in := range snap.Instances {
 		if in.Older {

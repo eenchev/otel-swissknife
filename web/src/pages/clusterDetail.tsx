@@ -112,7 +112,16 @@ function AnalyzerPart({ d }: { d: AnalyzerDetails }): JSX.Element {
         <span>
           {fmtNum(d.segments, 0)} · {fmtNum(d.compacted_segments, 0)} compacted ·{" "}
           {fmtNum(d.expired_segments, 0)} expired
+          {d.archived_segments ? ` · ${fmtNum(d.archived_segments, 0)} written from Kafka` : ""}
         </span>
+        {!!d.missed_records && (
+          <>
+            <span>Lost records</span>
+            <span class="bad">
+              {fmtNum(d.missed_records, 0)}: Kafka removed them before an analyzer processed them
+            </span>
+          </>
+        )}
         <span>Errors · lost leases</span>
         <span>
           {fmtNum(d.errors, 0)} · {fmtNum(d.leases_lost, 0)}

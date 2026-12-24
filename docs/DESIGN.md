@@ -20,6 +20,7 @@ All documents use ASD-STE100 Simplified Technical English. When you add or chang
 | [Shared storage contracts](shared-storage.md) | raw ingress archive (segments, manifests, leases, checkpoints, compaction, retention) and instance-status registry on a folder or S3 |
 | [Runtime roles](roles.md) | standalone, main, ingestor and analyzer: what each role runs, the settings it accepts, the metrics listener of the headless roles |
 | [High availability of Main](high-availability.md) | more than one Main: the leader election, the standby page, the load balancer, Kubernetes |
+| [Kafka log](kafka-log.md) | Kafka as the durable log between the ingestors and the analyzers (optional): topic, positions, archive, failures, replay |
 | [Distributed ingestion](ingest.md) | the ingestor boundary: one versioned ingress event for all receivers, durable commit to the ingress archive, provenance |
 | [Capture diff](capture-diff.md) | compare two captures or time windows: missing attributes, changed cardinality |
 | [Capture bundles](bundles.md) | one redacted file with the items and stats of a capture, export and import |

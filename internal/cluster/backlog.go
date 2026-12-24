@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/eenchev/otel-swissknife/internal/archive"
+	"github.com/eenchev/otel-swissknife/internal/kafkalog"
 	"github.com/eenchev/otel-swissknife/internal/par"
 	"github.com/eenchev/otel-swissknife/internal/registry"
 )
@@ -38,6 +39,8 @@ type streamKey struct {
 // a backlog, and of ingestors of an older version. One read runs at a time.
 type backlogs struct {
 	ar *archive.Archive
+	// log is the Kafka log of the ingestors (nil: they write segments).
+	log *kafkalog.Log
 	// limit is the most pending segments that a read of one stream reads.
 	limit  int
 	listed time.Time
@@ -93,10 +96,36 @@ func (b *backlogs) read(ctx context.Context, now time.Time, ins []Instance) ([][
 		}
 	}
 	b.stored(ctx, now, todo, running, out, errs)
+	b.kafka(ctx, out, errs)
 	for _, bs := range out {
 		slices.SortFunc(bs, func(x, y archive.Backlog) int { return strings.Compare(x.String(), y.String()) })
 	}
 	return out, errs
+}
+
+// kafkaTimeout is the longest time for the answers of the brokers.
+const kafkaTimeout = 3 * time.Second
+
+// kafka adds the backlog of each partition of the Kafka log to out.
+func (b *backlogs) kafka(ctx context.Context, out [][]archive.Backlog, errs []error) {
+	if b.log == nil {
+		return
+	}
+	n := len(out)
+	cps, cerrs := make([]archive.Checkpoint, n), make([]error, n)
+	par.Each(n, backlogParallel, func(p int) { cps[p], cerrs[p] = b.ar.Checkpoint(ctx, p, b.log.Stream()) })
+	// Without the brokers, the client tries again for a long time: the page
+	// must not wait for it.
+	ctx, cancel := context.WithTimeout(ctx, kafkaTimeout)
+	defer cancel()
+	bs, err := b.log.Backlogs(ctx, cps)
+	for p := range out {
+		if e := errors.Join(cerrs[p], err); e != nil {
+			errs[p] = errors.Join(errs[p], e)
+			continue
+		}
+		out[p] = append(out[p], bs[p])
+	}
 }
 
 // stored reads the backlog of the streams of todo from the archive and adds
@@ -146,7 +175,9 @@ func (b *backlogs) list(ctx context.Context, now time.Time) error {
 	b.listed, b.known = now, map[streamKey]bool{}
 	for p := range ss {
 		for _, s := range ss[p] {
-			b.known[streamKey{p, s}] = true
+			if s.Ingestor != archive.KafkaStream { // see kafka
+				b.known[streamKey{p, s}] = true
+			}
 		}
 	}
 	for k := range b.quiet {

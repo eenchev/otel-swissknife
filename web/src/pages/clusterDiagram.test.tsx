@@ -137,6 +137,20 @@ describe("ClusterDiagram", () => {
     expect(nodes.at(-1)?.title).toBe("20 more");
   });
 
+  it("names the topic of a Kafka log", () => {
+    render(
+      <ClusterDiagram
+        sum={{ ...sum, kafka_topic: "events" }}
+        list={[]}
+        rates={new Map()}
+        selected={undefined}
+        onSelect={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Kafka log, shared storage")).toBeTruthy();
+    expect(screen.getByText("Kafka · events")).toBeTruthy();
+  });
+
   it("names a storage without a prefix, and a folder", () => {
     expect(storageNames({ type: "s3", bucket: "osk", endpoint: "s3.amazonaws.com" })).toEqual([
       "S3 · osk",

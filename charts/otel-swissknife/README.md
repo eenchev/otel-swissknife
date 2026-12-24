@@ -16,6 +16,7 @@ Each flavor has an example that you can use as your values:
 | One pod, S3 | [s3.yaml](../../examples/kubernetes/s3.yaml) | Captures that stay, without a volume |
 | Distributed, all roles in one release | [values.yaml](../../examples/distributed/values.yaml) | More traffic, on S3 or an S3-compatible store with static keys |
 | Distributed, with a highly available Main | [values-ha.yaml](../../examples/distributed/values-ha.yaml) | A UI and an API that stay when a pod or a node stops |
+| Distributed, with Kafka as the durable log | [values-kafka.yaml](../../examples/distributed/values-kafka.yaml) | Millions of items each second, or faster answers ([Kafka log](../../docs/kafka-log.md)) |
 | Distributed on AWS, without static keys | [values-aws.yaml](../../examples/distributed/values-aws.yaml) | One IAM role for each distributed role |
 | Distributed, one release for each role or cluster | [values-daemonset.yaml](../../examples/distributed/values-daemonset.yaml) | Ingestors in the clusters that send, Main in another cluster |
 | An ingestor on each node | [values-daemonset.yaml](../../examples/distributed/values-daemonset.yaml) | Applications that send to their own node |
@@ -25,7 +26,7 @@ Each flavor has an example that you can use as your values:
 
 You can combine them. For example, `ingress`, `httpRoute` and `mcp` also work with Main in the distributed mode.
 
-- **Separate releases**: `main.enabled`, `ingestor.enabled` and `analyzer.enabled` leave a role out of a release. Give all releases of one setup the same `sharedStorage` bucket, `prefix`, `partitions` and `encryption.key`.
+- **Separate releases**: `main.enabled`, `ingestor.enabled` and `analyzer.enabled` leave a role out of a release. Give all releases of one setup the same `sharedStorage` bucket, `prefix`, `partitions` and `encryption.key`, and the same `config.kafka_log`.
 - **Cloud identity**: a role with a `serviceAccount` gets its own ServiceAccount, `<release>-otel-swissknife-<role>`. Without it, all roles use the ServiceAccount of the release. Leave out `access_key` in the S3 settings to use the identity of the pod (IRSA or EKS Pod Identity on AWS).
 - **Senders outside the cluster**: set `service.type: LoadBalancer` (for the ingestors, `ingestor.service.type`), and turn on [receiver authentication](#receiver-authentication). Use `service.extraSpec` for the other Service fields, for example `loadBalancerSourceRanges`.
 - **OpenShift**: the cluster selects the user id. Set `podSecurityContext.runAsUser`, `runAsGroup` and `fsGroup` to `null`.

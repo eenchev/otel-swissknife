@@ -57,7 +57,7 @@ The **Overview** and the signal pages of Main show only the OTLP data, as in the
 
 ### Diagram
 
-The diagram shows Main, the ingestors, the analyzers and the shared storage. Each process has one line to the shared storage, because no process calls another one. The dots on a line show the direction of the data: an ingestor writes events, an analyzer reads them, and Main reads the results. The analyzers also write captures and findings, and Main also writes settings, but the diagram does not show this.
+The diagram shows Main, the ingestors, the analyzers and the shared storage. Each process has one line to the shared storage, because no process calls another one. With a [Kafka log](kafka-log.md), the box of the shared storage also has the topic. The dots on a line show the direction of the data: an ingestor writes events, an analyzer reads them, and Main reads the results. The analyzers also write captures and findings, and Main also writes settings, but the diagram does not show this.
 
 - A box shows the instance, its work (the events per second, the leased partitions, or the version of Main) and its state with the age of the last heartbeat. The box of the shared storage shows its type and identity (for S3 the bucket, the prefix, the region and the endpoint host; for `file` the folder), the leased partitions and the pending events. It never shows credentials.
 - A running process has a solid box and a green dot. A `stale` or `degraded` process is yellow. An `offline` process (it went away without a normal stop) is red. A stale or offline process has a dashed line.

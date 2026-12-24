@@ -189,10 +189,42 @@ The computer was slower than for the table above: compare only the two versions.
 
 What else changed: the search for personal data looks one time at the bytes of a value, and then runs only the detectors that can match. The cardinality counts the resource attributes of data points together, and the duplicate detector uses fewer maps.
 
+## Kafka log
+
+With [`kafka_log`](kafka-log.md), a Kafka topic is the durable log, and the analyzers write the archive. This section compares it with the default log in the shared storage (S3). It is the same build, only the setting changes.
+
+The runs used `PERF_SPLIT=1` for 30 s. Three real Kafka 4.4 brokers used the same core as the test storage, on one machine and thus without a network between them. The topic had 8 partitions, 3 replicas and `min.insync.replicas=2`. The requests have 500 items, from 32 clients, except where the table shows 5 spans.
+
+| Workload | Log | Items/s accepted | Answer p50 / p95 / p99 | Items/s processed | CPU of the analyzers for each item |
+|---|---|---|---|---|---|
+| Spans | S3 | 143,000 | 115 / 141 / 154 ms | 101,000 | 6.9 µs |
+| | Kafka | 144,000 | 113 / 193 / 234 ms | 82,000 | 9.0 µs |
+| Data points | S3 | 185,000 | 83 / 115 / 123 ms | 131,000 | 5.3 µs |
+| | Kafka | 259,000 | 61 / 105 / 123 ms | 118,000 | 6.3 µs |
+| Log records | S3 | 178,000 | 87 / 119 / 130 ms | 136,000 | 4.7 µs |
+| | Kafka | 234,000 | 69 / 112 / 133 ms | 100,000 | 7.0 µs |
+| Profile samples | S3 | 237,000 | 60 / 100 / 108 ms | 228,000 | 2.7 µs |
+| | Kafka | 504,000 | 31 / 48 / 58 ms | 261,000 | 2.7 µs |
+| 5 spans, 200 requests/s | S3 | 976 | 59 / 83 / 88 ms | 996 | 105 µs |
+| | Kafka | 978 | 7 / 11 / 23 ms | 978 | 67 µs |
+| 5 spans, 128 clients | S3 | 9,700 | 59 / 102 / 111 ms | 10,300 | 35 µs |
+| | Kafka | 30,800 | 20 / 35 / 44 ms | 27,000 | 25 µs |
+
+The two lines for spans are the mean of two runs, the others are one run. One run differs from the next by up to 20%.
+
+- **Answers.** At a low rate, an answer takes 7 ms instead of 59 ms. With small requests, the same clients send three times more.
+- **Throughput.** With large requests, one core for the ingestors is the limit with Kafka. With the S3 log, the clients wait for the storage. For spans, the two limits were equal here.
+- **The analyzers.** With Kafka, they use 20 to 50% more CPU for each span, data point and log record at full speed. They now write the archive, which the ingestors did before, and they save the captures more frequently. The inspection of an event costs the same. A longer `analyzer.checkpoint_interval` saves the captures less frequently.
+- **Storage calls.** The cluster made 20 to 25 writes each second instead of about 90.
+- **Memory.** The ingestors used the same memory. A capture of 100,000 profile samples is large with the two logs: an analyzer used 2.6 to 3.0 GiB, and up to 5 GiB while it processed the backlog. Use a smaller `max_items` for profiles.
+- **Cold brokers.** Directly after their start, the brokers needed much more CPU, and the answers took up to 20 times longer in the first minute. We started the measurement after a first run.
+
+Thus Kafka gives faster answers and more throughput for the ingestors, but the analyzers need more cores than with the S3 log.
+
 ## What limits it now
 
 - **Captures on Main.** Main reads the newest items of all analyzers together ([limit of a capture](cluster.md#limit-of-a-capture)). One refresh of a capture of 20,000 items, after each analyzer saved 5,000 new items (`BenchmarkRefresh` in `internal/capture`), took 30 ms with 2 analyzers, 57 ms with 8 and 142 ms with 24. When Main decoded the items of all analyzers, it took 38, 129 and 421 ms.
 - **The analyzers.** Ingestion is still faster than the processing: the ingestors took 145,000 to 190,000 spans, data points or log records each second with one core, and Main and two analyzers processed 110,000 to 120,000 with one core. The backlog is safe in the storage, but it must be empty before the end of `retention.max_age`. An analyzer uses 6 to 7 µs of CPU for each item, or 3 µs for each profile sample. Give the analyzers more cores than the ingestors, watch the backlog on the Cluster page, and add analyzers.
-- **The storage latency.** A commit is two calls, one after the other: the data, then the manifest. With 15 ms for each call, no answer is faster than about 30 ms. This order is the durability guarantee.
+- **The storage latency.** A commit is two calls, one after the other: the data, then the manifest. With 15 ms for each call, no answer is faster than about 30 ms. This order is the durability guarantee. A [Kafka log](#kafka-log) replaces these calls.
 - **The CPU of the ingestor.** With batches of 500 spans, it uses about 2 µs for each span. Most of it decodes the protobuf data.
 - **The partitions.** A partition commits its segments in order. In `BenchmarkCommit` with 30 ms for each call, 1 partition gives about 250 MB/s, 4 give 1,000 MB/s, and 16 give 1,100 to 1,300 MB/s, where the 4 cores are the limit. These are bytes before compression. The rate of an ingestor thus grows with the partitions until the CPU is full.

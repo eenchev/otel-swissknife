@@ -1,6 +1,6 @@
 # Distributed ingestion
 
-All receivers of the proxy use one ingestion boundary. In the `ingestor` [role](roles.md), the boundary writes each request to the **ingress archive** in the shared storage as one **ingress event**. The proxy accepts the request only after the event is committed. Analyzers read the archive. The `standalone` role (the default) has no boundary and works as before.
+All receivers of the proxy use one ingestion boundary. In the `ingestor` [role](roles.md), the boundary writes each request to the **ingress archive** in the shared storage as one **ingress event**. The proxy accepts the request only after the event is committed. Analyzers read the archive. With the optional [Kafka log](kafka-log.md), the boundary writes the event to a Kafka topic instead, and the analyzers write the archive; the rest of this page applies to both. The `standalone` role (the default) has no boundary and works as before.
 
 ```mermaid
 flowchart LR
@@ -208,7 +208,7 @@ When analyzer B stores an item that ingestor A received, `request.source` has th
 | `otel_swissknife_ingest_failures_total` | `protocol` |
 | `otel_swissknife_ingest_archive_events_total`, `_segments_total`, `_bytes_total` (stored), `_raw_bytes_total` (before compression), `_retries_total`, `_backpressure_total`, `_failures_total` | |
 | `otel_swissknife_ingest_archive_pending_bytes` | |
-| `otel_swissknife_ingest_archive_stage_duration_seconds` | `stage`: `fill` (the open segment waits for more events), `encode` (compression), `upload`, `order` (waits for the segment before it), `manifest` |
+| `otel_swissknife_ingest_archive_stage_duration_seconds` | `stage`: `fill` (the open segment waits for more events), `encode` (compression), `upload`, `order` (waits for the segment before it), `manifest`. With a [Kafka log](kafka-log.md): only `kafka` (one commit) |
 | `otel_swissknife_ingest_delivery_results_total` | `result` (`written`, `dropped`) |
 | `otel_swissknife_ingest_too_large_total`, `_offloaded_payloads_total`, `_source_commits_total`, `_wait_seconds_total` | |
 
