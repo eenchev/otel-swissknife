@@ -15,8 +15,8 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/open-telemetry/opamp-go v0.26.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/pkg/ottl v1.6.0
-	github.com/open-telemetry/otel-arrow/go v0.60.6
-	github.com/twmb/franz-go v1.22.4
+	github.com/open-telemetry/otel-arrow/go v0.60.7
+	github.com/twmb/franz-go v1.22.5
 	github.com/twmb/franz-go/pkg/kadm v1.20.1
 	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261217003941-4c0e0b0782a0
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3
