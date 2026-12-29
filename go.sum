@@ -158,8 +158,8 @@ github.com/open-telemetry/opentelemetry-collector-contrib/internal/coreinternal 
 github.com/open-telemetry/opentelemetry-collector-contrib/internal/coreinternal v0.167.0/go.mod h1:ah6TBHYguNoo05rulhoUhBYf8MQ5bfNRhUYSWYruw0Y=
 github.com/open-telemetry/opentelemetry-collector-contrib/pkg/ottl v1.6.0 h1:T2x6LCaGo6a5QagwMgU0IlpUZPT2xy4jL3VcJVrXViw=
 github.com/open-telemetry/opentelemetry-collector-contrib/pkg/ottl v1.6.0/go.mod h1:124f2m3YBpQOKlIxBqzk3qqX8QnlN245FpeYu45KcbU=
-github.com/open-telemetry/otel-arrow/go v0.60.6 h1:/8Sjt7VQhzazjSB+WmoPsv+h4H0JRojzGsg742NaI+8=
-github.com/open-telemetry/otel-arrow/go v0.60.6/go.mod h1:snONjucMnmIAM75FG9iUxXRPGlZtpuOkhtMMeUWUU70=
+github.com/open-telemetry/otel-arrow/go v0.60.7 h1:bragNKVh2pwmljKFOpt9mERCtQOZsBcoqR7TPH9xDFo=
+github.com/open-telemetry/otel-arrow/go v0.60.7/go.mod h1:0f7PsXxgLu3kaC8koQXSoy8kq7WkenP+bnSAEyxLvyI=
 github.com/philhofer/fwd v1.2.1 h1:UtpS73q8bFgy/yH3gCq8LSNvj5gv/FowNOiWZa7uKwQ=
 github.com/philhofer/fwd v1.2.1/go.mod h1:RqIHx9QI14HlwKwm98g9Re5prTQ6LdeRQn+gXJFxsJM=
 github.com/pierrec/lz4/v4 v4.2.0 h1:2H7H6la+rnH1saHFGCLfLrBebIki/TENdfOSCJwu21Y=
@@ -192,8 +192,8 @@ github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWD
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/tinylib/msgp v1.6.5 h1:iAH6XTP7BpzErjBZlujJQXxA+GmRi2YWs6M4KdLtNbE=
 github.com/tinylib/msgp v1.6.5/go.mod h1:RSp0LW9oSxFut3KzESt5Voq4GVWyS+PSulT77roAqEA=
-github.com/twmb/franz-go v1.22.4 h1:S2jKmbOv9JLHJ3OUhECdj7p1KJp1Q31q3IT4rmnY4ow=
-github.com/twmb/franz-go v1.22.4/go.mod h1:GDP79AyB2DrlpZ7+/B4ah1F4mSNCLeT2pbRxRj1ygbk=
+github.com/twmb/franz-go v1.22.5 h1:j3znfWxoDZa3LnIzPBIY3aEZMTUG2f4V5l/mCmF7164=
+github.com/twmb/franz-go v1.22.5/go.mod h1:Qu1uw7FWonC9hwynbBSSsoRY3C4m6PKqJw/CZaOOqKM=
 github.com/twmb/franz-go/pkg/kadm v1.20.1 h1:tYEHkPXG/2v//26wpQKVG/5rAqppO6ZxRQtcukw4p8o=
 github.com/twmb/franz-go/pkg/kadm v1.20.1/go.mod h1:Uo324Acdk0d9V2O52/sCkjEBU5zwn9FFXyGlPnMopAw=
 github.com/twmb/franz-go/pkg/kfake v0.0.0-20261217003941-4c0e0b0782a0 h1:fnQ8exItT+jJTHSpKdaz8Nqo6ZrtyCI1nn582Z1pivk=
